@@ -1,6 +1,7 @@
 import { query, where } from '@react-native-firebase/firestore';
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AuthContext } from '../../context/Auth.Context';
+import type { KategoriFinalIzin } from '../../data/firestoreType';
 import type { Praktikum, Role, SesiStatus, User } from '../../data/types';
 import { klasifikasikanAlasanIzin } from '../../services/ai';
 import {
@@ -41,6 +42,7 @@ export type PengajuanIzinRingkas = {
   userId: string;
   alasan: string;
   kategoriAI?: string;
+  kategoriFinal?: KategoriFinalIzin;
   statusKlasifikasi: 'berhasil' | 'gagal';
   status: StatusIzinPraktikan;
   createdAt: string;
@@ -94,6 +96,8 @@ export type Presensi = {
   sesiId: string;
   userId: string;
   waktu: string;
+  terlambat?: boolean;
+  menitTerlambat?: number;
 };
 
 export const LABEL_STATUS: Record<SesiStatus, string> = {
@@ -454,6 +458,14 @@ function ensureFirestoreListeners(
                 waktu: konversiTimestampKeIso(
                   raw.recordedAt ?? raw.waktuHadir ?? raw.waktu,
                 ),
+                terlambat:
+                  typeof raw.terlambat === 'boolean'
+                    ? raw.terlambat
+                    : undefined,
+                menitTerlambat:
+                  typeof raw.menitTerlambat === 'number'
+                    ? raw.menitTerlambat
+                    : undefined,
               };
             } else {
               delete nextMap[sesiId];
@@ -494,6 +506,13 @@ function ensureFirestoreListeners(
                   : 'menunggu';
               const statusKlasifikasi =
                 raw.statusKlasifikasi === 'berhasil' ? 'berhasil' : 'gagal';
+              const rawKategoriFinal = raw.kategoriFinal;
+              const kategoriFinal: KategoriFinalIzin | undefined =
+                rawKategoriFinal === 'absen' ||
+                rawKategoriFinal === 'izin' ||
+                rawKategoriFinal === 'sakit'
+                  ? rawKategoriFinal
+                  : undefined;
 
               nextIzinMap[sesiId] = {
                 id: activeUserId,
@@ -505,6 +524,7 @@ function ensureFirestoreListeners(
                   typeof raw.kategoriAI === 'string'
                     ? raw.kategoriAI
                     : undefined,
+                kategoriFinal,
                 statusKlasifikasi,
                 status: statusIzin,
                 createdAt: konversiTimestampKeIso(raw.createdAt),
