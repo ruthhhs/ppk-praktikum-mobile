@@ -46,12 +46,17 @@ function RootNavigator() {
       if (handledResponseId.current === notificationId) return;
       handledResponseId.current = notificationId;
 
+      const routeRole =
+        activeRole === 'asprak' || activeRole === 'asisten'
+          ? 'asisten'
+          : activeRole;
+
       const data = response.notification.request.content.data;
       const url = data?.url;
 
       if (
         typeof url === 'string' &&
-        url.startsWith(`/${activeRole}/`) &&
+        url.startsWith(`/${routeRole}/`) &&
         !url.includes('://')
       ) {
         router.push(url as Href);
@@ -60,21 +65,19 @@ function RootNavigator() {
 
       const sesiId = data?.sesiId;
       if (typeof sesiId === 'string' && sesiId.length > 0) {
-        router.push({
-          pathname:
-            activeRole === 'asisten'
-              ? '/asisten/detail-sesi'
-              : '/praktikan/detail-sesi',
-          params: { sesiId },
-        } as Href);
-        return;
+        if (routeRole === 'asisten' || routeRole === 'praktikan') {
+          router.push({
+            pathname:
+              routeRole === 'asisten'
+                ? '/asisten/detail-sesi'
+                : '/praktikan/detail-sesi',
+            params: { sesiId },
+          } as Href);
+          return;
+        }
       }
 
-      router.push(
-        activeRole === 'asisten'
-          ? '/asisten/notifikasi'
-          : '/praktikan/notifikasi',
-      );
+      router.push(`/${routeRole}/notifikasi` as Href);
     },
     [],
   );
@@ -120,7 +123,7 @@ function RootNavigator() {
       <Stack.Protected guard={role === 'aslab'}>
         <Stack.Screen name="aslab" />
       </Stack.Protected>
-      <Stack.Protected guard={role === 'asisten'}>
+      <Stack.Protected guard={role === 'asprak'}>
         <Stack.Screen name="asisten" />
       </Stack.Protected>
       <Stack.Protected guard={role === 'praktikan'}>

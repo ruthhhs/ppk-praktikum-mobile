@@ -17,30 +17,35 @@ export const AuthContext = createContext<AuthState | null>(null);
 
 const PROFILE_TIMEOUT_MS = 8000;
 
+function normalizeRole(role: Role | undefined): Role | null {
+  if (role === 'asisten') return 'asprak';
+  if (role === 'asprak' || role === 'aslab' || role === 'praktikan') {
+    return role;
+  }
+  return null;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
 
-  useEffect(() => onAuthStateChanged(rnAuth, (nextUser) => {
-    setUser(nextUser);
-    if (!nextUser) {
+useEffect(
+  () =>
+    onAuthStateChanged(rnAuth, (nextUser) => {
+      setUser(nextUser);
       setProfile(null);
       setProfileError(null);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-  }), []);
+      setLoading(!!nextUser);
+    }),
+  [],
+);
 
   useEffect(() => {
     if (!user) return undefined;
 
     let receivedProfile = false;
-    setProfile(null);
-    setProfileError(null);
-    setLoading(true);
 
     const timeout = setTimeout(() => {
       if (!receivedProfile) {
@@ -81,13 +86,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const value = useMemo<AuthState>(() => {
-    const role = profile?.role;
-    const hasValidRole = role === 'asisten' || role === 'praktikan';
+    const role = normalizeRole(profile?.role);
+    const normalizedProfile =
+      profile && role ? { ...profile, role } : null;
 
     return {
       user,
-      profile: hasValidRole ? profile : null,
-      role: hasValidRole ? role : null,
+      profile: normalizedProfile,
+      role,
       loading,
       profileError,
     };

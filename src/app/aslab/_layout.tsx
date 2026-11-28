@@ -60,7 +60,8 @@ export default function AslabLayout() {
           ),
         }}
       />
-        <Tabs.Screen name="notifikasi" options={{ href: null }} />
+      <Tabs.Screen name="index" options={{ href: null }} />
+      <Tabs.Screen name="notifikasi" options={{ href: null }} />
     </Tabs>
   );
 }
