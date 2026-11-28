@@ -1,5 +1,5 @@
-import TempScreen from '@/screens/TempScreen';
+import BerandaAslabScreen from '@/screens/aslab/BerandaAslabScreen';
 
 export default function AslabBerandaRoute() {
-  return <TempScreen title="Beranda Aslab" />;
+  return <BerandaAslabScreen/>;
 }

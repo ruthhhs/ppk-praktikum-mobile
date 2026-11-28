@@ -62,6 +62,8 @@ export default function AslabLayout() {
       />
       <Tabs.Screen name="index" options={{ href: null }} />
       <Tabs.Screen name="notifikasi" options={{ href: null }} />
+      <Tabs.Screen name="detail-kelas" options={{ href: null }} />
+      <Tabs.Screen name="detail-praktikum" options={{ href: null }} />
     </Tabs>
   );
 }
