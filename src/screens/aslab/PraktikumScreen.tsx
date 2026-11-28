@@ -1,4 +1,3 @@
-
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -14,7 +13,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { query, where } from "@react-native-firebase/firestore";
 
-import { colors } from "../../constants/theme";
+import {
+  globalStyles,
+  WARNA as BASE_WARNA,
+} from "../../styles/global";
+
 import type { PraktikumDoc } from "../../data/firestoreType";
 import { useAuth } from "../../hooks/useAuth";
 import {
@@ -26,8 +29,14 @@ import {
 } from "../../services/firebase/firestore";
 
 // --------------------------------------------------
-// TYPES
+// WARNA TAMBAHAN
 // --------------------------------------------------
+
+const WARNA = {
+  ...BASE_WARNA,
+  soft: "#F5F8F6",
+};
+
 
 type PraktikumData = Pick<
   PraktikumDoc,
@@ -86,13 +95,64 @@ function errorMessage(error: unknown) {
     return "Firestore tidak tersedia. Periksa koneksi internet.";
   }
 
+  if (code.includes("unauthenticated")) {
+    return "Sesi login tidak ditemukan atau sudah berakhir.";
+  }
+
+  if (code.includes("failed-precondition")) {
+    return "Operasi gagal. Periksa konfigurasi query atau index Firestore.";
+  }
+
   return `Operasi Firestore gagal (${code}).`;
 }
 
-// --------------------------------------------------
-// COMPONENT: FIELD
-// --------------------------------------------------
+// COMPONENT: TOMBOL
 
+function Tombol({
+  label,
+  onPress,
+  variant = "primary",
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  variant?: "primary" | "outline" | "danger";
+  disabled?: boolean;
+}) {
+  const buttonStyle =
+    variant === "outline"
+      ? globalStyles.buttonOutline
+      : variant === "danger"
+        ? globalStyles.buttonDanger
+        : globalStyles.buttonPrimary;
+
+  const textStyle =
+    variant === "outline"
+      ? globalStyles.buttonTextOutline
+      : variant === "danger"
+        ? globalStyles.buttonTextDanger
+        : globalStyles.buttonTextPrimary;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        globalStyles.button,
+        buttonStyle,
+        disabled && styles.disabledButton,
+        pressed && !disabled && globalStyles.buttonPressed,
+      ]}
+    >
+      <Text style={[globalStyles.buttonText, textStyle]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+// COMPONENT: FIELD
 function Field({
   label,
   value,
@@ -117,20 +177,19 @@ function Field({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={WARNA.textMuted}
         keyboardType={keyboardType}
         style={styles.input}
       />
 
-      {helper ? <Text style={styles.helper}>{helper}</Text> : null}
+      {helper ? (
+        <Text style={styles.helper}>{helper}</Text>
+      ) : null}
     </View>
   );
 }
 
-// --------------------------------------------------
 // COMPONENT: FILTER CHIPS
-// --------------------------------------------------
-
 function FilterChips({
   selected,
   onSelect,
@@ -139,40 +198,63 @@ function FilterChips({
   onSelect: (value: FilterStatus) => void;
 }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.tabs}
-    >
-      {FILTERS.map((filter) => (
-        <Pressable
-          key={filter.id}
-          accessibilityRole="button"
-          accessibilityState={{ selected: selected === filter.id }}
-          onPress={() => onSelect(filter.id)}
-          style={[
-            styles.tab,
-            selected === filter.id && styles.tabSelected,
-          ]}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              selected === filter.id && styles.tabTextSelected,
+    <View style={styles.filterContainer}>
+      {FILTERS.map((filter) => {
+        const aktif = selected === filter.id;
+
+        return (
+          <Pressable
+            key={filter.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: aktif }}
+            onPress={() => onSelect(filter.id)}
+            style={({ pressed }) => [
+              styles.filterButton,
+              aktif && styles.filterButtonActive,
+              pressed && globalStyles.buttonPressed,
             ]}
           >
-            {filter.label}
-          </Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+            <Text
+              style={[
+                styles.filterText,
+                aktif && styles.filterTextActive,
+              ]}
+            >
+              {filter.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
-// --------------------------------------------------
-// COMPONENT: RECORD CARD
-// --------------------------------------------------
+// COMPONENT: STATUS BADGE
+function StatusBadge({
+  aktif,
+}: {
+  aktif: boolean;
+}) {
+  return (
+    <View
+      style={[
+        styles.badge,
+        aktif ? styles.badgeActive : styles.badgeInactive,
+      ]}
+    >
+      <Text
+        style={[
+          styles.badgeText,
+          aktif ? styles.badgeTextActive : styles.badgeTextInactive,
+        ]}
+      >
+        {aktif ? "Aktif" : "Nonaktif"}
+      </Text>
+    </View>
+  );
+}
 
+// COMPONENT: RECORD CARD
 function RecordCard({
   item,
   onEdit,
@@ -193,26 +275,19 @@ function RecordCard({
           </Text>
         </View>
 
-        <Text
-          style={[
-            styles.badge,
-            item.aktif ? styles.badgeActive : styles.badgeInactive,
-          ]}
-        >
-          {item.aktif ? "Aktif" : "Nonaktif"}
-        </Text>
+        <StatusBadge aktif={item.aktif} />
       </View>
 
       <View style={styles.infoContainer}>
         <View style={styles.infoItem}>
-          <Text style={styles.infoLabel}>Grace period</Text>
+          <Text style={styles.infoLabel}>GRACE PERIOD</Text>
           <Text style={styles.infoValue}>
             {item.graceMenit ?? 0} menit
           </Text>
         </View>
 
         <View style={styles.infoItem}>
-          <Text style={styles.infoLabel}>Denda</Text>
+          <Text style={styles.infoLabel}>DENDA</Text>
           <Text style={styles.infoValue}>
             Rp {(item.dendaNominal ?? 0).toLocaleString("id-ID")}
           </Text>
@@ -220,32 +295,48 @@ function RecordCard({
       </View>
 
       <View style={styles.cardActions}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onEdit}
-          style={styles.actionButton}
-        >
-          <Text style={styles.actionText}>Ubah</Text>
-        </Pressable>
+        <View style={styles.actionButton}>
+          <Tombol
+            label="Ubah"
+            variant="outline"
+            onPress={onEdit}
+          />
+        </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={onToggle}
-          style={[styles.actionButton, styles.secondaryAction]}
-        >
-          <Text style={[styles.actionText, styles.secondaryActionText]}>
-            {item.aktif ? "Nonaktifkan" : "Aktifkan"}
-          </Text>
-        </Pressable>
+        <View style={styles.actionButton}>
+          <Tombol
+            label={item.aktif ? "Nonaktifkan" : "Aktifkan"}
+            variant={item.aktif ? "danger" : "primary"}
+            onPress={onToggle}
+          />
+        </View>
       </View>
     </View>
   );
 }
 
-// --------------------------------------------------
-// MAIN SCREEN
-// --------------------------------------------------
+// COMPONENT: EMPTY STATE
+function EmptyState({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <View style={styles.emptyContainer}>
+      <Text style={styles.emptyIcon}>◇</Text>
 
+      <Text style={styles.emptyTitle}>{title}</Text>
+
+      <Text style={styles.emptyDescription}>
+        {description}
+      </Text>
+    </View>
+  );
+}
+
+// MAIN SCREEN
 export default function PraktikumScreen() {
   const { user, role } = useAuth();
   const uid = user?.uid;
@@ -274,12 +365,10 @@ export default function PraktikumScreen() {
   // STATUS OPERASI
   const [busy, setBusy] = useState(false);
 
-  // --------------------------------------------------
   // LISTEN FIRESTORE
-  // --------------------------------------------------
-
   useEffect(() => {
     if (role !== "aslab" || !uid) {
+      setPraktikum([]);
       setLoading(false);
       return undefined;
     }
@@ -287,8 +376,6 @@ export default function PraktikumScreen() {
     setLoading(true);
     setError("");
 
-    // Aslab hanya mengambil praktikum yang UID-nya
-    // terdaftar dalam array aslabUids.
     const praktikumQuery = query(
       firestoreRefs.praktikum(),
       where("aslabUids", "array-contains", uid),
@@ -311,6 +398,7 @@ export default function PraktikumScreen() {
         setLoading(false);
       },
       (reason) => {
+        console.error("[ERROR PRAKTIKUM]", reason);
         setError(errorMessage(reason));
         setLoading(false);
       },
@@ -319,10 +407,7 @@ export default function PraktikumScreen() {
     return () => unsubscribe();
   }, [role, uid]);
 
-  // --------------------------------------------------
   // FILTER DAN SEARCH DATA
-  // --------------------------------------------------
-
   const filteredPraktikum = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase("id-ID");
 
@@ -343,10 +428,8 @@ export default function PraktikumScreen() {
 
   const activeCount = praktikum.filter((item) => item.aktif).length;
 
-  // --------------------------------------------------
+  
   // FORM HANDLERS
-  // --------------------------------------------------
-
   function updateDraft(field: keyof Draft, value: string) {
     setDraft((current) => ({
       ...current,
@@ -384,9 +467,9 @@ export default function PraktikumScreen() {
     setFormError("");
   }
 
-  // --------------------------------------------------
+ 
   // SAVE PRAKTIKUM
-  // --------------------------------------------------
+ 
 
   async function savePraktikum() {
     if (!uid) {
@@ -437,13 +520,11 @@ export default function PraktikumScreen() {
       };
 
       if (editingId) {
-        // Tidak mengubah aktif dan aslabUids ketika edit.
         await updateDocument(
           firestoreRefs.praktikumDoc(editingId),
           value,
         );
       } else {
-        // Praktikum baru otomatis dimiliki Aslab yang membuatnya.
         await addDocument(firestoreRefs.praktikum(), {
           ...value,
           aktif: true,
@@ -466,9 +547,9 @@ export default function PraktikumScreen() {
     }
   }
 
-  // --------------------------------------------------
+ 
   // AKTIFKAN / NONAKTIFKAN
-  // --------------------------------------------------
+ 
 
   function prepareToggle(item: PraktikumData) {
     setConfirmError("");
@@ -502,15 +583,16 @@ export default function PraktikumScreen() {
 
       setPendingAction(null);
     } catch (reason) {
+      console.error("[ERROR UPDATE STATUS PRAKTIKUM]", reason);
       setConfirmError(errorMessage(reason));
     } finally {
       setBusy(false);
     }
   }
 
-  // --------------------------------------------------
-  // RENDER
-  // --------------------------------------------------
+ 
+  // RENDER: AKSES
+ 
 
   if (role !== "aslab") {
     return (
@@ -519,7 +601,10 @@ export default function PraktikumScreen() {
         style={styles.safeArea}
       >
         <View style={styles.state}>
-          <Text style={styles.emptyTitle}>Akses tidak tersedia</Text>
+          <Text style={styles.emptyTitle}>
+            Akses tidak tersedia
+          </Text>
+
           <Text style={styles.helper}>
             Halaman ini hanya dapat diakses oleh Aslab.
           </Text>
@@ -528,111 +613,153 @@ export default function PraktikumScreen() {
     );
   }
 
+ 
+  // RENDER
+ 
+
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
       style={styles.safeArea}
     >
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.page}
+        showsVerticalScrollIndicator={false}
+      >
         {/* HEADER */}
+
         <Pressable
           accessibilityRole="button"
           onPress={() => router.back()}
-          style={styles.back}
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && globalStyles.buttonPressed,
+          ]}
         >
           <Text style={styles.backArrow}>‹</Text>
           <Text style={styles.backText}>Kembali</Text>
         </Pressable>
 
-        <Text style={styles.eyebrow}>AREA ASLAB</Text>
-        <Text style={styles.title}>Kelola Praktikum</Text>
-        <Text style={styles.subtitle}>
-          Kelola data praktikum, grace period, dan nominal denda.
-        </Text>
+        <View style={styles.heading}>
+          <Text style={styles.eyebrow}>AREA ASLAB</Text>
+
+          <Text style={styles.title}>Kelola Praktikum</Text>
+
+          <Text style={styles.subtitle}>
+            Kelola data praktikum, grace period, dan nominal denda.
+          </Text>
+        </View>
 
         {/* ERROR */}
-        {error ? (
-          <Text accessibilityRole="alert" style={styles.errorBanner}>
-            {error}
-          </Text>
-        ) : null}
 
-        {/* FEEDBACK */}
-        {feedback ? (
-          <Text accessibilityRole="alert" style={styles.feedback}>
-            {feedback}
-          </Text>
-        ) : null}
-
-        {/* SUMMARY */}
-        <View style={styles.summary}>
-          <Text style={styles.summaryNumber}>{activeCount}</Text>
-          <Text style={styles.summaryLabel}>
-            praktikum aktif
-          </Text>
-        </View>
-
-        {/* FILTER */}
-        <FilterChips
-          selected={filter}
-          onSelect={setFilter}
-        />
-
-        {/* HEADING DAN TOMBOL TAMBAH */}
-        <View style={styles.headingRow}>
-          <View style={styles.cardCopy}>
-            <Text style={styles.sectionTitle}>Daftar Praktikum</Text>
-            <Text style={styles.helper}>
-              {filteredPraktikum.length} data
-            </Text>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openForm()}
-            style={styles.addButton}
-          >
-            <Text style={styles.addText}>＋ Tambah</Text>
-          </Pressable>
-        </View>
-
-        {/* SEARCH */}
-        <TextInput
-          accessibilityLabel="Cari praktikum"
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Cari nama praktikum..."
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
-        />
-
-        {/* DATA */}
-        {loading ? (
-          <View style={styles.state}>
-            <ActivityIndicator color={colors.primary} />
-            <Text style={styles.helper}>
-              Memuat data Firestore...
-            </Text>
-          </View>
-        ) : filteredPraktikum.length > 0 ? (
-          filteredPraktikum.map((item) => (
-            <RecordCard
-              key={item.id}
-              item={item}
-              onEdit={() => openForm(item.id)}
-              onToggle={() => prepareToggle(item)}
-            />
-          ))
-        ) : (
-          <View style={styles.state}>
-            <Text style={styles.emptyTitle}>
-              Belum ada data praktikum
-            </Text>
-            <Text style={styles.helper}>
-              Praktikum yang dibuat akan muncul di sini.
-            </Text>
+        {!!error && (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
+
+        {/* FEEDBACK */}
+
+        {!!feedback && (
+          <View style={styles.feedbackBanner}>
+            <Text style={styles.feedbackText}>{feedback}</Text>
+          </View>
+        )}
+
+        {/* SUMMARY */}
+
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryCopy}>
+            <Text style={styles.summaryLabel}>
+              PRAKTIKUM AKTIF
+            </Text>
+
+            <Text style={styles.summaryDescription}>
+              Jumlah praktikum yang sedang aktif
+            </Text>
+          </View>
+
+          <Text style={styles.summaryNumber}>
+            {activeCount}
+          </Text>
+        </View>
+
+        {/* DAFTAR PRAKTIKUM */}
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>
+                Daftar Praktikum
+              </Text>
+
+              <Text style={styles.helper}>
+                {filteredPraktikum.length} data ditemukan
+              </Text>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openForm()}
+              style={({ pressed }) => [
+                styles.addButton,
+                pressed && globalStyles.buttonPressed,
+              ]}
+            >
+              <Text style={styles.addButtonText}>
+                + Tambah
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* SEARCH */}
+
+          <TextInput
+            accessibilityLabel="Cari praktikum"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Cari nama praktikum..."
+            placeholderTextColor={WARNA.textMuted}
+            style={styles.input}
+          />
+
+          {/* FILTER */}
+
+          <FilterChips
+            selected={filter}
+            onSelect={setFilter}
+          />
+
+          {/* DATA */}
+
+          {loading ? (
+            <View style={styles.state}>
+              <ActivityIndicator color={WARNA.primary} />
+
+              <Text style={styles.helper}>
+                Memuat data praktikum...
+              </Text>
+            </View>
+          ) : filteredPraktikum.length > 0 ? (
+            filteredPraktikum.map((item) => (
+              <RecordCard
+                key={item.id}
+                item={item}
+                onEdit={() => openForm(item.id)}
+                onToggle={() => prepareToggle(item)}
+              />
+            ))
+          ) : (
+            <EmptyState
+              title="Belum ada data praktikum"
+              description={
+                search || filter !== "semua"
+                  ? "Tidak ada praktikum yang sesuai dengan pencarian atau filter."
+                  : "Praktikum yang dibuat akan muncul di sini."
+              }
+            />
+          )}
+        </View>
       </ScrollView>
 
       {/* ==========================================
@@ -658,18 +785,23 @@ export default function PraktikumScreen() {
             <ScrollView
               contentContainerStyle={styles.form}
               keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
             >
               <Field
                 label="Nama praktikum"
                 value={draft.nama}
-                onChangeText={(value) => updateDraft("nama", value)}
+                onChangeText={(value) =>
+                  updateDraft("nama", value)
+                }
                 placeholder="Contoh: Praktikum Struktur Data"
               />
 
               <Field
                 label="Deskripsi"
                 value={draft.deskripsi}
-                onChangeText={(value) => updateDraft("deskripsi", value)}
+                onChangeText={(value) =>
+                  updateDraft("deskripsi", value)
+                }
                 placeholder="Deskripsi praktikum"
               />
 
@@ -696,33 +828,28 @@ export default function PraktikumScreen() {
               />
 
               {formError ? (
-                <Text style={styles.errorText}>{formError}</Text>
+                <Text style={styles.errorText}>
+                  {formError}
+                </Text>
               ) : null}
 
-              <View style={styles.inline}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={closeForm}
-                  style={[styles.modalButton, styles.cancel]}
-                >
-                  <Text>Batal</Text>
-                </Pressable>
+              <View style={styles.modalActions}>
+                <View style={styles.modalAction}>
+                  <Tombol
+                    label="Batal"
+                    variant="outline"
+                    onPress={closeForm}
+                    disabled={busy}
+                  />
+                </View>
 
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={savePraktikum}
-                  style={[
-                    styles.modalButton,
-                    styles.save,
-                    busy && styles.saveDisabled,
-                  ]}
-                >
-                  <Text style={styles.saveText}>
-                    {busy ? "Menyimpan..." : "Simpan"}
-                  </Text>
-                </Pressable>
+                <View style={styles.modalAction}>
+                  <Tombol
+                    label={busy ? "Menyimpan..." : "Simpan"}
+                    onPress={savePraktikum}
+                    disabled={busy}
+                  />
+                </View>
               </View>
             </ScrollView>
           </View>
@@ -754,41 +881,43 @@ export default function PraktikumScreen() {
             <Text style={styles.confirmText}>
               {pendingAction?.mode === "aktifkan"
                 ? `Praktikum "${pendingAction?.nama}" akan diaktifkan kembali.`
-                : `Praktikum "${pendingAction?.nama}" akan dinonaktifkan. Praktikum tidak dapat dipilih untuk kelas baru, tetapi data dan riwayat tetap tersimpan.`}
+                : `Praktikum "${pendingAction?.nama}" akan dinonaktifkan. Data dan riwayat tetap tersimpan.`}
             </Text>
 
             {confirmError ? (
-              <Text style={styles.errorText}>{confirmError}</Text>
+              <Text style={styles.errorText}>
+                {confirmError}
+              </Text>
             ) : null}
 
-            <View style={styles.inline}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={() => setPendingAction(null)}
-                style={[styles.modalButton, styles.cancel]}
-              >
-                <Text>Batal</Text>
-              </Pressable>
+            <View style={styles.modalActions}>
+              <View style={styles.modalAction}>
+                <Tombol
+                  label="Batal"
+                  variant="outline"
+                  disabled={busy}
+                  onPress={() => setPendingAction(null)}
+                />
+              </View>
 
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={confirmToggle}
-                style={[
-                  styles.modalButton,
-                  styles.save,
-                  busy && styles.saveDisabled,
-                ]}
-              >
-                <Text style={styles.saveText}>
-                  {busy
-                    ? "Memproses..."
-                    : pendingAction?.mode === "aktifkan"
-                      ? "Aktifkan"
-                      : "Nonaktifkan"}
-                </Text>
-              </Pressable>
+              <View style={styles.modalAction}>
+                <Tombol
+                  label={
+                    busy
+                      ? "Memproses..."
+                      : pendingAction?.mode === "aktifkan"
+                        ? "Aktifkan"
+                        : "Nonaktifkan"
+                  }
+                  variant={
+                    pendingAction?.mode === "aktifkan"
+                      ? "primary"
+                      : "danger"
+                  }
+                  disabled={busy}
+                  onPress={confirmToggle}
+                />
+              </View>
             </View>
           </View>
         </View>
@@ -799,311 +928,426 @@ export default function PraktikumScreen() {
 
 // --------------------------------------------------
 // STYLES
-// Mengikuti StyleSheet AsistenKelolaDataScreen
 // --------------------------------------------------
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: WARNA.bg,
   },
-  content: {
-    padding: 20,
+
+  page: {
+    padding: 24,
     paddingBottom: 40,
+    gap: 18,
   },
-  back: {
+
+  // HEADER
+
+  backButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
-    marginBottom: 18,
+    gap: 6,
+    alignSelf: "flex-start",
   },
+
   backArrow: {
-    color: colors.primary,
+    color: WARNA.primary,
     fontSize: 28,
+    lineHeight: 30,
   },
+
   backText: {
-    color: colors.text,
+    color: WARNA.text,
+    fontSize: 13,
     fontWeight: "700",
   },
+
+  heading: {
+    gap: 5,
+  },
+
   eyebrow: {
-    color: colors.primary,
+    color: WARNA.textMuted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+  },
+
+  title: {
+    color: WARNA.text,
+    fontSize: 27,
+    fontWeight: "800",
+  },
+
+  subtitle: {
+    color: WARNA.textMuted,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+
+  // SECTION
+
+  section: {
+    gap: 14,
+  },
+
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+
+  sectionHeading: {
+    flex: 1,
+    gap: 4,
+  },
+
+  sectionTitle: {
+    color: WARNA.text,
+    fontSize: 17,
+    fontWeight: "800",
+  },
+
+  helper: {
+    color: WARNA.textMuted,
+    fontSize: 11,
+    lineHeight: 17,
+  },
+
+  // SUMMARY
+
+  summaryCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 18,
+    borderRadius: 16,
+    backgroundColor: WARNA.surface,
+    borderWidth: 1,
+    borderColor: WARNA.border,
+  },
+
+  summaryCopy: {
+    flex: 1,
+    gap: 5,
+  },
+
+  summaryLabel: {
+    color: WARNA.textMuted,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1,
   },
-  title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: "800",
-    marginTop: 6,
+
+  summaryDescription: {
+    color: WARNA.textMuted,
+    fontSize: 11,
   },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: 13,
-    marginTop: 5,
-    marginBottom: 18,
-  },
-  errorBanner: {
-    color: colors.bg,
-    backgroundColor: colors.primary,
-    padding: 11,
-    borderRadius: 10,
-    fontSize: 12,
-    marginBottom: 10,
-  },
-  feedback: {
-    color: colors.text,
-    backgroundColor: colors.highlight,
-    padding: 11,
-    borderRadius: 10,
-    fontSize: 12,
-    marginBottom: 10,
-  },
-  summary: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 16,
-    borderRadius: 14,
-    backgroundColor: colors.text,
-    marginBottom: 16,
-  },
+
   summaryNumber: {
-    color: colors.surface,
-    fontSize: 26,
+    color: WARNA.primary,
+    fontSize: 32,
     fontWeight: "800",
   },
-  summaryLabel: {
-    color: colors.highlight,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  tabs: {
-    gap: 8,
-    paddingBottom: 18,
-  },
-  tab: {
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-  },
-  tabSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  tabText: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  tabTextSelected: {
-    color: colors.bg,
-  },
-  headingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: "800",
-  },
-  cardCopy: {
-    flex: 1,
-  },
+
+  // ADD BUTTON
+
   addButton: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
+    backgroundColor: WARNA.primary,
+    borderRadius: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
   },
-  addText: {
-    color: colors.bg,
+
+  addButtonText: {
+    color: WARNA.surface,
     fontSize: 12,
     fontWeight: "800",
   },
+
+  // INPUT
+
   input: {
-    minHeight: 44,
+    minHeight: 46,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    color: colors.text,
-    marginBottom: 12,
+    borderColor: WARNA.border,
+    borderRadius: 11,
+    paddingHorizontal: 13,
+    color: WARNA.text,
+    fontSize: 13,
+    backgroundColor: WARNA.bg,
   },
+
+  // FILTER
+
+  filterContainer: {
+    flexDirection: "row",
+    padding: 5,
+    borderRadius: 12,
+    backgroundColor: WARNA.soft,
+    gap: 5,
+  },
+
+  filterButton: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    borderRadius: 9,
+  },
+
+  filterButtonActive: {
+    backgroundColor: WARNA.primary,
+  },
+
+  filterText: {
+    color: WARNA.textMuted,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
+  filterTextActive: {
+    color: WARNA.surface,
+    fontWeight: "800",
+  },
+
+  // CARD
+
   card: {
-    padding: 14,
-    borderRadius: 13,
+    padding: 17,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    marginBottom: 10,
+    borderColor: WARNA.border,
+    backgroundColor: WARNA.bg,
+    gap: 13,
   },
+
   cardHeader: {
     flexDirection: "row",
-    gap: 8,
     alignItems: "flex-start",
+    gap: 10,
   },
+
+  cardCopy: {
+    flex: 1,
+    gap: 5,
+  },
+
   cardTitle: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  cardDetail: {
-    color: colors.textMuted,
-    fontSize: 12,
-    marginTop: 5,
-  },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    fontSize: 10,
-    fontWeight: "800",
-  },
-  badgeActive: {
-    backgroundColor: colors.highlight,
-    color: colors.text,
-  },
-  badgeInactive: {
-    backgroundColor: colors.border,
-    color: colors.textMuted,
-  },
-  infoContainer: {
-    flexDirection: "row",
-    gap: 24,
-    marginTop: 13,
-    paddingTop: 11,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  infoItem: {
-    gap: 4,
-  },
-  infoLabel: {
-    color: colors.textMuted,
-    fontSize: 10,
-  },
-  infoValue: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  cardActions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 12,
-  },
-  actionButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 9,
-    backgroundColor: colors.text,
-  },
-  actionText: {
-    color: colors.bg,
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  secondaryAction: {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  secondaryActionText: {
-    color: colors.text,
-  },
-  state: {
-    alignItems: "center",
-    padding: 32,
-    backgroundColor: colors.surface,
-    borderRadius: 13,
-    gap: 8,
-  },
-  emptyTitle: {
-    color: colors.text,
+    color: WARNA.text,
     fontSize: 15,
     fontWeight: "800",
   },
-  helper: {
-    color: colors.textMuted,
+
+  cardDetail: {
+    color: WARNA.textMuted,
     fontSize: 12,
+    lineHeight: 18,
   },
+
+  // BADGE
+
+  badge: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+
+  badgeActive: {
+    backgroundColor: WARNA.highlight,
+  },
+
+  badgeInactive: {
+    backgroundColor: WARNA.soft,
+  },
+
+  badgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+
+  badgeTextActive: {
+    color: WARNA.text,
+  },
+
+  badgeTextInactive: {
+    color: WARNA.textMuted,
+  },
+
+  // CARD INFO
+
+  infoContainer: {
+    flexDirection: "row",
+    gap: 30,
+    paddingTop: 13,
+    borderTopWidth: 1,
+    borderTopColor: WARNA.border,
+  },
+
+  infoItem: {
+    flex: 1,
+    gap: 5,
+  },
+
+  infoLabel: {
+    color: WARNA.textMuted,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
+
+  infoValue: {
+    color: WARNA.text,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+
+  // CARD ACTIONS
+
+  cardActions: {
+    flexDirection: "row",
+    gap: 9,
+  },
+
+  actionButton: {
+    flex: 1,
+  },
+
+  disabledButton: {
+    opacity: 0.5,
+  },
+
+  // EMPTY STATE
+
+  state: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+    backgroundColor: WARNA.soft,
+    borderRadius: 14,
+    gap: 9,
+  },
+
+  emptyContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+    backgroundColor: WARNA.soft,
+    borderRadius: 14,
+    gap: 8,
+  },
+
+  emptyIcon: {
+    fontSize: 27,
+    color: WARNA.accent,
+  },
+
+  emptyTitle: {
+    color: WARNA.text,
+    fontSize: 14,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+
+  emptyDescription: {
+    color: WARNA.textMuted,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+
+  // ERROR DAN FEEDBACK
+
+  errorBanner: {
+    padding: 13,
+    borderRadius: 11,
+    backgroundColor: "rgba(181, 24, 95, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(181, 24, 95, 0.2)",
+  },
+
+  errorText: {
+    color: WARNA.primary,
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 18,
+  },
+
+  feedbackBanner: {
+    padding: 13,
+    borderRadius: 11,
+    backgroundColor: "rgba(208, 232, 110, 0.35)",
+  },
+
+  feedbackText: {
+    color: WARNA.text,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+
+  // MODAL
+
   overlay: {
     flex: 1,
     justifyContent: "center",
     padding: 18,
-    backgroundColor: colors.scrim,
+    backgroundColor: WARNA.scrim,
   },
+
   modalCard: {
     maxHeight: "90%",
-    borderRadius: 16,
-    padding: 18,
-    backgroundColor: colors.bg,
+    borderRadius: 18,
+    padding: 20,
+    backgroundColor: WARNA.bg,
+    gap: 8,
   },
+
   confirmCard: {
-    borderRadius: 16,
-    padding: 18,
-    backgroundColor: colors.bg,
+    borderRadius: 18,
+    padding: 20,
+    backgroundColor: WARNA.bg,
+    gap: 10,
   },
+
   modalTitle: {
-    color: colors.text,
-    fontSize: 19,
+    color: WARNA.text,
+    fontSize: 20,
     fontWeight: "800",
-    marginTop: 6,
-    marginBottom: 12,
+    marginTop: 5,
+    marginBottom: 8,
   },
+
   form: {
-    paddingBottom: 4,
+    paddingBottom: 5,
+    gap: 13,
   },
+
   field: {
-    marginBottom: 13,
+    gap: 7,
   },
+
   fieldLabel: {
-    color: colors.text,
+    color: WARNA.text,
     fontSize: 12,
     fontWeight: "700",
-    marginBottom: 6,
   },
-  errorText: {
-    color: colors.primary,
-    fontSize: 12,
-    marginBottom: 10,
-  },
-  inline: {
+
+  modalActions: {
     flexDirection: "row",
     gap: 9,
+    marginTop: 8,
   },
-  modalButton: {
+
+  modalAction: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 43,
-    borderRadius: 10,
   },
-  cancel: {
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  save: {
-    backgroundColor: colors.primary,
-  },
-  saveDisabled: {
-    opacity: 0.5,
-  },
-  saveText: {
-    color: colors.bg,
-    fontWeight: "800",
-  },
+
   confirmText: {
-    color: colors.textMuted,
+    color: WARNA.textMuted,
     fontSize: 13,
-    lineHeight: 19,
-    marginBottom: 16,
+    lineHeight: 20,
+    marginBottom: 8,
   },
 });
