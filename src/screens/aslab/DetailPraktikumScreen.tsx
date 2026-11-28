@@ -1,6 +1,6 @@
 
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   ActivityIndicator,
@@ -12,20 +12,12 @@ import {
   Text,
   TextInput,
   View,
-} from 'react-native';
+} from "react-native";
 
-import type {
-  KelasDoc,
-  WithId,
-} from '../../data/firestoreType';
+import type { KelasDoc, WithId } from "../../data/firestoreType";
+import type { UserProfile } from "../../data/types";
 
-import type {
-  UserProfile,
-} from '../../data/types';
-
-import {
-  LABORATORIUM_TETAP,
-} from '../../data/lokasi';
+import { LABORATORIUM_TETAP } from "../../data/lokasi";
 
 import {
   pantauKelasPraktikum,
@@ -33,28 +25,28 @@ import {
   tambahKelas,
   ubahKelas,
   ubahStatusKelas,
-} from '../../services/aslab/kelasService';
+} from "../../services/aslab/kelasService";
+
+import {
+  globalStyles,
+  WARNA as BASE_WARNA,
+} from "../../styles/global";
 
 type Props = {
   praktikumId: string;
   praktikumNama: string;
 };
 
-type FilterStatus = 'semua' | 'aktif' | 'nonaktif';
+type FilterStatus = "semua" | "aktif" | "nonaktif";
 
-const COLORS = {
-  primary: '#496C91',
-  primaryLight: '#EAF1F8',
-  background: '#F7F8FA',
-  white: '#FFFFFF',
-  text: '#263238',
-  secondary: '#718096',
-  border: '#E2E8F0',
-  success: '#27845B',
-  successLight: '#E8F5EE',
-  danger: '#C64B4B',
-  dangerLight: '#FCECEC',
-  disabled: '#A0AEC0',
+const WARNA = {
+  ...BASE_WARNA,
+  soft: "#F5F8F6",
+  success: "#25845B",
+  successSoft: "#E8F5EE",
+  danger: "#B5185F",
+  dangerSoft: "#FCEEF3",
+  disabled: "#AAB8B8",
 };
 
 export default function DetailPraktikumScreen({
@@ -69,16 +61,16 @@ export default function DetailPraktikumScreen({
   const [daftarAsprak, setDaftarAsprak] = useState<WithId<UserProfile>[]>([]);
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   // =========================
   // STATE FILTER
   // =========================
 
   const [filterStatus, setFilterStatus] =
-    useState<FilterStatus>('semua');
+    useState<FilterStatus>("semua");
 
-  const [kataKunci, setKataKunci] = useState('');
+  const [kataKunci, setKataKunci] = useState("");
 
   // =========================
   // STATE MODAL FORM
@@ -90,8 +82,8 @@ export default function DetailPraktikumScreen({
   const [kelasTerpilih, setKelasTerpilih] =
     useState<WithId<KelasDoc> | null>(null);
 
-  const [namaKelas, setNamaKelas] = useState('');
-  const [labId, setLabId] = useState('');
+  const [namaKelas, setNamaKelas] = useState("");
+  const [labId, setLabId] = useState("");
   const [asistenUids, setAsistenUids] = useState<string[]>([]);
 
   // =========================
@@ -100,13 +92,13 @@ export default function DetailPraktikumScreen({
 
   useEffect(() => {
     if (!praktikumId) {
-      setError('ID praktikum tidak ditemukan.');
+      setError("ID praktikum tidak ditemukan.");
       setLoading(false);
       return;
     }
 
     setLoading(true);
-    setError('');
+    setError("");
 
     const unsubscribeKelas = pantauKelasPraktikum(
       praktikumId,
@@ -115,8 +107,8 @@ export default function DetailPraktikumScreen({
         setLoading(false);
       },
       (err) => {
-        console.error('[ERROR KELAS]', err);
-        setError(err.message || 'Gagal mengambil data kelas.');
+        console.error("[ERROR KELAS]", err);
+        setError(err.message || "Gagal mengambil data kelas.");
         setLoading(false);
       },
     );
@@ -126,8 +118,8 @@ export default function DetailPraktikumScreen({
         setDaftarAsprak(data);
       },
       (err) => {
-        console.error('[ERROR ASPRAK]', err);
-        setError(err.message || 'Gagal mengambil data Asprak.');
+        console.error("[ERROR ASPRAK]", err);
+        setError(err.message || "Gagal mengambil data Asprak.");
       },
     );
 
@@ -144,9 +136,9 @@ export default function DetailPraktikumScreen({
   const kelasTersaring = useMemo(() => {
     return kelasList.filter((kelas) => {
       const cocokStatus =
-        filterStatus === 'semua' ||
-        (filterStatus === 'aktif' && kelas.aktif) ||
-        (filterStatus === 'nonaktif' && !kelas.aktif);
+        filterStatus === "semua" ||
+        (filterStatus === "aktif" && kelas.aktif) ||
+        (filterStatus === "nonaktif" && !kelas.aktif);
 
       const cocokNama = kelas.nama
         .toLowerCase()
@@ -156,9 +148,7 @@ export default function DetailPraktikumScreen({
     });
   }, [kelasList, filterStatus, kataKunci]);
 
-  const jumlahAktif = kelasList.filter(
-    (kelas) => kelas.aktif,
-  ).length;
+  const jumlahAktif = kelasList.filter((kelas) => kelas.aktif).length;
 
   const jumlahNonaktif = kelasList.filter(
     (kelas) => !kelas.aktif,
@@ -170,8 +160,8 @@ export default function DetailPraktikumScreen({
 
   function bukaFormTambah() {
     setKelasTerpilih(null);
-    setNamaKelas('');
-    setLabId('');
+    setNamaKelas("");
+    setLabId("");
     setAsistenUids([]);
     setModalVisible(true);
   }
@@ -183,7 +173,7 @@ export default function DetailPraktikumScreen({
   function bukaFormEdit(kelas: WithId<KelasDoc>) {
     setKelasTerpilih(kelas);
     setNamaKelas(kelas.nama);
-    setLabId(kelas.labId || '');
+    setLabId(kelas.labId || "");
     setAsistenUids(kelas.asistenUids || []);
     setModalVisible(true);
   }
@@ -219,17 +209,17 @@ export default function DetailPraktikumScreen({
 
   async function handleSimpanKelas() {
     if (!namaKelas.trim()) {
-      Alert.alert('Validasi', 'Nama kelas wajib diisi.');
+      Alert.alert("Validasi", "Nama kelas wajib diisi.");
       return;
     }
 
     if (!labId) {
-      Alert.alert('Validasi', 'Pilih laboratorium terlebih dahulu.');
+      Alert.alert("Validasi", "Pilih laboratorium terlebih dahulu.");
       return;
     }
 
     if (asistenUids.length === 0) {
-      Alert.alert('Validasi', 'Pilih minimal satu Asprak.');
+      Alert.alert("Validasi", "Pilih minimal satu Asprak.");
       return;
     }
 
@@ -238,31 +228,31 @@ export default function DetailPraktikumScreen({
     try {
       if (kelasTerpilih) {
         await ubahKelas(kelasTerpilih.id, {
-          nama: namaKelas,
+          nama: namaKelas.trim(),
           labId,
           asistenUids,
         });
 
-        Alert.alert('Berhasil', 'Data kelas berhasil diperbarui.');
+        Alert.alert("Berhasil", "Data kelas berhasil diperbarui.");
       } else {
         await tambahKelas({
           praktikumId,
-          nama: namaKelas,
+          nama: namaKelas.trim(),
           labId,
           asistenUids,
         });
 
-        Alert.alert('Berhasil', 'Kelas baru berhasil ditambahkan.');
+        Alert.alert("Berhasil", "Kelas baru berhasil ditambahkan.");
       }
 
       setModalVisible(false);
       setKelasTerpilih(null);
     } catch (err) {
-      console.error('[ERROR SIMPAN KELAS]', err);
+      console.error("[ERROR SIMPAN KELAS]", err);
 
       Alert.alert(
-        'Gagal',
-        'Terjadi kesalahan saat menyimpan data kelas.',
+        "Gagal",
+        "Terjadi kesalahan saat menyimpan data kelas.",
       );
     } finally {
       setSedangMenyimpan(false);
@@ -277,26 +267,26 @@ export default function DetailPraktikumScreen({
     const statusBaru = !kelas.aktif;
 
     Alert.alert(
-      statusBaru ? 'Aktifkan Kelas' : 'Nonaktifkan Kelas',
+      statusBaru ? "Aktifkan Kelas" : "Nonaktifkan Kelas",
       statusBaru
         ? `Aktifkan kembali kelas ${kelas.nama}?`
         : `Nonaktifkan kelas ${kelas.nama}?`,
       [
         {
-          text: 'Batal',
-          style: 'cancel',
+          text: "Batal",
+          style: "cancel",
         },
         {
-          text: 'Ya',
+          text: "Ya",
           onPress: async () => {
             try {
               await ubahStatusKelas(kelas.id, statusBaru);
             } catch (err) {
-              console.error('[ERROR STATUS KELAS]', err);
+              console.error("[ERROR STATUS KELAS]", err);
 
               Alert.alert(
-                'Gagal',
-                'Status kelas gagal diperbarui.',
+                "Gagal",
+                "Status kelas gagal diperbarui.",
               );
             }
           },
@@ -310,13 +300,13 @@ export default function DetailPraktikumScreen({
   // =========================
 
   function getNamaLab(id?: string) {
-    if (!id) return 'Laboratorium belum dipilih';
+    if (!id) return "Laboratorium belum dipilih";
 
     const lab = LABORATORIUM_TETAP.find(
       (item) => item.id === id,
     );
 
-    return lab?.nama || 'Laboratorium tidak ditemukan';
+    return lab?.nama || "Laboratorium tidak ditemukan";
   }
 
   // =========================
@@ -328,7 +318,7 @@ export default function DetailPraktikumScreen({
       (item) => item.uid === uid,
     );
 
-    return asprak?.nama || 'Asprak tidak ditemukan';
+    return asprak?.nama || "Asprak tidak ditemukan";
   }
 
   // =========================
@@ -340,17 +330,19 @@ export default function DetailPraktikumScreen({
       {/* HEADER */}
       <View style={styles.header}>
         <Pressable
-          style={styles.backButton}
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && globalStyles.buttonPressed,
+          ]}
           onPress={() => router.back()}
         >
           <Text style={styles.backText}>‹</Text>
         </Pressable>
 
         <View style={styles.headerContent}>
+          <Text style={styles.headerEyebrow}>MANAJEMEN PRAKTIKUM</Text>
           <Text style={styles.headerTitle}>Detail Praktikum</Text>
-          <Text style={styles.headerSubtitle}>
-            {praktikumNama}
-          </Text>
+          <Text style={styles.headerSubtitle}>{praktikumNama}</Text>
         </View>
       </View>
 
@@ -360,82 +352,92 @@ export default function DetailPraktikumScreen({
       >
         {/* RINGKASAN */}
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>
-            Daftar Kelas
-          </Text>
+          <View style={styles.summaryHeading}>
+            <View style={styles.summaryIcon}>
+              <Text style={styles.summaryIconText}>K</Text>
+            </View>
 
-          <Text style={styles.summaryDescription}>
-            Kelola kelas, laboratorium, dan Asprak untuk praktikum ini.
-          </Text>
+            <View style={styles.summaryHeadingText}>
+              <Text style={styles.summaryTitle}>Daftar Kelas</Text>
+              <Text style={styles.summaryDescription}>
+                Kelola kelas, laboratorium, dan Asprak untuk praktikum ini.
+              </Text>
+            </View>
+          </View>
 
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
               <Text style={styles.summaryNumber}>
                 {kelasList.length}
               </Text>
-              <Text style={styles.summaryLabel}>
-                Total Kelas
-              </Text>
+              <Text style={styles.summaryLabel}>Total Kelas</Text>
             </View>
 
             <View style={styles.summaryDivider} />
 
             <View style={styles.summaryItem}>
-              <Text style={[styles.summaryNumber, { color: COLORS.success }]}>
+              <Text
+                style={[styles.summaryNumber, { color: WARNA.success }]}
+              >
                 {jumlahAktif}
               </Text>
-              <Text style={styles.summaryLabel}>
-                Aktif
-              </Text>
+              <Text style={styles.summaryLabel}>Aktif</Text>
             </View>
 
             <View style={styles.summaryDivider} />
 
             <View style={styles.summaryItem}>
-              <Text style={[styles.summaryNumber, { color: COLORS.danger }]}>
+              <Text
+                style={[styles.summaryNumber, { color: WARNA.danger }]}
+              >
                 {jumlahNonaktif}
               </Text>
-              <Text style={styles.summaryLabel}>
-                Nonaktif
-              </Text>
+              <Text style={styles.summaryLabel}>Nonaktif</Text>
             </View>
           </View>
         </View>
 
         {/* TOMBOL TAMBAH */}
         <Pressable
-          style={styles.addButton}
+          style={({ pressed }) => [
+            styles.addButton,
+            pressed && globalStyles.buttonPressed,
+          ]}
           onPress={bukaFormTambah}
         >
-          <Text style={styles.addButtonText}>
-            + Tambah Kelas
-          </Text>
+          <Text style={styles.addButtonText}>+ Tambah Kelas</Text>
         </Pressable>
 
         {/* PENCARIAN */}
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Cari nama kelas..."
-          placeholderTextColor={COLORS.secondary}
-          value={kataKunci}
-          onChangeText={setKataKunci}
-        />
+        <View style={styles.searchContainer}>
+          <Text style={styles.searchIcon}>⌕</Text>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Cari nama kelas..."
+            placeholderTextColor={WARNA.textMuted}
+            value={kataKunci}
+            onChangeText={setKataKunci}
+          />
+        </View>
 
         {/* FILTER */}
         <View style={styles.filterContainer}>
-          {([
-            ['semua', 'Semua'],
-            ['aktif', 'Aktif'],
-            ['nonaktif', 'Nonaktif'],
-          ] as const).map(([value, label]) => {
+          {(
+            [
+              ["semua", "Semua"],
+              ["aktif", "Aktif"],
+              ["nonaktif", "Nonaktif"],
+            ] as const
+          ).map(([value, label]) => {
             const selected = filterStatus === value;
 
             return (
               <Pressable
                 key={value}
-                style={[
+                style={({ pressed }) => [
                   styles.filterChip,
                   selected && styles.filterChipActive,
+                  pressed && globalStyles.buttonPressed,
                 ]}
                 onPress={() => setFilterStatus(value)}
               >
@@ -454,56 +456,51 @@ export default function DetailPraktikumScreen({
 
         {/* DAFTAR KELAS */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Kelas Praktikum
-          </Text>
+          <View>
+            <Text style={styles.sectionTitle}>Kelas Praktikum</Text>
+            <Text style={styles.sectionSubtitle}>
+              Daftar kelas pada praktikum ini
+            </Text>
+          </View>
 
-          <Text style={styles.sectionCount}>
-            {kelasTersaring.length} kelas
-          </Text>
+          <View style={styles.sectionCountBadge}>
+            <Text style={styles.sectionCount}>
+              {kelasTersaring.length} kelas
+            </Text>
+          </View>
         </View>
 
         {loading ? (
           <View style={styles.centerContent}>
-            <ActivityIndicator
-              size="large"
-              color={COLORS.primary}
-            />
+            <ActivityIndicator size="large" color={WARNA.primary} />
             <Text style={styles.loadingText}>
               Memuat data kelas...
             </Text>
           </View>
         ) : error ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>
-              Gagal memuat data
-            </Text>
-            <Text style={styles.emptyDescription}>
-              {error}
-            </Text>
+            <Text style={styles.emptyIcon}>!</Text>
+            <Text style={styles.emptyTitle}>Gagal memuat data</Text>
+            <Text style={styles.emptyDescription}>{error}</Text>
           </View>
         ) : kelasTersaring.length === 0 ? (
           <View style={styles.emptyCard}>
+            <Text style={styles.emptyIcon}>K</Text>
             <Text style={styles.emptyTitle}>
-              Belum ada kelas
+              {kataKunci ? "Kelas tidak ditemukan" : "Belum ada kelas"}
             </Text>
             <Text style={styles.emptyDescription}>
               {kataKunci
-                ? 'Tidak ditemukan kelas yang sesuai.'
-                : 'Tambahkan kelas untuk praktikum ini.'}
+                ? "Coba gunakan kata kunci pencarian yang berbeda."
+                : "Tambahkan kelas untuk mulai mengelola praktikum ini."}
             </Text>
           </View>
         ) : (
           kelasTersaring.map((kelas) => (
-            <View
-              key={kelas.id}
-              style={styles.kelasCard}
-            >
+            <View key={kelas.id} style={styles.kelasCard}>
               <View style={styles.kelasHeader}>
                 <View style={styles.kelasTitleContainer}>
-                  <Text style={styles.kelasNama}>
-                    {kelas.nama}
-                  </Text>
+                  <Text style={styles.kelasNama}>{kelas.nama}</Text>
 
                   <View
                     style={[
@@ -513,54 +510,60 @@ export default function DetailPraktikumScreen({
                         : styles.statusNonaktif,
                     ]}
                   >
+                    <View
+                      style={[
+                        styles.statusDot,
+                        {
+                          backgroundColor: kelas.aktif
+                            ? WARNA.success
+                            : WARNA.danger,
+                        },
+                      ]}
+                    />
                     <Text
                       style={[
                         styles.statusText,
                         {
                           color: kelas.aktif
-                            ? COLORS.success
-                            : COLORS.danger,
+                            ? WARNA.success
+                            : WARNA.danger,
                         },
                       ]}
                     >
-                      {kelas.aktif ? 'Aktif' : 'Nonaktif'}
+                      {kelas.aktif ? "Aktif" : "Nonaktif"}
                     </Text>
                   </View>
                 </View>
               </View>
 
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>
-                  Laboratorium
-                </Text>
+                <Text style={styles.infoLabel}>Laboratorium</Text>
                 <Text style={styles.infoValue}>
                   {getNamaLab(kelas.labId)}
                 </Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>
-                  Jumlah Asprak
-                </Text>
+                <Text style={styles.infoLabel}>Jumlah Asprak</Text>
                 <Text style={styles.infoValue}>
                   {kelas.asistenUids?.length || 0} orang
                 </Text>
               </View>
 
               <View style={styles.asprakContainer}>
-                <Text style={styles.infoLabel}>
-                  Asprak
-                </Text>
+                <Text style={styles.infoLabel}>Asprak</Text>
 
                 {kelas.asistenUids?.length > 0 ? (
-                  kelas.asistenUids.map((uid) => (
-                    <Text
-                      key={uid}
-                      style={styles.asprakName}
-                    >
-                      • {getNamaAsprak(uid)}
-                    </Text>
-                  ))
+                  <View style={styles.asprakList}>
+                    {kelas.asistenUids.map((uid) => (
+                      <View key={uid} style={styles.asprakItem}>
+                        <View style={styles.asprakBullet} />
+                        <Text style={styles.asprakName}>
+                          {getNamaAsprak(uid)}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 ) : (
                   <Text style={styles.emptyAsprak}>
                     Belum ada Asprak
@@ -570,20 +573,22 @@ export default function DetailPraktikumScreen({
 
               <View style={styles.cardActions}>
                 <Pressable
-                  style={styles.editButton}
+                  style={({ pressed }) => [
+                    styles.editButton,
+                    pressed && globalStyles.buttonPressed,
+                  ]}
                   onPress={() => bukaFormEdit(kelas)}
                 >
-                  <Text style={styles.editButtonText}>
-                    Edit
-                  </Text>
+                  <Text style={styles.editButtonText}>Edit Kelas</Text>
                 </Pressable>
 
                 <Pressable
-                  style={[
+                  style={({ pressed }) => [
                     styles.statusButton,
                     kelas.aktif
                       ? styles.deactivateButton
                       : styles.activateButton,
+                    pressed && globalStyles.buttonPressed,
                   ]}
                   onPress={() => handleUbahStatus(kelas)}
                 >
@@ -592,12 +597,12 @@ export default function DetailPraktikumScreen({
                       styles.statusButtonText,
                       {
                         color: kelas.aktif
-                          ? COLORS.danger
-                          : COLORS.success,
+                          ? WARNA.danger
+                          : WARNA.success,
                       },
                     ]}
                   >
-                    {kelas.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                    {kelas.aktif ? "Nonaktifkan" : "Aktifkan"}
                   </Text>
                 </Pressable>
               </View>
@@ -615,12 +620,23 @@ export default function DetailPraktikumScreen({
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <View style={styles.modalHandle} />
+
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {kelasTerpilih ? 'Edit Kelas' : 'Tambah Kelas'}
-              </Text>
+              <View style={styles.modalHeadingText}>
+                <Text style={styles.modalEyebrow}>
+                  MANAJEMEN KELAS
+                </Text>
+                <Text style={styles.modalTitle}>
+                  {kelasTerpilih ? "Edit Kelas" : "Tambah Kelas"}
+                </Text>
+                <Text style={styles.modalSubtitle}>
+                  Lengkapi informasi kelas praktikum di bawah ini.
+                </Text>
+              </View>
 
               <Pressable
+                style={styles.closeButtonContainer}
                 onPress={tutupForm}
                 disabled={sedangMenyimpan}
               >
@@ -633,22 +649,18 @@ export default function DetailPraktikumScreen({
               keyboardShouldPersistTaps="handled"
             >
               {/* NAMA KELAS */}
-              <Text style={styles.fieldLabel}>
-                Nama Kelas
-              </Text>
+              <Text style={styles.fieldLabel}>Nama Kelas</Text>
 
               <TextInput
                 style={styles.input}
                 placeholder="Contoh: Kelas A"
-                placeholderTextColor={COLORS.secondary}
+                placeholderTextColor={WARNA.textMuted}
                 value={namaKelas}
                 onChangeText={setNamaKelas}
               />
 
               {/* LABORATORIUM */}
-              <Text style={styles.fieldLabel}>
-                Laboratorium
-              </Text>
+              <Text style={styles.fieldLabel}>Laboratorium</Text>
 
               <Text style={styles.fieldDescription}>
                 Pilih laboratorium untuk kelas ini.
@@ -660,9 +672,10 @@ export default function DetailPraktikumScreen({
                 return (
                   <Pressable
                     key={lab.id}
-                    style={[
+                    style={({ pressed }) => [
                       styles.optionCard,
                       selected && styles.optionCardSelected,
+                      pressed && globalStyles.buttonPressed,
                     ]}
                     onPress={() => setLabId(lab.id)}
                   >
@@ -687,18 +700,21 @@ export default function DetailPraktikumScreen({
                         selected && styles.radioOuterSelected,
                       ]}
                     >
-                      {selected && (
-                        <View style={styles.radioInner} />
-                      )}
+                      {selected && <View style={styles.radioInner} />}
                     </View>
                   </Pressable>
                 );
               })}
 
               {/* PILIH ASPRAK */}
-              <Text style={styles.fieldLabel}>
-                Asisten Praktikum (Asprak)
-              </Text>
+              <View style={styles.asprakFieldHeading}>
+                <Text style={styles.fieldLabel}>
+                  Asisten Praktikum (Asprak)
+                </Text>
+                <Text style={styles.selectedCount}>
+                  {asistenUids.length} dipilih
+                </Text>
+              </View>
 
               <Text style={styles.fieldDescription}>
                 Pilih satu atau beberapa Asprak untuk kelas ini.
@@ -717,9 +733,10 @@ export default function DetailPraktikumScreen({
                   return (
                     <Pressable
                       key={asprak.uid}
-                      style={[
+                      style={({ pressed }) => [
                         styles.optionCard,
                         selected && styles.optionCardSelected,
+                        pressed && globalStyles.buttonPressed,
                       ]}
                       onPress={() => toggleAsprak(asprak.uid)}
                     >
@@ -745,9 +762,7 @@ export default function DetailPraktikumScreen({
                         ]}
                       >
                         {selected && (
-                          <Text style={styles.checkboxCheck}>
-                            ✓
-                          </Text>
+                          <Text style={styles.checkboxCheck}>✓</Text>
                         )}
                       </View>
                     </Pressable>
@@ -755,36 +770,36 @@ export default function DetailPraktikumScreen({
                 })
               )}
 
-              <Text style={styles.selectedCount}>
-                {asistenUids.length} Asprak dipilih
-              </Text>
-
               {/* TOMBOL SIMPAN */}
               <Pressable
-                style={[
+                style={({ pressed }) => [
                   styles.saveButton,
                   sedangMenyimpan && styles.buttonDisabled,
+                  pressed &&
+                    !sedangMenyimpan &&
+                    globalStyles.buttonPressed,
                 ]}
                 onPress={handleSimpanKelas}
                 disabled={sedangMenyimpan}
               >
                 {sedangMenyimpan ? (
-                  <ActivityIndicator color={COLORS.white} />
+                  <ActivityIndicator color={WARNA.surface} />
                 ) : (
                   <Text style={styles.saveButtonText}>
-                    {kelasTerpilih ? 'Simpan Perubahan' : 'Tambah Kelas'}
+                    {kelasTerpilih ? "Simpan Perubahan" : "Tambah Kelas"}
                   </Text>
                 )}
               </Pressable>
 
               <Pressable
-                style={styles.cancelButton}
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  pressed && globalStyles.buttonPressed,
+                ]}
                 onPress={tutupForm}
                 disabled={sedangMenyimpan}
               >
-                <Text style={styles.cancelButtonText}>
-                  Batal
-                </Text>
+                <Text style={styles.cancelButtonText}>Batal</Text>
               </Pressable>
             </ScrollView>
           </View>
@@ -801,416 +816,580 @@ export default function DetailPraktikumScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: WARNA.bg,
   },
 
+  // HEADER
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.white,
-    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: WARNA.bg,
+    paddingHorizontal: 24,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: WARNA.border,
   },
 
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: WARNA.soft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+    borderWidth: 1,
+    borderColor: WARNA.border,
   },
 
   backText: {
-    color: COLORS.primary,
+    color: WARNA.text,
     fontSize: 30,
     lineHeight: 34,
+    marginTop: -3,
   },
 
   headerContent: {
     flex: 1,
   },
 
+  headerEyebrow: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    color: WARNA.primary,
+    marginBottom: 3,
+  },
+
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontSize: 19,
+    fontWeight: "800",
+    color: WARNA.text,
   },
 
   headerSubtitle: {
-    fontSize: 13,
-    color: COLORS.secondary,
+    fontSize: 12,
+    color: WARNA.textMuted,
     marginTop: 3,
   },
 
   scrollContent: {
-    padding: 20,
+    padding: 24,
     paddingBottom: 40,
+    gap: 16,
   },
 
+  // RINGKASAN
   summaryCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 16,
+    backgroundColor: WARNA.surface,
+    borderRadius: 18,
+    padding: 20,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: WARNA.border,
+  },
+
+  summaryHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+  },
+
+  summaryIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: WARNA.highlight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  summaryIconText: {
+    fontSize: 19,
+    fontWeight: "900",
+    color: WARNA.text,
+  },
+
+  summaryHeadingText: {
+    flex: 1,
   },
 
   summaryTitle: {
     fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontWeight: "800",
+    color: WARNA.text,
   },
 
   summaryDescription: {
-    fontSize: 13,
-    color: COLORS.secondary,
-    marginTop: 6,
-    lineHeight: 19,
+    fontSize: 12,
+    color: WARNA.textMuted,
+    marginTop: 4,
+    lineHeight: 18,
   },
 
   summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
     marginTop: 22,
+    paddingTop: 17,
+    borderTopWidth: 1,
+    borderTopColor: WARNA.border,
   },
 
   summaryItem: {
-    alignItems: 'center',
+    alignItems: "center",
     flex: 1,
   },
 
   summaryNumber: {
-    fontSize: 23,
-    fontWeight: '700',
-    color: COLORS.primary,
+    fontSize: 24,
+    fontWeight: "900",
+    color: WARNA.primary,
   },
 
   summaryLabel: {
-    fontSize: 12,
-    color: COLORS.secondary,
+    fontSize: 11,
+    color: WARNA.textMuted,
     marginTop: 4,
+    fontWeight: "600",
   },
 
   summaryDivider: {
     width: 1,
-    height: 35,
-    backgroundColor: COLORS.border,
+    height: 34,
+    backgroundColor: WARNA.border,
   },
 
+  // TOMBOL TAMBAH
   addButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginBottom: 16,
+    minHeight: 49,
+    backgroundColor: WARNA.primary,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   addButtonText: {
-    color: COLORS.white,
-    fontWeight: '700',
+    color: WARNA.surface,
+    fontWeight: "800",
     fontSize: 14,
+  },
+
+  // SEARCH
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: WARNA.bg,
+    borderWidth: 1,
+    borderColor: WARNA.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+  },
+
+  searchIcon: {
+    fontSize: 24,
+    color: WARNA.textMuted,
+    marginRight: 8,
   },
 
   searchInput: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    color: COLORS.text,
-    fontSize: 14,
-    marginBottom: 14,
+    flex: 1,
+    minHeight: 48,
+    fontSize: 13,
+    color: WARNA.text,
   },
 
+  // FILTER
   filterContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 9,
-    marginBottom: 22,
   },
 
   filterChip: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.white,
+    borderColor: WARNA.border,
+    backgroundColor: WARNA.bg,
     paddingHorizontal: 17,
-    paddingVertical: 9,
+    paddingVertical: 10,
     borderRadius: 20,
   },
 
   filterChipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: WARNA.text,
+    borderColor: WARNA.text,
   },
 
   filterText: {
-    color: COLORS.secondary,
-    fontSize: 13,
-    fontWeight: '600',
+    color: WARNA.textMuted,
+    fontSize: 12,
+    fontWeight: "700",
   },
 
   filterTextActive: {
-    color: COLORS.white,
+    color: WARNA.surface,
   },
 
+  // SECTION
   sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 3,
   },
 
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontWeight: "800",
+    color: WARNA.text,
+  },
+
+  sectionSubtitle: {
+    fontSize: 11,
+    color: WARNA.textMuted,
+    marginTop: 3,
+  },
+
+  sectionCountBadge: {
+    backgroundColor: WARNA.soft,
+    borderRadius: 20,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
   },
 
   sectionCount: {
-    fontSize: 12,
-    color: COLORS.secondary,
+    fontSize: 11,
+    color: WARNA.text,
+    fontWeight: "700",
   },
 
+  // LOADING & EMPTY STATE
   centerContent: {
     paddingVertical: 45,
-    alignItems: 'center',
+    alignItems: "center",
   },
 
   loadingText: {
-    color: COLORS.secondary,
+    color: WARNA.textMuted,
     marginTop: 12,
-    fontSize: 13,
+    fontSize: 12,
   },
 
   emptyCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: WARNA.bg,
     padding: 25,
-    borderRadius: 14,
-    alignItems: 'center',
+    borderRadius: 16,
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: WARNA.border,
+  },
+
+  emptyIcon: {
+    width: 42,
+    height: 42,
+    lineHeight: 42,
+    textAlign: "center",
+    overflow: "hidden",
+    borderRadius: 14,
+    backgroundColor: WARNA.soft,
+    color: WARNA.primary,
+    fontSize: 19,
+    fontWeight: "900",
+    marginBottom: 12,
   },
 
   emptyTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontWeight: "800",
+    color: WARNA.text,
     marginBottom: 6,
   },
 
   emptyDescription: {
-    fontSize: 13,
-    color: COLORS.secondary,
-    textAlign: 'center',
+    fontSize: 12,
+    color: WARNA.textMuted,
+    textAlign: "center",
     lineHeight: 19,
   },
 
+  // KARTU KELAS
   kelasCard: {
-    backgroundColor: COLORS.white,
-    padding: 16,
-    borderRadius: 15,
-    marginBottom: 13,
+    backgroundColor: WARNA.bg,
+    padding: 18,
+    borderRadius: 17,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: WARNA.border,
+    gap: 12,
   },
 
   kelasHeader: {
-    marginBottom: 15,
+    marginBottom: 2,
   },
 
   kelasTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
   },
 
   kelasNama: {
     flex: 1,
     fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontWeight: "800",
+    color: WARNA.text,
   },
 
   statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 20,
   },
 
   statusAktif: {
-    backgroundColor: COLORS.successLight,
+    backgroundColor: WARNA.successSoft,
   },
 
   statusNonaktif: {
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: WARNA.dangerSoft,
+  },
+
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
 
   statusText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: "800",
   },
 
   infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     gap: 10,
   },
 
   infoLabel: {
-    color: COLORS.secondary,
-    fontSize: 13,
+    color: WARNA.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
   },
 
   infoValue: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: '600',
+    color: WARNA.text,
+    fontSize: 12,
+    fontWeight: "700",
     flexShrink: 1,
-    textAlign: 'right',
+    textAlign: "right",
   },
 
   asprakContainer: {
-    marginTop: 4,
-    marginBottom: 15,
+    gap: 8,
+    marginTop: 2,
+  },
+
+  asprakList: {
+    gap: 7,
+  },
+
+  asprakItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+  },
+
+  asprakBullet: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: WARNA.accent,
   },
 
   asprakName: {
-    color: COLORS.text,
-    fontSize: 13,
-    marginTop: 7,
+    color: WARNA.text,
+    fontSize: 12,
+    fontWeight: "600",
   },
 
   emptyAsprak: {
-    color: COLORS.secondary,
-    fontSize: 13,
-    marginTop: 6,
+    color: WARNA.textMuted,
+    fontSize: 12,
+    marginTop: 2,
   },
 
+  // AKSI KARTU
   cardActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: WARNA.border,
     paddingTop: 13,
+    marginTop: 3,
   },
 
   editButton: {
     flex: 1,
-    backgroundColor: COLORS.primaryLight,
-    paddingVertical: 11,
-    alignItems: 'center',
-    borderRadius: 9,
+    minHeight: 42,
+    backgroundColor: WARNA.soft,
+    borderWidth: 1,
+    borderColor: WARNA.border,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
   },
 
   editButtonText: {
-    color: COLORS.primary,
-    fontWeight: '700',
-    fontSize: 13,
+    color: WARNA.text,
+    fontWeight: "800",
+    fontSize: 12,
   },
 
   statusButton: {
     flex: 1,
-    paddingVertical: 11,
-    alignItems: 'center',
-    borderRadius: 9,
+    minHeight: 42,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
   },
 
   deactivateButton: {
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: WARNA.dangerSoft,
   },
 
   activateButton: {
-    backgroundColor: COLORS.successLight,
+    backgroundColor: WARNA.successSoft,
   },
 
   statusButtonText: {
-    fontWeight: '700',
-    fontSize: 13,
+    fontWeight: "800",
+    fontSize: 12,
   },
 
+  // MODAL
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
+    backgroundColor: WARNA.scrim,
+    justifyContent: "flex-end",
   },
 
   modalContent: {
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 30,
-    maxHeight: '90%',
+    backgroundColor: WARNA.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 28,
+    maxHeight: "92%",
+  },
+
+  modalHandle: {
+    width: 42,
+    height: 5,
+    borderRadius: 5,
+    backgroundColor: WARNA.border,
+    alignSelf: "center",
+    marginBottom: 18,
   },
 
   modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 22,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    marginBottom: 18,
+  },
+
+  modalHeadingText: {
+    flex: 1,
+  },
+
+  modalEyebrow: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1,
+    color: WARNA.primary,
+    marginBottom: 5,
   },
 
   modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontSize: 19,
+    fontWeight: "900",
+    color: WARNA.text,
+  },
+
+  modalSubtitle: {
+    fontSize: 12,
+    color: WARNA.textMuted,
+    marginTop: 5,
+    lineHeight: 18,
+  },
+
+  closeButtonContainer: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: WARNA.soft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 10,
   },
 
   closeButton: {
-    fontSize: 20,
-    color: COLORS.secondary,
-    padding: 5,
+    fontSize: 16,
+    color: WARNA.text,
+    fontWeight: "700",
   },
 
+  // FORM
   fieldLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontSize: 13,
+    fontWeight: "800",
+    color: WARNA.text,
     marginTop: 15,
     marginBottom: 8,
   },
 
   fieldDescription: {
-    fontSize: 12,
-    color: COLORS.secondary,
+    fontSize: 11,
+    color: WARNA.textMuted,
     marginBottom: 10,
     lineHeight: 18,
   },
 
   input: {
+    minHeight: 47,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: COLORS.text,
+    borderColor: WARNA.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 13,
+    color: WARNA.text,
+    backgroundColor: WARNA.bg,
   },
 
   optionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 11,
+    borderColor: WARNA.border,
+    borderRadius: 13,
     marginBottom: 9,
+    backgroundColor: WARNA.bg,
   },
 
   optionCardSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryLight,
+    borderColor: WARNA.primary,
+    backgroundColor: WARNA.soft,
   },
 
   optionTextContainer: {
@@ -1219,89 +1398,102 @@ const styles = StyleSheet.create({
   },
 
   optionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: "700",
+    color: WARNA.text,
   },
 
   optionTitleSelected: {
-    color: COLORS.primary,
+    color: WARNA.primary,
   },
 
   optionDescription: {
-    fontSize: 11,
-    color: COLORS.secondary,
-    marginTop: 4,
+    fontSize: 10,
+    color: WARNA.textMuted,
+    marginTop: 5,
+    lineHeight: 15,
   },
 
+  // RADIO LAB
   radioOuter: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 21,
+    height: 21,
+    borderRadius: 11,
     borderWidth: 1.5,
-    borderColor: COLORS.disabled,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: WARNA.disabled,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   radioOuterSelected: {
-    borderColor: COLORS.primary,
+    borderColor: WARNA.primary,
   },
 
   radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: COLORS.primary,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: WARNA.primary,
   },
 
+  // CHECKBOX ASPRAK
   checkbox: {
-    width: 21,
-    height: 21,
+    width: 22,
+    height: 22,
     borderWidth: 1.5,
-    borderColor: COLORS.disabled,
-    borderRadius: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: WARNA.disabled,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   checkboxSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: WARNA.primary,
+    borderColor: WARNA.primary,
   },
 
   checkboxCheck: {
-    color: COLORS.white,
-    fontWeight: '700',
+    color: WARNA.surface,
+    fontWeight: "900",
     fontSize: 13,
   },
 
+  asprakFieldHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+
   selectedCount: {
-    fontSize: 12,
-    color: COLORS.primary,
-    fontWeight: '600',
-    marginTop: 5,
-    marginBottom: 15,
+    fontSize: 11,
+    color: WARNA.primary,
+    fontWeight: "800",
+    marginTop: 15,
   },
 
   emptyAsprakCard: {
-    backgroundColor: COLORS.background,
+    backgroundColor: WARNA.soft,
     padding: 15,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: WARNA.border,
   },
 
+  // TOMBOL MODAL
   saveButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 11,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 10,
+    minHeight: 48,
+    backgroundColor: WARNA.primary,
+    borderRadius: 13,
+    paddingVertical: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 18,
   },
 
   saveButtonText: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '700',
+    color: WARNA.surface,
+    fontSize: 13,
+    fontWeight: "800",
   },
 
   buttonDisabled: {
@@ -1309,16 +1501,20 @@ const styles = StyleSheet.create({
   },
 
   cancelButton: {
-    backgroundColor: COLORS.background,
-    borderRadius: 11,
-    paddingVertical: 14,
-    alignItems: 'center',
+    minHeight: 46,
+    backgroundColor: WARNA.soft,
+    borderWidth: 1,
+    borderColor: WARNA.border,
+    borderRadius: 13,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: 9,
   },
 
   cancelButtonText: {
-    color: COLORS.secondary,
-    fontSize: 14,
-    fontWeight: '600',
+    color: WARNA.text,
+    fontSize: 12,
+    fontWeight: "700",
   },
 });
