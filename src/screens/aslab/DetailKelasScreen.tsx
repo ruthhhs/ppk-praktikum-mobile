@@ -36,18 +36,19 @@ import {
   tambahBanyakPraktikan,
 } from '../../services/aslab/pesertaService';
 
-const COLORS = {
-  primary: '#496C91',
-  primaryLight: '#EAF1F8',
-  background: '#F7F8FA',
-  white: '#FFFFFF',
-  text: '#263238',
-  secondary: '#718096',
-  border: '#E2E8F0',
-  success: '#27845B',
-  successLight: '#E8F5EE',
-  danger: '#C64B4B',
-  dangerLight: '#FCECEC',
+import {
+  globalStyles,
+  WARNA as BASE_WARNA,
+} from '../../styles/global';
+
+const WARNA = {
+  ...BASE_WARNA,
+  soft: '#F5F8F6',
+  success: '#287A57',
+  successSoft: '#E8F4EC',
+  danger: '#B83B52',
+  dangerSoft: '#FBECEF',
+  disabled: '#B7C0BE',
 };
 
 type Tab = 'praktikan' | 'asprak';
@@ -197,7 +198,6 @@ export default function DetailKelasScreen({
     });
   }, [pesertaAktif, pencarian]);
 
-  // Praktikan yang belum menjadi anggota aktif kelas ini.
   const praktikanTersedia = useMemo(() => {
     const anggotaAktif = new Set(
       pesertaAktif.map((peserta) => peserta.uid),
@@ -440,7 +440,7 @@ export default function DetailKelasScreen({
       <View style={styles.loadingContainer}>
         <ActivityIndicator
           size="large"
-          color={COLORS.primary}
+          color={WARNA.primary}
         />
         <Text style={styles.loadingText}>
           Memuat detail kelas...
@@ -454,19 +454,19 @@ export default function DetailKelasScreen({
       {/* HEADER */}
       <View style={styles.header}>
         <Pressable
-          style={styles.backButton}
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && globalStyles.buttonPressed,
+          ]}
           onPress={() => router.back()}
         >
           <Text style={styles.backText}>‹</Text>
         </Pressable>
 
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>
-            Detail Kelas
-          </Text>
-          <Text style={styles.headerSubtitle}>
-            {kelasNama}
-          </Text>
+          <Text style={styles.eyebrow}>MANAJEMEN PRAKTIKUM</Text>
+          <Text style={styles.headerTitle}>Detail Kelas</Text>
+          <Text style={styles.headerSubtitle}>{kelasNama}</Text>
         </View>
       </View>
 
@@ -476,31 +476,29 @@ export default function DetailKelasScreen({
       >
         {/* RINGKASAN */}
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>
-            {kelasNama}
-          </Text>
+          <Text style={styles.eyebrow}>INFORMASI KELAS</Text>
+
+          <Text style={styles.summaryTitle}>{kelasNama}</Text>
 
           <Text style={styles.summaryDescription}>
-            Kelola anggota praktikum dan penugasan Asprak.
+            Kelola anggota praktikum dan penugasan Asprak pada kelas ini.
           </Text>
 
           <View style={styles.summaryRow}>
-            <View>
+            <View style={styles.statBox}>
               <Text style={styles.summaryNumber}>
                 {pesertaAktif.length}
               </Text>
-              <Text style={styles.summaryLabel}>
-                Praktikan Aktif
-              </Text>
+              <Text style={styles.summaryLabel}>Praktikan Aktif</Text>
             </View>
 
-            <View>
+            <View style={styles.statDivider} />
+
+            <View style={styles.statBox}>
               <Text style={styles.summaryNumber}>
                 {asistenUids.length}
               </Text>
-              <Text style={styles.summaryLabel}>
-                Asprak
-              </Text>
+              <Text style={styles.summaryLabel}>Asprak</Text>
             </View>
           </View>
         </View>
@@ -508,9 +506,10 @@ export default function DetailKelasScreen({
         {/* TAB */}
         <View style={styles.tabContainer}>
           <Pressable
-            style={[
+            style={({ pressed }) => [
               styles.tabButton,
               tabAktif === 'praktikan' && styles.tabActive,
+              pressed && globalStyles.buttonPressed,
             ]}
             onPress={() => setTabAktif('praktikan')}
           >
@@ -522,12 +521,21 @@ export default function DetailKelasScreen({
             >
               Praktikan
             </Text>
+            <Text
+              style={[
+                styles.tabCount,
+                tabAktif === 'praktikan' && styles.tabTextActive,
+              ]}
+            >
+              {pesertaAktif.length}
+            </Text>
           </Pressable>
 
           <Pressable
-            style={[
+            style={({ pressed }) => [
               styles.tabButton,
               tabAktif === 'asprak' && styles.tabActive,
+              pressed && globalStyles.buttonPressed,
             ]}
             onPress={() => setTabAktif('asprak')}
           >
@@ -538,6 +546,14 @@ export default function DetailKelasScreen({
               ]}
             >
               Asprak
+            </Text>
+            <Text
+              style={[
+                styles.tabCount,
+                tabAktif === 'asprak' && styles.tabTextActive,
+              ]}
+            >
+              {asistenUids.length}
             </Text>
           </Pressable>
         </View>
@@ -552,7 +568,10 @@ export default function DetailKelasScreen({
         {tabAktif === 'praktikan' && (
           <>
             <Pressable
-              style={styles.primaryButton}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                pressed && globalStyles.buttonPressed,
+              ]}
               onPress={() => {
                 setPraktikanTerpilih([]);
                 setModalTambah(true);
@@ -566,37 +585,41 @@ export default function DetailKelasScreen({
             <TextInput
               style={styles.searchInput}
               placeholder="Cari nama atau NIM praktikan..."
-              placeholderTextColor={COLORS.secondary}
+              placeholderTextColor={WARNA.textMuted}
               value={pencarian}
               onChangeText={setPencarian}
             />
 
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                Daftar Praktikan
-              </Text>
-              <Text style={styles.sectionCount}>
-                {pesertaAktif.length} orang
-              </Text>
+              <View>
+                <Text style={styles.sectionTitle}>Daftar Praktikan</Text>
+                <Text style={styles.sectionSubtitle}>
+                  Anggota aktif kelas ini
+                </Text>
+              </View>
+
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>
+                  {pesertaAktif.length} orang
+                </Text>
+              </View>
             </View>
 
             {loading ? (
-              <ActivityIndicator color={COLORS.primary} />
+              <ActivityIndicator color={WARNA.primary} />
             ) : pesertaTersaring.length === 0 ? (
               <View style={styles.emptyCard}>
+                <Text style={styles.emptyIcon}>○</Text>
                 <Text style={styles.emptyTitle}>
                   Belum ada praktikan
                 </Text>
                 <Text style={styles.emptyDescription}>
-                  Tambahkan praktikan ke kelas ini.
+                  Tambahkan praktikan ke kelas ini untuk mulai mengelola anggota.
                 </Text>
               </View>
             ) : (
               pesertaTersaring.map((peserta) => (
-                <View
-                  key={peserta.uid}
-                  style={styles.memberCard}
-                >
+                <View key={peserta.uid} style={styles.memberCard}>
                   <View style={styles.memberInfo}>
                     <Text style={styles.memberName}>
                       {peserta.nama || 'Tanpa nama'}
@@ -607,24 +630,27 @@ export default function DetailKelasScreen({
                     </Text>
 
                     <View style={styles.activeBadge}>
-                      <Text style={styles.activeBadgeText}>
-                        Aktif
-                      </Text>
+                      <View style={styles.activeDot} />
+                      <Text style={styles.activeBadgeText}>Aktif</Text>
                     </View>
                   </View>
 
                   <View style={styles.memberActions}>
                     <Pressable
-                      style={styles.moveButton}
+                      style={({ pressed }) => [
+                        styles.moveButton,
+                        pressed && globalStyles.buttonPressed,
+                      ]}
                       onPress={() => bukaModalPindah(peserta)}
                     >
-                      <Text style={styles.moveButtonText}>
-                        Pindah
-                      </Text>
+                      <Text style={styles.moveButtonText}>Pindah</Text>
                     </Pressable>
 
                     <Pressable
-                      style={styles.removeButton}
+                      style={({ pressed }) => [
+                        styles.removeButton,
+                        pressed && globalStyles.buttonPressed,
+                      ]}
                       onPress={() => handleKeluarkanPeserta(peserta)}
                     >
                       <Text style={styles.removeButtonText}>
@@ -642,21 +668,32 @@ export default function DetailKelasScreen({
         {tabAktif === 'asprak' && (
           <>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                Penugasan Asprak
-              </Text>
+              <View>
+                <Text style={styles.sectionTitle}>
+                  Penugasan Asprak
+                </Text>
+                <Text style={styles.sectionSubtitle}>
+                  Atur asisten yang bertugas di kelas ini
+                </Text>
+              </View>
 
-              <Text style={styles.sectionCount}>
-                {asistenUids.length} orang dipilih
-              </Text>
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>
+                  {asistenUids.length} dipilih
+                </Text>
+              </View>
             </View>
 
             <Text style={styles.helperText}>
               Pilih satu atau beberapa Asprak yang bertugas pada kelas ini.
+              Tekan kembali untuk membatalkan pilihan.
             </Text>
 
             {daftarAsprak.length === 0 ? (
               <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>
+                  Belum ada Asprak
+                </Text>
                 <Text style={styles.emptyDescription}>
                   Belum ada akun Asprak yang tersedia.
                 </Text>
@@ -668,9 +705,10 @@ export default function DetailKelasScreen({
                 return (
                   <Pressable
                     key={asprak.uid}
-                    style={[
+                    style={({ pressed }) => [
                       styles.memberCard,
                       selected && styles.memberCardSelected,
+                      pressed && globalStyles.buttonPressed,
                     ]}
                     onPress={() => toggleAsprak(asprak.uid)}
                   >
@@ -682,6 +720,12 @@ export default function DetailKelasScreen({
                       <Text style={styles.memberSub}>
                         {asprak.nim || asprak.email || asprak.uid}
                       </Text>
+
+                      {selected && (
+                        <Text style={styles.selectedLabel}>
+                          Ditugaskan pada kelas ini
+                        </Text>
+                      )}
                     </View>
 
                     <View
@@ -691,9 +735,7 @@ export default function DetailKelasScreen({
                       ]}
                     >
                       {selected && (
-                        <Text style={styles.checkboxCheck}>
-                          ✓
-                        </Text>
+                        <Text style={styles.checkboxCheck}>✓</Text>
                       )}
                     </View>
                   </Pressable>
@@ -702,15 +744,16 @@ export default function DetailKelasScreen({
             )}
 
             <Pressable
-              style={[
+              style={({ pressed }) => [
                 styles.primaryButton,
                 menyimpan && styles.disabledButton,
+                pressed && !menyimpan && globalStyles.buttonPressed,
               ]}
               onPress={handleSimpanAsprak}
               disabled={menyimpan}
             >
               {menyimpan ? (
-                <ActivityIndicator color={COLORS.white} />
+                <ActivityIndicator color={WARNA.surface} />
               ) : (
                 <Text style={styles.primaryButtonText}>
                   Simpan Penugasan Asprak
@@ -730,14 +773,18 @@ export default function DetailKelasScreen({
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <View style={styles.modalHandle} />
+
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                Tambah Praktikan
-              </Text>
+              <View>
+                <Text style={styles.eyebrow}>KELOLA ANGGOTA</Text>
+                <Text style={styles.modalTitle}>Tambah Praktikan</Text>
+              </View>
 
               <Pressable
                 onPress={() => setModalTambah(false)}
                 disabled={menyimpan}
+                style={styles.closeButton}
               >
                 <Text style={styles.closeText}>✕</Text>
               </Pressable>
@@ -747,9 +794,11 @@ export default function DetailKelasScreen({
               Pilih praktikan yang akan dimasukkan ke kelas ini.
             </Text>
 
-            <Text style={styles.selectedCount}>
-              {praktikanTerpilih.length} praktikan dipilih
-            </Text>
+            <View style={styles.selectedCountContainer}>
+              <Text style={styles.selectedCount}>
+                {praktikanTerpilih.length} praktikan dipilih
+              </Text>
+            </View>
 
             <ScrollView
               style={styles.modalList}
@@ -766,9 +815,10 @@ export default function DetailKelasScreen({
                   return (
                     <Pressable
                       key={user.uid}
-                      style={[
+                      style={({ pressed }) => [
                         styles.memberCard,
                         selected && styles.memberCardSelected,
+                        pressed && globalStyles.buttonPressed,
                       ]}
                       onPress={() => togglePraktikan(user.uid)}
                     >
@@ -789,9 +839,7 @@ export default function DetailKelasScreen({
                         ]}
                       >
                         {selected && (
-                          <Text style={styles.checkboxCheck}>
-                            ✓
-                          </Text>
+                          <Text style={styles.checkboxCheck}>✓</Text>
                         )}
                       </View>
                     </Pressable>
@@ -801,15 +849,16 @@ export default function DetailKelasScreen({
             </ScrollView>
 
             <Pressable
-              style={[
+              style={({ pressed }) => [
                 styles.primaryButton,
                 menyimpan && styles.disabledButton,
+                pressed && !menyimpan && globalStyles.buttonPressed,
               ]}
               onPress={handleTambahPraktikan}
               disabled={menyimpan}
             >
               {menyimpan ? (
-                <ActivityIndicator color={COLORS.white} />
+                <ActivityIndicator color={WARNA.surface} />
               ) : (
                 <Text style={styles.primaryButtonText}>
                   Tambahkan Praktikan
@@ -818,13 +867,14 @@ export default function DetailKelasScreen({
             </Pressable>
 
             <Pressable
-              style={styles.cancelButton}
+              style={({ pressed }) => [
+                styles.cancelButton,
+                pressed && globalStyles.buttonPressed,
+              ]}
               onPress={() => setModalTambah(false)}
               disabled={menyimpan}
             >
-              <Text style={styles.cancelButtonText}>
-                Batal
-              </Text>
+              <Text style={styles.cancelButtonText}>Batal</Text>
             </Pressable>
           </View>
         </View>
@@ -839,13 +889,19 @@ export default function DetailKelasScreen({
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <View style={styles.modalHandle} />
+
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                Pindahkan Praktikan
-              </Text>
+              <View>
+                <Text style={styles.eyebrow}>KELOLA ANGGOTA</Text>
+                <Text style={styles.modalTitle}>
+                  Pindahkan Praktikan
+                </Text>
+              </View>
 
               <Pressable
                 onPress={() => setModalPindah(false)}
+                style={styles.closeButton}
               >
                 <Text style={styles.closeText}>✕</Text>
               </Pressable>
@@ -866,9 +922,10 @@ export default function DetailKelasScreen({
                 return (
                   <Pressable
                     key={kelas.id}
-                    style={[
+                    style={({ pressed }) => [
                       styles.memberCard,
                       selected && styles.memberCardSelected,
+                      pressed && globalStyles.buttonPressed,
                     ]}
                     onPress={() => setKelasTujuanId(kelas.id)}
                   >
@@ -890,26 +947,32 @@ export default function DetailKelasScreen({
             </ScrollView>
 
             <Pressable
-              style={[
+              style={({ pressed }) => [
                 styles.primaryButton,
                 menyimpan && styles.disabledButton,
+                pressed && !menyimpan && globalStyles.buttonPressed,
               ]}
               onPress={handlePindahKelas}
               disabled={menyimpan}
             >
-              <Text style={styles.primaryButtonText}>
-                Lanjutkan Pindah Kelas
-              </Text>
+              {menyimpan ? (
+                <ActivityIndicator color={WARNA.surface} />
+              ) : (
+                <Text style={styles.primaryButtonText}>
+                  Lanjutkan Pindah Kelas
+                </Text>
+              )}
             </Pressable>
 
             <Pressable
-              style={styles.cancelButton}
+              style={({ pressed }) => [
+                styles.cancelButton,
+                pressed && globalStyles.buttonPressed,
+              ]}
               onPress={() => setModalPindah(false)}
               disabled={menyimpan}
             >
-              <Text style={styles.cancelButtonText}>
-                Batal
-              </Text>
+              <Text style={styles.cancelButtonText}>Batal</Text>
             </Pressable>
           </View>
         </View>
@@ -925,182 +988,238 @@ export default function DetailKelasScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: WARNA.bg,
   },
 
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: COLORS.background,
+    backgroundColor: WARNA.bg,
   },
 
   loadingText: {
     marginTop: 12,
-    color: COLORS.secondary,
+    color: WARNA.textMuted,
+    fontSize: 13,
   },
 
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 18,
-    backgroundColor: COLORS.white,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    backgroundColor: WARNA.bg,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: WARNA.border,
   },
 
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    backgroundColor: COLORS.primaryLight,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: WARNA.surface,
+    borderWidth: 1,
+    borderColor: WARNA.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 14,
   },
 
   backText: {
     fontSize: 30,
     lineHeight: 34,
-    color: COLORS.primary,
+    color: WARNA.text,
+    marginTop: -3,
+  },
+
+  eyebrow: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    color: WARNA.primary,
+    marginBottom: 5,
   },
 
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontSize: 19,
+    fontWeight: '800',
+    color: WARNA.text,
   },
 
   headerSubtitle: {
-    fontSize: 13,
-    color: COLORS.secondary,
+    fontSize: 12,
+    color: WARNA.textMuted,
     marginTop: 3,
   },
 
   content: {
-    padding: 18,
-    paddingBottom: 40,
+    padding: 24,
+    paddingBottom: 45,
+    gap: 16,
   },
 
   summaryCard: {
-    backgroundColor: COLORS.white,
-    padding: 18,
-    borderRadius: 15,
+    backgroundColor: WARNA.surface,
+    padding: 20,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 17,
+    borderColor: WARNA.border,
   },
 
   summaryTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontSize: 19,
+    fontWeight: '800',
+    color: WARNA.text,
+    marginTop: 5,
   },
 
   summaryDescription: {
-    fontSize: 13,
-    color: COLORS.secondary,
-    marginTop: 5,
+    fontSize: 12,
+    lineHeight: 19,
+    color: WARNA.textMuted,
+    marginTop: 6,
   },
 
   summaryRow: {
     flexDirection: 'row',
-    gap: 55,
+    alignItems: 'center',
     marginTop: 20,
+    gap: 22,
+  },
+
+  statBox: {
+    flex: 1,
+  },
+
+  statDivider: {
+    width: 1,
+    height: 42,
+    backgroundColor: WARNA.border,
   },
 
   summaryNumber: {
-    fontSize: 23,
-    fontWeight: '700',
-    color: COLORS.primary,
+    fontSize: 25,
+    fontWeight: '800',
+    color: WARNA.primary,
   },
 
   summaryLabel: {
-    fontSize: 12,
-    color: COLORS.secondary,
-    marginTop: 3,
+    fontSize: 11,
+    color: WARNA.textMuted,
+    marginTop: 4,
+    fontWeight: '600',
   },
 
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: COLORS.white,
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 18,
+    backgroundColor: WARNA.soft,
+    borderRadius: 13,
+    padding: 5,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: WARNA.border,
   },
 
   tabButton: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 11,
-    borderRadius: 9,
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 12,
+    borderRadius: 10,
   },
 
   tabActive: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: WARNA.text,
   },
 
   tabText: {
     fontSize: 13,
-    color: COLORS.secondary,
-    fontWeight: '600',
-  },
-
-  tabTextActive: {
-    color: COLORS.white,
-  },
-
-  primaryButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 11,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginBottom: 15,
-  },
-
-  primaryButtonText: {
-    color: COLORS.white,
-    fontSize: 13,
+    color: WARNA.textMuted,
     fontWeight: '700',
   },
 
+  tabCount: {
+    fontSize: 11,
+    color: WARNA.textMuted,
+    fontWeight: '800',
+  },
+
+  tabTextActive: {
+    color: WARNA.surface,
+  },
+
+  primaryButton: {
+    backgroundColor: WARNA.primary,
+    borderRadius: 13,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+
+  primaryButtonText: {
+    color: WARNA.surface,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+
   searchInput: {
-    backgroundColor: COLORS.white,
+    backgroundColor: WARNA.bg,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: COLORS.text,
-    marginBottom: 17,
+    borderColor: WARNA.border,
+    borderRadius: 13,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    color: WARNA.text,
+    fontSize: 13,
   },
 
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginTop: 3,
+    marginBottom: 2,
+    gap: 8,
   },
 
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
+    fontWeight: '800',
+    color: WARNA.text,
   },
 
-  sectionCount: {
-    fontSize: 12,
-    color: COLORS.secondary,
+  sectionSubtitle: {
+    fontSize: 11,
+    color: WARNA.textMuted,
+    marginTop: 3,
+  },
+
+  countBadge: {
+    backgroundColor: WARNA.surface,
+    borderRadius: 20,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: WARNA.border,
+  },
+
+  countBadgeText: {
+    color: WARNA.text,
+    fontSize: 10,
+    fontWeight: '800',
   },
 
   memberCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: WARNA.bg,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 13,
+    borderColor: WARNA.border,
+    borderRadius: 15,
+    padding: 15,
     marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1108,8 +1227,8 @@ const styles = StyleSheet.create({
   },
 
   memberCardSelected: {
-    backgroundColor: COLORS.primaryLight,
-    borderColor: COLORS.primary,
+    backgroundColor: WARNA.surface,
+    borderColor: WARNA.accent,
   },
 
   memberInfo: {
@@ -1118,30 +1237,40 @@ const styles = StyleSheet.create({
   },
 
   memberName: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: '700',
+    color: WARNA.text,
+    fontSize: 13,
+    fontWeight: '800',
   },
 
   memberSub: {
-    color: COLORS.secondary,
+    color: WARNA.textMuted,
     fontSize: 11,
-    marginTop: 4,
+    marginTop: 5,
   },
 
   activeBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: COLORS.successLight,
-    borderRadius: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: WARNA.successSoft,
+    borderRadius: 20,
     paddingHorizontal: 9,
-    paddingVertical: 4,
-    marginTop: 7,
+    paddingVertical: 5,
+    marginTop: 9,
+  },
+
+  activeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: WARNA.success,
   },
 
   activeBadgeText: {
-    color: COLORS.success,
+    color: WARNA.success,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 
   memberActions: {
@@ -1150,99 +1279,134 @@ const styles = StyleSheet.create({
   },
 
   moveButton: {
-    backgroundColor: COLORS.primaryLight,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 7,
+    backgroundColor: WARNA.surface,
+    borderWidth: 1,
+    borderColor: WARNA.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
   },
 
   moveButtonText: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: '700',
+    color: WARNA.text,
+    fontSize: 10,
+    fontWeight: '800',
   },
 
   removeButton: {
-    backgroundColor: COLORS.dangerLight,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 7,
+    backgroundColor: WARNA.dangerSoft,
+    borderWidth: 1,
+    borderColor: WARNA.dangerSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
   },
 
   removeButtonText: {
-    color: COLORS.danger,
-    fontSize: 11,
-    fontWeight: '700',
+    color: WARNA.danger,
+    fontSize: 10,
+    fontWeight: '800',
   },
 
   checkbox: {
-    width: 21,
-    height: 21,
+    width: 23,
+    height: 23,
     borderWidth: 1.5,
-    borderColor: COLORS.secondary,
-    borderRadius: 5,
+    borderColor: WARNA.border,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   checkboxSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: WARNA.primary,
+    borderColor: WARNA.primary,
   },
 
   checkboxCheck: {
-    color: COLORS.white,
+    color: WARNA.surface,
+    fontWeight: '800',
+    fontSize: 14,
+  },
+
+  selectedLabel: {
+    color: WARNA.success,
+    fontSize: 10,
     fontWeight: '700',
-    fontSize: 13,
+    marginTop: 6,
   },
 
   helperText: {
-    color: COLORS.secondary,
+    color: WARNA.textMuted,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 19,
+    marginBottom: 10,
+  },
+
+  selectedCountContainer: {
+    backgroundColor: WARNA.surface,
+    padding: 11,
+    borderRadius: 10,
     marginBottom: 12,
   },
 
   selectedCount: {
-    color: COLORS.primary,
-    fontWeight: '700',
+    color: WARNA.primary,
+    fontWeight: '800',
     fontSize: 12,
-    marginBottom: 12,
   },
 
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: WARNA.scrim,
     justifyContent: 'flex-end',
   },
 
   modalContent: {
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingHorizontal: 18,
-    paddingTop: 20,
+    backgroundColor: WARNA.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 12,
     paddingBottom: 28,
     maxHeight: '88%',
+  },
+
+  modalHandle: {
+    width: 42,
+    height: 4,
+    borderRadius: 5,
+    backgroundColor: WARNA.border,
+    alignSelf: 'center',
+    marginBottom: 18,
   },
 
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 15,
+    marginBottom: 14,
   },
 
   modalTitle: {
-    color: COLORS.text,
-    fontSize: 17,
-    fontWeight: '700',
+    color: WARNA.text,
+    fontSize: 18,
+    fontWeight: '800',
+  },
+
+  closeButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: WARNA.soft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   closeText: {
-    fontSize: 19,
-    color: COLORS.secondary,
-    padding: 5,
+    fontSize: 15,
+    color: WARNA.textMuted,
+    fontWeight: '700',
   },
 
   modalList: {
@@ -1250,72 +1414,84 @@ const styles = StyleSheet.create({
   },
 
   cancelButton: {
-    backgroundColor: COLORS.background,
-    borderRadius: 10,
+    backgroundColor: WARNA.soft,
+    borderWidth: 1,
+    borderColor: WARNA.border,
+    borderRadius: 13,
     paddingVertical: 13,
     alignItems: 'center',
     marginTop: 8,
   },
 
   cancelButtonText: {
-    color: COLORS.secondary,
+    color: WARNA.text,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 
   fieldLabel: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: '700',
+    color: WARNA.text,
+    fontSize: 12,
+    fontWeight: '800',
     marginBottom: 10,
   },
 
   radio: {
-    width: 20,
-    height: 20,
+    width: 21,
+    height: 21,
     borderWidth: 1.5,
-    borderColor: COLORS.secondary,
-    borderRadius: 10,
+    borderColor: WARNA.border,
+    borderRadius: 11,
   },
 
   radioSelected: {
     borderWidth: 6,
-    borderColor: COLORS.primary,
+    borderColor: WARNA.primary,
   },
 
   emptyCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 12,
-    padding: 22,
+    backgroundColor: WARNA.bg,
+    borderRadius: 15,
+    padding: 25,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: WARNA.border,
+    borderStyle: 'dashed',
+  },
+
+  emptyIcon: {
+    fontSize: 28,
+    color: WARNA.accent,
+    marginBottom: 8,
   },
 
   emptyTitle: {
     fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: 5,
+    fontWeight: '800',
+    color: WARNA.text,
+    marginBottom: 6,
   },
 
   emptyDescription: {
     fontSize: 12,
-    color: COLORS.secondary,
+    color: WARNA.textMuted,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
   },
 
   errorCard: {
-    backgroundColor: COLORS.dangerLight,
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 12,
+    backgroundColor: WARNA.dangerSoft,
+    padding: 13,
+    borderRadius: 12,
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: WARNA.dangerSoft,
   },
 
   errorText: {
-    color: COLORS.danger,
+    color: WARNA.danger,
     fontSize: 12,
+    fontWeight: '600',
   },
 
   disabledButton: {
