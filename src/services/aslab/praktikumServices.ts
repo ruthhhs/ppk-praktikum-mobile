@@ -11,9 +11,13 @@ import {
   query,
   where,
   type QueryConstraint,
-} from "firebase/firestore";
+  
+} from "@react-native-firebase/firestore";
+import {
+  type FirestoreListenerError,
+} from "@/services/firebase/firestore";
 
-import type { PraktikumDoc } from "@/data/types";
+import type { PraktikumDoc } from "@/data/firestoreType";
 
 /**
  * Mengambil daftar praktikum yang dikelola oleh Aslab.
@@ -22,7 +26,7 @@ import type { PraktikumDoc } from "@/data/types";
 export function pantauPraktikumAslab(
   uid: string,
   onValue: (data: PraktikumDoc[]) => void,
-  onError?: (error: Error) => void
+  onError: FirestoreListenerError
 ) {
   const constraints: QueryConstraint[] = [
     where("aslabUids", "array-contains", uid),
