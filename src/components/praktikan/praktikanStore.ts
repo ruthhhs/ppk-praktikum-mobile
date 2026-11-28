@@ -688,7 +688,7 @@ function ensureFirestoreListeners(
             perbaruiStatusLoading();
           },
           (err) => {
-            const code = (err as { code?: string })?.code ?? '';
+            const code = ((err as { code?: string })?.code ?? '').toLowerCase();
             sesiPerKelasMap.set(kelasId, []);
             pendingSesiKelasIds.delete(kelasId);
             if (pendingSesiKelasIds.size === 0) {
@@ -703,6 +703,17 @@ function ensureFirestoreListeners(
               return;
             }
             gabungkanSesiKelas();
+            if (
+              (code.includes('unavailable') ||
+                code.includes('network') ||
+                code.includes('deadline-exceeded')) &&
+              localState.sesiFirestore.length === 0
+            ) {
+              updateState({
+                errorFirestore:
+                  'Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang.',
+              });
+            }
             perbaruiStatusLoading();
           },
         );
@@ -852,6 +863,13 @@ function ensureFirestoreListeners(
               perbaruiStatusLoading();
             },
             (err) => {
+              const code = (
+                (err as { code?: string })?.code ?? ''
+              ).toLowerCase();
+              const isOffline =
+                code.includes('unavailable') ||
+                code.includes('network') ||
+                code.includes('deadline-exceeded');
               pendingKelasIds.delete(kelasId);
               if (!activeMembershipKelasIds.has(kelasId)) return;
               anggotaSet.delete(kelasId);
@@ -859,7 +877,9 @@ function ensureFirestoreListeners(
               updateState({
                 kelasFirestore: Array.from(kelasById.values()),
                 kelasDiikutiIds: Array.from(anggotaSet),
-                errorFirestore: `Gagal memuat kelas dari Cloud Firestore (${(err as { code?: string }).code ?? 'unknown'}).`,
+                errorFirestore: isOffline
+                  ? 'Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang.'
+                  : 'Gagal memuat data kelas praktikum. Silakan muat ulang beberapa saat lagi.',
               });
               sinkronkanListenerJadwalDanSesiPerKelas(new Set(anggotaSet));
               if (pendingKelasIds.size === 0) kelasLoaded = true;
@@ -894,7 +914,12 @@ function ensureFirestoreListeners(
       sesiLoaded = true;
       updateState({
         isLoadingFirestore: false,
-        errorFirestore: `Gagal memuat keanggotaan kelas dari Cloud Firestore (${code}).`,
+        errorFirestore:
+          code.toLowerCase().includes('unavailable') ||
+          code.toLowerCase().includes('network') ||
+          code.toLowerCase().includes('deadline-exceeded')
+            ? 'Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang.'
+            : 'Gagal memuat keanggotaan kelas praktikum. Silakan muat ulang beberapa saat lagi.',
       });
     },
   );

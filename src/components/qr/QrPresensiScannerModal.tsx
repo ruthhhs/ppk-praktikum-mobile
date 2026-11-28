@@ -7,6 +7,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Linking,
   Modal,
   Pressable,
@@ -36,6 +37,7 @@ export default function QrPresensiScannerModal({
   const [pesanPindaiError, setPesanPindaiError] = useState<string | null>(null);
   const [sedangMemintaIzin, setSedangMemintaIzin] = useState(false);
   const terkunciRef = useRef(false);
+  const appStateRef = useRef(AppState.currentState);
 
   useEffect(() => {
     if (!visible) {
@@ -49,6 +51,32 @@ export default function QrPresensiScannerModal({
     }
   }, [permission, requestPermission, visible]);
 
+  // Periksa ulang izin kamera saat pengguna kembali dari Pengaturan perangkat
+  useEffect(() => {
+    if (!visible) return undefined;
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const sebelumnyaTidakAktif =
+        appStateRef.current === 'background' ||
+        appStateRef.current === 'inactive';
+      appStateRef.current = nextState;
+
+      if (sebelumnyaTidakAktif && nextState === 'active' && !permission?.granted) {
+        void requestPermission();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [permission?.granted, requestPermission, visible]);
+
+  const resetScannerState = useCallback(() => {
+    terkunciRef.current = false;
+    setTorchAktif(false);
+    setPesanPindaiError(null);
+  }, []);
+
   const handleMintaIzin = useCallback(async () => {
     setSedangMemintaIzin(true);
     try {
@@ -59,11 +87,9 @@ export default function QrPresensiScannerModal({
   }, [requestPermission]);
 
   const handleTutup = useCallback(() => {
-    terkunciRef.current = false;
-    setTorchAktif(false);
-    setPesanPindaiError(null);
+    resetScannerState();
     onClose();
-  }, [onClose]);
+  }, [onClose, resetScannerState]);
 
   const handleBarcodeScanned = useCallback(
     (result: BarcodeScanningResult) => {
@@ -95,6 +121,7 @@ export default function QrPresensiScannerModal({
     <Modal
       visible={visible}
       animationType="slide"
+      onShow={resetScannerState}
       onRequestClose={handleTutup}
     >
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -119,6 +146,7 @@ export default function QrPresensiScannerModal({
               accessibilityLabel={
                 torchAktif ? 'Matikan senter' : 'Nyalakan senter'
               }
+              accessibilityState={{ selected: torchAktif }}
               onPress={() => setTorchAktif((prev) => !prev)}
               style={({ pressed }) => [
                 styles.headerButton,
@@ -128,8 +156,8 @@ export default function QrPresensiScannerModal({
             >
               <Ionicons
                 name={torchAktif ? 'flash' : 'flash-outline'}
-                size={16}
-                color={torchAktif ? colors.bg : colors.text}
+                size={18}
+                color={torchAktif ? colors.surface : colors.text}
               />
             </Pressable>
           ) : (
@@ -158,7 +186,7 @@ export default function QrPresensiScannerModal({
               <Text style={styles.cardTitle}>Izin Kamera Dibutuhkan</Text>
               <Text style={styles.cardBody}>
                 Aktifkan izin kamera agar kamu dapat memindai QR Code presensi
-                yang ditampilkan asisten. Kamu juga tetap bisa memakai kode 4
+                yang ditampilkan asprak. Kamu juga tetap bisa memasukkan kode 4
                 digit secara manual.
               </Text>
 
@@ -166,6 +194,7 @@ export default function QrPresensiScannerModal({
                 {permission.canAskAgain ? (
                   <Pressable
                     accessibilityRole="button"
+                    accessibilityState={{ disabled: sedangMemintaIzin }}
                     disabled={sedangMemintaIzin}
                     onPress={() => void handleMintaIzin()}
                     style={({ pressed }) => [
@@ -175,7 +204,7 @@ export default function QrPresensiScannerModal({
                     ]}
                   >
                     {sedangMemintaIzin ? (
-                      <ActivityIndicator size="small" color={colors.bg} />
+                      <ActivityIndicator size="small" color={colors.surface} />
                     ) : (
                       <Text style={styles.primaryButtonText}>
                         Beri Izin Kamera
@@ -216,7 +245,7 @@ export default function QrPresensiScannerModal({
             <View pointerEvents="none" style={styles.overlayWrap}>
               <View style={styles.viewfinderBox} />
               <Text style={styles.overlayHint}>
-                Arahkan kamera ke QR presensi yang ditampilkan asisten
+                Arahkan kamera ke QR presensi yang ditampilkan asprak
               </Text>
             </View>
 
@@ -253,16 +282,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     backgroundColor: colors.bg,
   },
   headerButton: {
-    minHeight: 36,
-    minWidth: 60,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    minHeight: 44,
+    minWidth: 64,
+    paddingHorizontal: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -284,7 +313,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   headerSpacer: {
-    width: 60,
+    width: 64,
   },
   centerContainer: {
     flex: 1,
@@ -345,7 +374,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   overlayHint: {
-    color: colors.bg,
+    color: colors.surface,
     backgroundColor: colors.scrim,
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -387,7 +416,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   primaryButtonText: {
-    color: colors.bg,
+    color: colors.surface,
     fontSize: 14,
     fontWeight: '800',
   },
@@ -395,7 +424,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 12,
     backgroundColor: colors.bg,
-    borderColor: colors.border,
+    borderColor: colors.text,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
