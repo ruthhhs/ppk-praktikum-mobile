@@ -1,5 +1,5 @@
-import TempScreen from '@/screens/TempScreen';
+import NotifikasiInboxScreen from '@/screens/notifikasi/NotifikasiInboxScreen';
 
 export default function AslabNotifikasiRoute() {
-  return <TempScreen title="Notifikasi" />;
+  return <NotifikasiInboxScreen />;
 }

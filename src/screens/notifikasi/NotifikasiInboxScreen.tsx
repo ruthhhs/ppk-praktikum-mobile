@@ -51,8 +51,26 @@ function tentukanTujuanNotifikasi(
   item: NotifikasiDenganId,
   role: Role | null,
 ): Href {
-  const peran = role === 'asisten' ? 'asisten' : 'praktikan';
   const sesiId = item.sesiId?.trim() ?? '';
+
+  if (
+    item.tipe === 'tagihan_baru' ||
+    item.tipe === 'pembayaran_berhasil' ||
+    item.tipe === 'pembayaran_gagal'
+  ) {
+    if (role === 'aslab') return '/aslab/keuangan' as Href;
+    if (role === 'praktikan') return '/praktikan/riwayat' as Href;
+    return '/asisten/beranda' as Href;
+  }
+
+  if (role === 'aslab') {
+    if (item.tipe === 'jadwal_berubah') {
+      return '/aslab/praktikum' as Href;
+    }
+    return '/aslab/beranda' as Href;
+  }
+
+  const peran = role === 'praktikan' ? 'praktikan' : 'asisten';
 
   if (item.tipe === 'sesi_dibuka' && sesiId) {
     if (peran === 'praktikan') {
