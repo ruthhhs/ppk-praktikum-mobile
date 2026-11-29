@@ -52,3 +52,8 @@ LAYOUT.md
 PRD.md
 PRD2.md
 PRD4.md
+
+
+# Kredensial lokal Supabase
+/backend/sa.json
+/backend/.env.supabase

@@ -13,6 +13,9 @@ const LABEL_TIPE: Record<TipeNotifikasi, string> = {
   jadwal_berubah: 'Jadwal Berubah',
   izin_diterima: 'Izin Diterima',
   izin_ditolak: 'Izin Ditolak',
+  tagihan_baru: 'Tagihan Baru',
+  pembayaran_berhasil: 'Pembayaran Berhasil',
+  pembayaran_gagal: 'Pembayaran Gagal',
 };
 
 const IKON_TIPE: Record<TipeNotifikasi, keyof typeof Ionicons.glyphMap> = {
@@ -20,6 +23,9 @@ const IKON_TIPE: Record<TipeNotifikasi, keyof typeof Ionicons.glyphMap> = {
   jadwal_berubah: 'calendar-outline',
   izin_diterima: 'checkmark-circle-outline',
   izin_ditolak: 'close-circle-outline',
+  tagihan_baru: 'document-text-outline',
+  pembayaran_berhasil: 'checkmark-circle-outline',
+  pembayaran_gagal: 'close-circle-outline',
 };
 
 function formatWaktuNotifikasiWib(createdAt: unknown): string {

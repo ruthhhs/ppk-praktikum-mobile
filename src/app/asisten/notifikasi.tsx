@@ -1,5 +1,5 @@
-import NotifikasiScreen from '@/screens/NotifikasiScreen';
+import NotifikasiInboxScreen from '@/screens/notifikasi/NotifikasiInboxScreen';
 
 export default function AsistenNotifikasiRoute() {
-  return <NotifikasiScreen />;
+  return <NotifikasiInboxScreen />;
 }
