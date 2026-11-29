@@ -7,6 +7,7 @@ import {
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
+  deleteDoc,
   doc,
   getDoc,
   serverTimestamp,
@@ -16,11 +17,35 @@ import {
 } from "firebase/firestore";
 
 const PROJECT_ID = "demo-sip";
+
 const LAB_ID = "lab-b";
+const LAB_OTHER_ID = "lab-c";
+
+const PRAKTIKUM_ID = "praktikum-a";
+const PRAKTIKUM_OTHER_ID = "praktikum-b";
+
 const KELAS_ID = "kelas-a";
-const SESI_1_ID = "sesi-1";
-const SESI_2_ID = "sesi-2";
+const KELAS_OTHER_ID = "kelas-b";
+
+const SESI_OPEN_ID = "sesi-dibuka";
+const SESI_SECOND_ID = "sesi-kedua";
+const SESI_PENDING_ID = "sesi-belum-dibuka";
+const SESI_OTHER_ID = "sesi-kelas-lain";
+
+const JADWAL_ID = "jadwal-a";
 const PRAKTIKAN_UID = "praktikan-1";
+const PRAKTIKAN_OTHER_UID = "praktikan-2";
+
+const ASLAB_UID = "aslab-1";
+const ASLAB_OTHER_UID = "aslab-2";
+const ASPRAK_UID = "asprak-1";
+const ASPRAK_OTHER_UID = "asprak-2";
+const ASPRAK_UNASSIGNED_UID = "asprak-3";
+
+const TAGIHAN_ID = `${SESI_OPEN_ID}_${PRAKTIKAN_UID}`;
+const TAGIHAN_OTHER_ID = `${SESI_OTHER_ID}_${PRAKTIKAN_OTHER_UID}`;
+const PAYMENT_ID = "order-praktikan-1";
+
 const TOKEN_FCM = "token-uji-1";
 
 const rulesPath = fileURLToPath(
@@ -47,20 +72,42 @@ beforeEach(async () => {
     const db = context.firestore();
     const now = Timestamp.now();
 
-    await setDoc(doc(db, "users", "asisten-1"), {
-      role: "asisten",
+    await setDoc(doc(db, "users", ASLAB_UID), {
+      role: "aslab",
     });
 
-    await setDoc(doc(db, "users", "asisten-2"), {
-      role: "asisten",
+    await setDoc(doc(db, "users", ASLAB_OTHER_UID), {
+      role: "aslab",
+    });
+
+    await setDoc(doc(db, "users", ASPRAK_UID), {
+      role: "asprak",
+    });
+
+    await setDoc(doc(db, "users", ASPRAK_OTHER_UID), {
+      role: "asprak",
+    });
+
+    await setDoc(doc(db, "users", ASPRAK_UNASSIGNED_UID), {
+      role: "asprak",
     });
 
     await setDoc(doc(db, "users", PRAKTIKAN_UID), {
       role: "praktikan",
     });
 
-    await setDoc(doc(db, "users", "praktikan-2"), {
+    await setDoc(doc(db, "users", PRAKTIKAN_OTHER_UID), {
       role: "praktikan",
+    });
+
+    await setDoc(doc(db, "praktikum", PRAKTIKUM_ID), {
+      aslabUids: [ASLAB_UID],
+      praktikanUids: [PRAKTIKAN_UID],
+    });
+
+    await setDoc(doc(db, "praktikum", PRAKTIKUM_OTHER_ID), {
+      aslabUids: [ASLAB_OTHER_UID],
+      praktikanUids: [PRAKTIKAN_OTHER_UID],
     });
 
     await setDoc(doc(db, "laboratorium", LAB_ID), {
@@ -75,12 +122,35 @@ beforeEach(async () => {
       updatedAt: now,
     });
 
+    await setDoc(doc(db, "laboratorium", LAB_OTHER_ID), {
+      nama: "Lab C",
+      deskripsi: "Lab lain untuk pengujian lintas kelas",
+      lat: -7.05,
+      lng: 110.45,
+      cosLat: Math.cos((-7.05 * Math.PI) / 180),
+      radiusMeter: 100,
+      aktif: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+
     await setDoc(doc(db, "kelas", KELAS_ID), {
-      praktikumId: "praktikum-a",
+      praktikumId: PRAKTIKUM_ID,
       nama: "Kelas A",
       labId: LAB_ID,
-      asistenUids: ["asisten-1"],
+      asistenUids: [ASPRAK_UID],
       praktikanUids: [PRAKTIKAN_UID],
+      aktif: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await setDoc(doc(db, "kelas", KELAS_OTHER_ID), {
+      praktikumId: PRAKTIKUM_OTHER_ID,
+      nama: "Kelas B",
+      labId: LAB_OTHER_ID,
+      asistenUids: [ASPRAK_OTHER_UID],
+      praktikanUids: [PRAKTIKAN_OTHER_UID],
       aktif: true,
       createdAt: now,
       updatedAt: now,
@@ -96,8 +166,28 @@ beforeEach(async () => {
       },
     );
 
-    await setDoc(doc(db, "sesi", SESI_1_ID), {
-      jadwalId: "jadwal-1",
+    await setDoc(
+      doc(db, "kelas", KELAS_OTHER_ID, "peserta", PRAKTIKAN_OTHER_UID),
+      {
+        uid: PRAKTIKAN_OTHER_UID,
+        nama: "Praktikan Lain",
+        aktif: true,
+        joinedAt: now,
+      },
+    );
+
+    await setDoc(doc(db, "jadwal", JADWAL_ID), {
+      kelasId: KELAS_ID,
+      pertemuanKe: 1,
+      tanggal: "2026-11-28",
+      jamMulai: "08:00",
+      jamSelesai: "10:00",
+      lokasi: "Lab B",
+      aktif: true,
+    });
+
+    await setDoc(doc(db, "sesi", SESI_OPEN_ID), {
+      jadwalId: JADWAL_ID,
       kelasId: KELAS_ID,
       status: "dibuka",
       catatan: "",
@@ -106,8 +196,8 @@ beforeEach(async () => {
       aktif: true,
     });
 
-    await setDoc(doc(db, "sesi", SESI_2_ID), {
-      jadwalId: "jadwal-2",
+    await setDoc(doc(db, "sesi", SESI_SECOND_ID), {
+      jadwalId: "jadwal-kedua",
       kelasId: KELAS_ID,
       status: "dibuka",
       catatan: "",
@@ -116,13 +206,70 @@ beforeEach(async () => {
       aktif: true,
     });
 
-    await setDoc(doc(db, "kodePresensi", SESI_1_ID), {
+    await setDoc(doc(db, "sesi", SESI_PENDING_ID), {
+      jadwalId: "jadwal-belum-dibuka",
+      kelasId: KELAS_ID,
+      status: "belum_dibuka",
+      catatan: "",
+      openedAt: null,
+      closedAt: null,
+      aktif: true,
+    });
+
+    await setDoc(doc(db, "sesi", SESI_OTHER_ID), {
+      jadwalId: "jadwal-kelas-lain",
+      kelasId: KELAS_OTHER_ID,
+      status: "dibuka",
+      catatan: "",
+      openedAt: now,
+      closedAt: null,
+      aktif: true,
+    });
+
+    await setDoc(doc(db, "kodePresensi", SESI_OPEN_ID), {
       kode: "1234",
       updatedAt: now,
     });
 
-    await setDoc(doc(db, "kodePresensi", SESI_2_ID), {
+    await setDoc(doc(db, "kodePresensi", SESI_SECOND_ID), {
       kode: "5678",
+      updatedAt: now,
+    });
+
+    await setDoc(doc(db, "kodePresensi", SESI_OTHER_ID), {
+      kode: "4321",
+      updatedAt: now,
+    });
+
+    await setDoc(doc(db, "tagihan", TAGIHAN_ID), {
+      userId: PRAKTIKAN_UID,
+      sesiId: SESI_OPEN_ID,
+      kelasId: KELAS_ID,
+      praktikumId: PRAKTIKUM_ID,
+      nominal: 5000,
+      menitTerlambat: 5,
+      status: "belum_dibayar",
+      createdAt: now,
+    });
+
+    await setDoc(doc(db, "tagihan", TAGIHAN_OTHER_ID), {
+      userId: PRAKTIKAN_OTHER_UID,
+      sesiId: SESI_OTHER_ID,
+      kelasId: KELAS_OTHER_ID,
+      praktikumId: PRAKTIKUM_OTHER_ID,
+      nominal: 5000,
+      menitTerlambat: 5,
+      status: "belum_dibayar",
+      createdAt: now,
+    });
+
+    await setDoc(doc(db, "pembayaran", PAYMENT_ID), {
+      tagihanId: TAGIHAN_ID,
+      userId: PRAKTIKAN_UID,
+      nominal: 5000,
+      status: "pending",
+      redirectUrl: "https://example.invalid/checkout",
+      createdAt: now,
       updatedAt: now,
     });
 
@@ -132,7 +279,7 @@ beforeEach(async () => {
         tipe: "sesi_dibuka",
         judul: "Sesi dibuka",
         isi: "Sesi praktikum sudah dibuka.",
-        sesiId: SESI_1_ID,
+        sesiId: SESI_OPEN_ID,
         dibaca: false,
         createdAt: now,
       },
@@ -158,14 +305,10 @@ function dataPresensi(overrides = {}) {
   };
 }
 
-function referensiPresensi(db, sesiId = SESI_1_ID) {
-  return doc(db, "sesi", sesiId, "presensi", PRAKTIKAN_UID);
-}
-
 function dataLaboratorium(overrides = {}) {
   return {
     nama: "Lab Uji",
-    deskripsi: "Laboratorium untuk tes rules",
+    deskripsi: "Laboratorium untuk tes Rules",
     lat: -7.0482375,
     lng: 110.440765625,
     cosLat: Math.cos((-7.0482375 * Math.PI) / 180),
@@ -175,6 +318,23 @@ function dataLaboratorium(overrides = {}) {
     updatedAt: serverTimestamp(),
     ...overrides,
   };
+}
+
+function dataJadwal(overrides = {}) {
+  return {
+    kelasId: KELAS_ID,
+    pertemuanKe: 2,
+    tanggal: "2026-12-05",
+    jamMulai: "08:00",
+    jamSelesai: "10:00",
+    lokasi: "Lab B",
+    aktif: true,
+    ...overrides,
+  };
+}
+
+function referensiPresensi(db, sesiId = SESI_OPEN_ID, uid = PRAKTIKAN_UID) {
+  return doc(db, "sesi", sesiId, "presensi", uid);
 }
 
 test("praktikan boleh presensi di dalam radius pada sesi yang dibuka", async () => {
@@ -246,7 +406,7 @@ test("praktikan ditolak jika mengirim labId yang salah", async () => {
   await assertFails(
     setDoc(
       referensiPresensi(db),
-      dataPresensi({ labId: "lab-lain" }),
+      dataPresensi({ labId: "lab-tidak-terdaftar" }),
     ),
   );
 });
@@ -263,12 +423,15 @@ test("presensi pada satu sesi tidak memblokir sesi lain", async () => {
   const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
 
   await assertSucceeds(
-    setDoc(referensiPresensi(db, SESI_1_ID), dataPresensi()),
+    setDoc(
+      referensiPresensi(db, SESI_OPEN_ID),
+      dataPresensi(),
+    ),
   );
 
   await assertSucceeds(
     setDoc(
-      referensiPresensi(db, SESI_2_ID),
+      referensiPresensi(db, SESI_SECOND_ID),
       dataPresensi({ kode: "5678" }),
     ),
   );
@@ -278,8 +441,8 @@ test("praktikan ditolak jika sesi sudah ditutup", async () => {
   const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
 
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "sesi", SESI_1_ID), {
-      jadwalId: "jadwal-1",
+    await setDoc(doc(context.firestore(), "sesi", SESI_OPEN_ID), {
+      jadwalId: JADWAL_ID,
       kelasId: KELAS_ID,
       status: "ditutup",
       catatan: "",
@@ -290,11 +453,256 @@ test("praktikan ditolak jika sesi sudah ditutup", async () => {
   });
 
   await assertFails(
-    setDoc(referensiPresensi(db), dataPresensi()),
+    setDoc(
+      referensiPresensi(db, SESI_OPEN_ID),
+      dataPresensi(),
+    ),
   );
 });
 
-test("praktikan bisa membaca laboratorium aktif", async () => {
+test("Asprak hanya dapat membaca kelas yang ditugaskan", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertSucceeds(
+    getDoc(doc(db, "kelas", KELAS_ID)),
+  );
+
+  await assertFails(
+    getDoc(doc(db, "kelas", KELAS_OTHER_ID)),
+  );
+});
+
+test("Aslab hanya dapat memperbarui kelas pada praktikumnya sendiri", async () => {
+  const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
+
+  await assertSucceeds(
+    updateDoc(doc(db, "kelas", KELAS_ID), {
+      updatedAt: serverTimestamp(),
+    }),
+  );
+
+  await assertFails(
+    updateDoc(doc(db, "kelas", KELAS_OTHER_ID), {
+      updatedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("Asprak tidak dapat mengubah data kelas", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertFails(
+    updateDoc(doc(db, "kelas", KELAS_ID), {
+      updatedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("Aslab dapat menambahkan Asprak kedua ke kelas", async () => {
+  const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
+
+  await assertSucceeds(
+    updateDoc(doc(db, "kelas", KELAS_ID), {
+      asistenUids: [ASPRAK_UID, ASPRAK_OTHER_UID],
+      updatedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("Asprak kedua dapat membaca kelas setelah ditugaskan", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "kelas", KELAS_ID), {
+      asistenUids: [ASPRAK_UID, ASPRAK_OTHER_UID],
+    });
+  });
+
+  const db = testEnv.authenticatedContext(ASPRAK_OTHER_UID).firestore();
+
+  await assertSucceeds(
+    getDoc(doc(db, "kelas", KELAS_ID)),
+  );
+});
+
+test("Asprak dapat mengubah tanggal jadwal kelasnya", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertSucceeds(
+    updateDoc(doc(db, "jadwal", JADWAL_ID), {
+      tanggal: "2026-12-12",
+    }),
+  );
+});
+
+test("Asprak tidak dapat mengubah nomor pertemuan jadwal", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertFails(
+    updateDoc(doc(db, "jadwal", JADWAL_ID), {
+      pertemuanKe: 2,
+    }),
+  );
+});
+
+test("Asprak tidak dapat membuat jadwal", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertFails(
+    setDoc(doc(db, "jadwal", "jadwal-asprak"), dataJadwal()),
+  );
+});
+
+test("Asprak tidak dapat menghapus jadwal", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertFails(
+    deleteDoc(doc(db, "jadwal", JADWAL_ID)),
+  );
+});
+
+test("Aslab pemilik kelas dapat membuat jadwal", async () => {
+  const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
+
+  await assertSucceeds(
+    setDoc(
+      doc(db, "jadwal", "jadwal-aslab"),
+      dataJadwal(),
+    ),
+  );
+});
+
+test("Asprak dapat membuka sesi kelasnya", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertSucceeds(
+    updateDoc(doc(db, "sesi", SESI_PENDING_ID), {
+      status: "dibuka",
+      openedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("Asprak dapat menutup sesi dan tidak dapat membukanya kembali", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+  const sesiRef = doc(db, "sesi", SESI_PENDING_ID);
+
+  await assertSucceeds(
+    updateDoc(sesiRef, {
+      status: "dibuka",
+      openedAt: serverTimestamp(),
+    }),
+  );
+
+  await assertSucceeds(
+    updateDoc(sesiRef, {
+      status: "ditutup",
+      closedAt: serverTimestamp(),
+    }),
+  );
+
+  await assertFails(
+    updateDoc(sesiRef, {
+      status: "dibuka",
+      closedAt: null,
+    }),
+  );
+});
+
+test("Asprak yang tidak ditugaskan tidak dapat membuka sesi kelas lain", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertFails(
+    updateDoc(doc(db, "sesi", SESI_OTHER_ID), {
+      status: "ditutup",
+      closedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("Aslab dapat menonaktifkan sesi yang belum dibuka", async () => {
+  const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
+
+  await assertSucceeds(
+    updateDoc(doc(db, "sesi", SESI_PENDING_ID), {
+      aktif: false,
+    }),
+  );
+});
+
+test("klien tidak dapat menghapus sesi", async () => {
+  const aslabDb = testEnv.authenticatedContext(ASLAB_UID).firestore();
+  const asprakDb = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertFails(
+    deleteDoc(doc(aslabDb, "sesi", SESI_PENDING_ID)),
+  );
+
+  await assertFails(
+    deleteDoc(doc(asprakDb, "sesi", SESI_PENDING_ID)),
+  );
+});
+
+test("praktikan hanya dapat membaca tagihannya sendiri", async () => {
+  const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
+
+  await assertSucceeds(
+    getDoc(doc(db, "tagihan", TAGIHAN_ID)),
+  );
+
+  await assertFails(
+    getDoc(doc(db, "tagihan", TAGIHAN_OTHER_ID)),
+  );
+});
+
+test("Aslab hanya dapat membaca tagihan praktikum miliknya", async () => {
+  const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
+
+  await assertSucceeds(
+    getDoc(doc(db, "tagihan", TAGIHAN_ID)),
+  );
+
+  await assertFails(
+    getDoc(doc(db, "tagihan", TAGIHAN_OTHER_ID)),
+  );
+});
+
+test("praktikan hanya dapat membaca pembayaran miliknya", async () => {
+  const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
+
+  await assertSucceeds(
+    getDoc(doc(db, "pembayaran", PAYMENT_ID)),
+  );
+
+  await assertFails(
+    getDoc(doc(db, "pembayaran", "pembayaran-lain")),
+  );
+});
+
+test("Aslab dapat membaca pembayaran dari praktikum miliknya", async () => {
+  const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
+
+  await assertSucceeds(
+    getDoc(doc(db, "pembayaran", PAYMENT_ID)),
+  );
+});
+
+test("klien tidak dapat menulis tagihan atau pembayaran", async () => {
+  const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
+
+  await assertFails(
+    setDoc(doc(db, "tagihan", "tagihan-palsu"), {
+      userId: PRAKTIKAN_UID,
+      praktikumId: PRAKTIKUM_ID,
+    }),
+  );
+
+  await assertFails(
+    updateDoc(doc(db, "pembayaran", PAYMENT_ID), {
+      status: "success",
+    }),
+  );
+});
+
+test("praktikan dapat membaca laboratorium aktif", async () => {
   const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
 
   await assertSucceeds(
@@ -302,43 +710,49 @@ test("praktikan bisa membaca laboratorium aktif", async () => {
   );
 });
 
-test("praktikan tidak bisa membuat laboratorium", async () => {
+test("klien tidak dapat membuat laboratorium", async () => {
+  const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
+
+  await assertFails(
+    setDoc(
+      doc(db, "laboratorium", "lab-baru"),
+      dataLaboratorium(),
+    ),
+  );
+});
+
+test("Aslab dapat memperbarui laboratorium yang ada", async () => {
+  const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
+
+  await assertSucceeds(
+    updateDoc(doc(db, "laboratorium", LAB_ID), {
+      deskripsi: "Laboratorium diperbarui",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("pengguna dapat membaca notifikasinya sendiri", async () => {
   const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
 
-  await assertFails(
-    setDoc(doc(db, "laboratorium", "lab-client"), dataLaboratorium()),
-  );
-});
-
-test("asisten bisa membuat laboratorium dengan data valid", async () => {
-  const db = testEnv.authenticatedContext("asisten-1").firestore();
-
   await assertSucceeds(
-    setDoc(doc(db, "laboratorium", "lab-asisten"), dataLaboratorium()),
+    getDoc(
+      doc(db, "users", PRAKTIKAN_UID, "notifikasi", "notif-1"),
+    ),
   );
 });
 
-test("asisten kelas bisa memperbarui kelasnya", async () => {
-  const db = testEnv.authenticatedContext("asisten-1").firestore();
-
-  await assertSucceeds(
-    updateDoc(doc(db, "kelas", KELAS_ID), {
-      updatedAt: serverTimestamp(),
-    }),
-  );
-});
-
-test("asisten yang tidak terdaftar di kelas ditolak saat memperbarui kelas", async () => {
-  const db = testEnv.authenticatedContext("asisten-2").firestore();
+test("pengguna tidak dapat membaca notifikasi akun lain", async () => {
+  const db = testEnv.authenticatedContext(PRAKTIKAN_OTHER_UID).firestore();
 
   await assertFails(
-    updateDoc(doc(db, "kelas", KELAS_ID), {
-      updatedAt: serverTimestamp(),
-    }),
+    getDoc(
+      doc(db, "users", PRAKTIKAN_UID, "notifikasi", "notif-1"),
+    ),
   );
 });
 
-test("pengguna bisa mendaftarkan token perangkat miliknya", async () => {
+test("pengguna dapat mendaftarkan token perangkat miliknya", async () => {
   const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
 
   await assertSucceeds(
@@ -353,12 +767,12 @@ test("pengguna bisa mendaftarkan token perangkat miliknya", async () => {
   );
 });
 
-test("pengguna tidak bisa mendaftarkan token ke akun orang lain", async () => {
+test("pengguna tidak dapat mendaftarkan token ke akun orang lain", async () => {
   const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
 
   await assertFails(
     setDoc(
-      doc(db, "users", "praktikan-2", "perangkat", TOKEN_FCM),
+      doc(db, "users", PRAKTIKAN_OTHER_UID, "perangkat", TOKEN_FCM),
       {
         tokenFcm: TOKEN_FCM,
         platform: "android",
@@ -368,27 +782,7 @@ test("pengguna tidak bisa mendaftarkan token ke akun orang lain", async () => {
   );
 });
 
-test("pengguna bisa membaca notifikasinya sendiri", async () => {
-  const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
-
-  await assertSucceeds(
-    getDoc(
-      doc(db, "users", PRAKTIKAN_UID, "notifikasi", "notif-1"),
-    ),
-  );
-});
-
-test("pengguna tidak bisa membaca notifikasi akun lain", async () => {
-  const db = testEnv.authenticatedContext("praktikan-2").firestore();
-
-  await assertFails(
-    getDoc(
-      doc(db, "users", PRAKTIKAN_UID, "notifikasi", "notif-1"),
-    ),
-  );
-});
-
-test("pengguna bisa menandai notifikasinya sebagai dibaca", async () => {
+test("pengguna dapat menandai notifikasinya sebagai dibaca", async () => {
   const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
 
   await assertSucceeds(
@@ -399,7 +793,54 @@ test("pengguna bisa menandai notifikasinya sebagai dibaca", async () => {
   );
 });
 
-test("pengguna tidak bisa membuat dokumen notifikasi sendiri", async () => {
+test("akses tanpa login ditolak", async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+
+  await assertFails(
+    getDoc(doc(db, "sesi", SESI_OPEN_ID)),
+  );
+
+  await assertFails(
+    getDoc(doc(db, "tagihan", TAGIHAN_ID)),
+  );
+});
+
+test("perhitungan jarak memakai cosLat untuk selisih bujur", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+
+    await setDoc(doc(db, "laboratorium", "lab-coslat"), {
+      nama: "Lab Pengujian cosLat",
+      deskripsi: "Menguji koreksi jarak bujur",
+      lat: 60,
+      lng: 10,
+      cosLat: 0.5,
+      radiusMeter: 100,
+      aktif: true,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    });
+
+    await updateDoc(doc(db, "kelas", KELAS_ID), {
+      labId: "lab-coslat",
+    });
+  });
+
+  const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
+
+  await assertSucceeds(
+    setDoc(
+      referensiPresensi(db, SESI_OPEN_ID),
+      dataPresensi({
+        labId: "lab-coslat",
+        lat: 60,
+        lng: 10.0012,
+      }),
+    ),
+  );
+});
+
+test("pengguna tidak dapat membuat dokumen notifikasi sendiri", async () => {
   const db = testEnv.authenticatedContext(PRAKTIKAN_UID).firestore();
 
   await assertFails(
