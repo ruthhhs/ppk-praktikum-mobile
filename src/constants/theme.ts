@@ -32,6 +32,66 @@ export const Colors = {
   light: colors,
   dark: colors,
 } as const;
+
+export const palette = {
+  pink: {
+    0: "#000000",
+    10: "#3F001C",
+    20: "#650031",
+    30: "#8E0047",
+    40: "#B5185F", // primary
+    50: "#D63778",
+    60: "#F85291",
+    70: "#FF84AB",
+    80: "#FFB1C6",
+    90: "#FFD9E1",
+    95: "#FFECEF",
+    100: "#FFFFFF",
+  },
+  blue: {
+    0: "#000000",
+    10: "#002020",
+    20: "#003737",
+    30: "#004F50",
+    40: "#006A6A",
+    50: "#008586",
+    60: "#00A1A2",
+    70: "#2FBDBE", // accent
+    80: "#55D9DA",
+    90: "#76F6F6",
+    95: "#ADFFFF",
+    100: "#FFFFFF",
+  },
+  green: {
+    0: "#000000",
+    10: "#181E00",
+    20: "#2B3400",
+    30: "#3F4C00",
+    40: "#546500",
+    50: "#6B7F09",
+    60: "#859A28",
+    70: "#9FB541",
+    80: "#BAD15A",
+    90: "#D5EE73", // highlight
+    95: "#E3FC7F",
+    100: "#FFFFFF",
+  },
+  teal: {
+    0: "#000000",
+    10: "#001F23",
+    20: "#02363B",
+    30: "#204D52", // text
+    40: "#3A656A",
+    50: "#537E83",
+    60: "#6D989D",
+    70: "#87B3B8",
+    80: "#A2CED4",
+    90: "#BDEAF0",
+    95: "#CBF9FF",
+    100: "#FFFFFF",
+  },
+} as const;
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */
