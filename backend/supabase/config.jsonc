@@ -501,6 +501,12 @@
       "verify_jwt": false,
       "import_map": "./functions/notifikasi/deno.json",
       "entrypoint": "./functions/notifikasi/index.ts"
+    },
+    "hitung-denda": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/hitung-denda/deno.json",
+      "entrypoint": "./functions/hitung-denda/index.ts"
     }
   }
 }
