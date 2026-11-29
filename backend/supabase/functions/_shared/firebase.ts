@@ -254,6 +254,51 @@ export async function ambilDok(
   return id ? { id, ...fields } : fields;
 }
 
+export async function perbaruiDokumen(
+  path: string,
+  data: Record<string, unknown>,
+): Promise<void> {
+  const { projectId } = getConfig();
+  const accessToken = await aksesTokenFirebase();
+  const fields = Object.fromEntries(
+    Object.entries(data)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, keValue(value)]),
+  );
+  const fieldPaths = Object.keys(fields);
+
+  if (fieldPaths.length === 0) {
+    throw new BackendError(400, "Tidak ada field untuk diperbarui.");
+  }
+
+  const response = await fetch(`${FIRESTORE_BASE}:commit`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      writes: [
+        {
+          update: {
+            name: `projects/${projectId}/databases/(default)/documents/${path}`,
+            fields,
+          },
+          updateMask: { fieldPaths },
+          currentDocument: { exists: true },
+        },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    throw new BackendError(
+      502,
+      `Pembaruan Firestore gagal (${response.status}).`,
+    );
+  }
+}
+
 export async function ambilKoleksi(
   path: string,
 ): Promise<Array<Record<string, unknown>>> {
