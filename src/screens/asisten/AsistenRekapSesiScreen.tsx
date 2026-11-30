@@ -10,10 +10,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { SesiStatus } from "../../data/types";
-import { useRekapPresensi } from "../../hooks/useRekapPresensi";
-
-type StatusSesi = SesiStatus;
+import SesiCard from "../../components/sesi/SesiCard";
+import { colors as WARNA } from "../../constants/theme";
+import { useRekapPresensiAsprak } from "./useRekapPresensiAsprak";
 
 // type PraktikanHadir = {
 //   id: string;
@@ -22,55 +21,41 @@ type StatusSesi = SesiStatus;
 //   waktu: string;
 // };
 
-const WARNA = {
-  bg: "#FFFFFF",
-  surface: "#FEFFE0",
-  text: "#17454A",
-  textMuted: "rgba(23, 69, 74, 0.7)",
-  primary: "#B5185F",
-  highlight: "#D0E86E",
-  border: "rgba(23, 69, 74, 0.15)",
-  scrim: "rgba(23, 69, 74, 0.5)",
-};
-
-function formatTanggal(tanggal?: string) {
-  if (!tanggal || !tanggal.includes("-")) return tanggal || "-";
-  const [tahun, bulan, hari] = tanggal.split("-").map(Number);
-
-  return new Date(tahun, bulan - 1, hari)
-    .toLocaleDateString("id-ID", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-    })
-    .replace(".", "");
-}
-
-function StatusBadge({ status }: { status: StatusSesi }) {
-  const isOpen = status === "dibuka";
+function StatusKehadiranBadge({
+  status,
+  menitTerlambat,
+}: {
+  status: "hadir" | "terlambat" | "izin" | "sakit" | "izin_menunggu" | "belum";
+  menitTerlambat: number | null;
+}) {
   const label =
-    status === "dibuka"
-      ? "Dibuka"
-      : status === "ditutup"
-        ? "Ditutup"
-        : "Belum dibuka";
-
+    status === "hadir"
+      ? "Hadir"
+      : status === "terlambat"
+        ? `Terlambat${menitTerlambat === null ? "" : ` · ${menitTerlambat} menit`}`
+        : status === "izin"
+          ? "Izin"
+          : status === "sakit"
+            ? "Sakit"
+            : status === "izin_menunggu"
+              ? "Izin menunggu"
+              : "Belum";
   return (
     <View
       style={[
-        styles.statusBadge,
-        isOpen
-          ? styles.statusOpen
-          : status === "ditutup"
-            ? styles.statusClosed
-            : styles.statusPending,
+        styles.attendanceBadge,
+        status === "terlambat" && styles.attendanceLate,
+        status === "izin" && styles.attendanceExcused,
+        status === "sakit" && styles.attendanceSick,
+        status === "izin_menunggu" && styles.attendanceWaiting,
+        status === "belum" && styles.attendanceMissing,
       ]}
     >
-      {isOpen && <View style={styles.statusDot} />}
       <Text
         style={[
-          styles.statusText,
-          status === "ditutup" && styles.statusTextClosed,
+          styles.attendanceBadgeText,
+          status === "terlambat" && styles.attendanceLateText,
+          status === "belum" && styles.attendanceMissingText,
         ]}
       >
         {label}
@@ -129,8 +114,8 @@ function formatLokasi(jarak: number | null, akurasi: number | null) {
 export default function AsistenRekapSesiScreen() {
   const { sesiId } = useLocalSearchParams<{ sesiId?: string }>();
   const activeSessionId = Array.isArray(sesiId) ? sesiId[0] : sesiId;
-  const { session, daftar, status, offline, retry, tutup } =
-    useRekapPresensi(activeSessionId);
+  const { session, daftar, status, error, offline, retry, tutup } =
+    useRekapPresensiAsprak(activeSessionId);
 
   const [modalTutupTerbuka, setModalTutupTerbuka] = useState(false);
   const [menutup, setMenutup] = useState(false);
@@ -183,7 +168,7 @@ export default function AsistenRekapSesiScreen() {
               <>
                 <Text style={styles.emptyTitle}>Rekap tidak bisa dimuat</Text>
                 <Text style={styles.emptyDescription}>
-                  Periksa koneksi internetmu, lalu coba lagi.
+                  {error || "Periksa koneksi internetmu, lalu coba lagi."}
                 </Text>
                 <Tombol label="Coba lagi" onPress={retry} />
               </>
@@ -201,9 +186,22 @@ export default function AsistenRekapSesiScreen() {
     );
   }
 
-  const jumlahHadir = daftar.length;
+  const jumlahHadir = daftar.filter(
+    (item) => item.status === "hadir" || item.status === "terlambat",
+  ).length;
+  const jumlahTerlambat = daftar.filter(
+    (item) => item.status === "terlambat",
+  ).length;
+  const jumlahIzin = daftar.filter((item) => item.status === "izin").length;
+  const jumlahSakit = daftar.filter((item) => item.status === "sakit").length;
+  const jumlahBelum = daftar.filter(
+    (item) => item.status === "belum" || item.status === "izin_menunggu",
+  ).length;
+  const jumlahPraktikan = daftar.length;
   const persentase =
-    session.total > 0 ? Math.round((jumlahHadir / session.total) * 100) : 0;
+    jumlahPraktikan > 0
+      ? Math.round((jumlahHadir / jumlahPraktikan) * 100)
+      : 0;
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
@@ -223,16 +221,10 @@ export default function AsistenRekapSesiScreen() {
           </View>
         )}
 
-        <View style={styles.sessionHeader}>
-          <View style={styles.sessionHeaderText}>
-            <Text style={styles.courseName}>{session.praktikum}</Text>
-            <Text style={styles.sessionMeta}>
-              Pertemuan {session.pertemuanKe} · Kelas {session.kelas} ·{" "}
-              {formatTanggal(session.tanggal)}
-            </Text>
-          </View>
-          <StatusBadge status={session.status} />
-        </View>
+        <SesiCard
+          sesi={session}
+          namaPraktikum={session.praktikum}
+        />
 
         <View style={styles.summaryCard}>
           <View style={styles.summaryTop}>
@@ -240,7 +232,7 @@ export default function AsistenRekapSesiScreen() {
               <Text style={styles.summaryEyebrow}>TOTAL KEHADIRAN</Text>
               <Text style={styles.summaryCount}>
                 {jumlahHadir}
-                <Text style={styles.summaryTotal}> / {session.total}</Text>
+                <Text style={styles.summaryTotal}> / {jumlahPraktikan}</Text>
               </Text>
               <Text style={styles.summaryCaption}>praktikan hadir</Text>
             </View>
@@ -256,16 +248,20 @@ export default function AsistenRekapSesiScreen() {
               ]}
             />
           </View>
+          <Text style={styles.summaryBreakdown}>
+            Terlambat {jumlahTerlambat} · Izin {jumlahIzin} · Sakit{" "}
+            {jumlahSakit} · Belum {jumlahBelum}
+          </Text>
         </View>
 
         <View style={styles.listHeading}>
           <View>
             <Text style={styles.listTitle}>Daftar praktikan</Text>
             <Text style={styles.listSubtitle}>
-              Diurutkan berdasarkan waktu presensi
+              Status seluruh praktikan aktif di kelas
             </Text>
           </View>
-          <Text style={styles.listCount}>{jumlahHadir} hadir</Text>
+          <Text style={styles.listCount}>{jumlahPraktikan} praktikan</Text>
         </View>
 
         <ScrollView
@@ -278,9 +274,9 @@ export default function AsistenRekapSesiScreen() {
               <View style={styles.emptyIcon}>
                 <Text style={styles.emptyIconText}>—</Text>
               </View>
-              <Text style={styles.emptyTitle}>Belum ada yang presensi</Text>
+              <Text style={styles.emptyTitle}>Belum ada praktikan aktif</Text>
               <Text style={styles.emptyDescription}>
-                Praktikan yang hadir akan muncul di daftar ini.
+                Peserta aktif di kelas akan muncul di rekap ini.
               </Text>
             </View>
           ) : (
@@ -302,12 +298,23 @@ export default function AsistenRekapSesiScreen() {
                 <View style={styles.attendeeInfo}>
                   <Text style={styles.attendeeName}>{praktikan.nama}</Text>
                   <Text style={styles.attendeeNim}>{praktikan.nim}</Text>
+                  {(praktikan.status === "hadir" ||
+                    praktikan.status === "terlambat") && (
                     <Text style={styles.attendeeLokasi}>
                       {formatLokasi(praktikan.jarakMeter, praktikan.akurasi)}
                     </Text>
+                  )}
                 </View>
-                <View style={styles.timePill}>
-                  <Text style={styles.timeText}>{praktikan.waktu}</Text>
+                <View style={styles.attendeeStatus}>
+                  <StatusKehadiranBadge
+                    status={praktikan.status}
+                    menitTerlambat={praktikan.menitTerlambat}
+                  />
+                  {praktikan.waktu !== "—" ? (
+                    <View style={styles.timePill}>
+                      <Text style={styles.timeText}>{praktikan.waktu}</Text>
+                    </View>
+                  ) : null}
                 </View>
               </View>
             ))
@@ -432,66 +439,6 @@ const styles = StyleSheet.create({
     lineHeight: 33,
     fontWeight: "800",
     letterSpacing: -0.6,
-  },
-  sessionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    borderRadius: 17,
-    backgroundColor: WARNA.surface,
-  },
-  sessionHeaderText: {
-    flex: 1,
-  },
-  courseName: {
-    color: WARNA.text,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  sessionMeta: {
-    color: WARNA.textMuted,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 4,
-  },
-  statusBadge: {
-    minHeight: 27,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderRadius: 99,
-  },
-  statusOpen: {
-    backgroundColor: WARNA.highlight,
-    borderColor: WARNA.highlight,
-  },
-  statusClosed: {
-    backgroundColor: WARNA.primary,
-    borderColor: WARNA.primary,
-  },
-  statusPending: {
-    backgroundColor: WARNA.bg,
-    borderColor: WARNA.border,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: WARNA.text,
-  },
-  statusText: {
-    color: WARNA.text,
-    fontSize: 10,
-    fontWeight: "700",
-  },
-  statusTextClosed: {
-    color: WARNA.surface,
   },
   summaryCard: {
     marginTop: 14,
@@ -638,8 +585,55 @@ const styles = StyleSheet.create({
   },
   attendeeLokasi: {
     fontSize: 12,
-    color: WARNA.highlight,
+    color: WARNA.textMuted,
     marginTop: 2,
+  },
+  attendeeStatus: {
+    alignItems: "flex-end",
+    gap: 5,
+  },
+  attendanceBadge: {
+    alignSelf: "flex-end",
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: WARNA.highlight,
+  },
+  attendanceLate: {
+    backgroundColor: WARNA.primary,
+  },
+  attendanceExcused: {
+    backgroundColor: WARNA.accent,
+  },
+  attendanceSick: {
+    backgroundColor: WARNA.surface,
+  },
+  attendanceWaiting: {
+    backgroundColor: WARNA.bg,
+    borderWidth: 1,
+    borderColor: WARNA.border,
+  },
+  attendanceMissing: {
+    backgroundColor: WARNA.bg,
+    borderWidth: 1,
+    borderColor: WARNA.border,
+  },
+  attendanceBadgeText: {
+    color: WARNA.text,
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  attendanceLateText: {
+    color: WARNA.bg,
+  },
+  attendanceMissingText: {
+    color: WARNA.textMuted,
+  },
+  summaryBreakdown: {
+    color: WARNA.surface,
+    fontSize: 11,
+    lineHeight: 17,
+    marginTop: 10,
   },
   timePill: {
     paddingHorizontal: 8,

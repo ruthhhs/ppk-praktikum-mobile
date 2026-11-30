@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import QrSesiCard from "../../components/qr/QrSesiCard";
 import { globalStyles, WARNA as BASE_WARNA } from "../../styles/global";
 import {
   useAsistenWorkflowStore,
@@ -317,28 +318,37 @@ export default function AsistenDetailSesiScreen() {
         </View>
 
         {sesi.status === "dibuka" && !!sesi.kodePresensi && (
-          <View style={styles.codeCard}>
-            <View style={styles.codeCardHeading}>
-              <View>
-                <Text style={styles.codeTitle}>Kode presensi</Text>
-                <Text style={styles.codeHint}>
-                  Bagikan kode ini kepada praktikan.
-                </Text>
-              </View>
-              <View style={styles.codeLiveMark}>
-                <View style={styles.codeLiveDot} />
-                <Text style={styles.codeLiveText}>AKTIF</Text>
-              </View>
-            </View>
-
-            <View style={styles.codeDigits}>
-              {sesi.kodePresensi.split("").map((digit, index) => (
-                <View key={`${digit}-${index}`} style={styles.codeDigit}>
-                  <Text style={styles.codeDigitText}>{digit}</Text>
+          <>
+            <View style={styles.codeCard}>
+              <View style={styles.codeCardHeading}>
+                <View>
+                  <Text style={styles.codeTitle}>Kode presensi</Text>
+                  <Text style={styles.codeHint}>
+                    Bagikan kode ini kepada praktikan.
+                  </Text>
                 </View>
-              ))}
+                <View style={styles.codeLiveMark}>
+                  <View style={styles.codeLiveDot} />
+                  <Text style={styles.codeLiveText}>AKTIF</Text>
+                </View>
+              </View>
+
+              <View style={styles.codeDigits}>
+                {sesi.kodePresensi.split("").map((digit, index) => (
+                  <View key={`${digit}-${index}`} style={styles.codeDigit}>
+                    <Text style={styles.codeDigitText}>{digit}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
+            <QrSesiCard
+              sesiId={sesi.id}
+              kode={sesi.kodePresensi}
+              namaPraktikum={sesi.praktikum}
+              pertemuanKe={sesi.pertemuanKe}
+              kelas={sesi.kelas}
+            />
+          </>
         )}
 
         <View style={styles.attendanceCard}>
