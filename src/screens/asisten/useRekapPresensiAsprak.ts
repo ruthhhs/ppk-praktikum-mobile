@@ -37,6 +37,7 @@ export type BarisRekapAsprak = {
   akurasi: number | null;
   status: StatusKehadiran;
   menitTerlambat: number | null;
+  catatanIzin?: string;
 };
 
 export type StatusMuatRekap = "loading" | "error" | "ready";
@@ -78,11 +79,10 @@ function formatWaktu(value: PresensiDoc["recordedAt"]): string {
 
 function kategoriIzin(
   pengajuan?: WithId<PengajuanIzinDoc>,
-): "izin" | "sakit" | "izin_menunggu" | null {
+): "izin_menunggu" | null {
   if (!pengajuan) return null;
   if (pengajuan.status === "menunggu") return "izin_menunggu";
-  if (pengajuan.status !== "diterima") return null;
-  return pengajuan.kategoriFinal === "sakit" ? "sakit" : "izin";
+  return null;
 }
 
 export function useRekapPresensiAsprak(sesiId?: string) {
@@ -213,6 +213,10 @@ export function useRekapPresensiAsprak(sesiId?: string) {
         if (attendance) {
           attendanceStatus =
             attendance.terlambat === true ? "terlambat" : "hadir";
+        } else if (permit?.status === "diterima") {
+          // Izin yang disetujui dihitung hadir secara administratif.
+          // Tidak membuat dokumen presensi, jadi tetap tidak memicu denda.
+          attendanceStatus = "hadir";
         } else {
           attendanceStatus = kategoriIzin(permit) ?? "belum";
         }
@@ -225,6 +229,8 @@ export function useRekapPresensiAsprak(sesiId?: string) {
           jarakMeter: angkaAtauNull(attendance?.jarakMeter),
           akurasi: angkaAtauNull(attendance?.akurasi),
           status: attendanceStatus,
+          catatanIzin:
+            permit?.status === "diterima" ? permit.alasan : undefined,
           menitTerlambat:
             attendanceStatus === "terlambat"
               ? angkaAtauNull(attendance?.menitTerlambat)

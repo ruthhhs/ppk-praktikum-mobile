@@ -63,7 +63,7 @@ service cloud.firestore {
 
     function isAsprak() {
       return signedIn()
-        && get(userPath(request.auth.uid)).data.role == 'asprak';
+        && get(userPath(request.auth.uid)).data.role in ['asprak', 'asisten'];
     }
 
     function aslabOwnsPraktikum(praktikumId) {

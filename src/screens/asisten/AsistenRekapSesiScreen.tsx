@@ -194,8 +194,7 @@ export default function AsistenRekapSesiScreen() {
   const jumlahTerlambat = daftar.filter(
     (item) => item.status === "terlambat",
   ).length;
-  const jumlahIzin = daftar.filter((item) => item.status === "izin").length;
-  const jumlahSakit = daftar.filter((item) => item.status === "sakit").length;
+  const jumlahIzin = daftar.filter((item) => item.catatanIzin).length;
   const jumlahBelum = daftar.filter(
     (item) => item.status === "belum" || item.status === "izin_menunggu",
   ).length;
@@ -251,8 +250,7 @@ export default function AsistenRekapSesiScreen() {
             />
           </View>
           <Text style={styles.summaryBreakdown}>
-            Terlambat {jumlahTerlambat} · Izin {jumlahIzin} · Sakit{" "}
-            {jumlahSakit} · Belum {jumlahBelum}
+            Terlambat {jumlahTerlambat} · Hadir berizin {jumlahIzin} · Belum {jumlahBelum}
           </Text>
         </View>
 
@@ -301,11 +299,16 @@ export default function AsistenRekapSesiScreen() {
                   <Text style={styles.attendeeName}>{praktikan.nama}</Text>
                   <Text style={styles.attendeeNim}>{praktikan.nim}</Text>
                   {(praktikan.status === "hadir" ||
-                    praktikan.status === "terlambat") && (
+                    praktikan.status === "terlambat") && !praktikan.catatanIzin && (
                     <Text style={styles.attendeeLokasi}>
                       {formatLokasi(praktikan.jarakMeter, praktikan.akurasi)}
                     </Text>
                   )}
+                  {praktikan.catatanIzin ? (
+                    <Text style={styles.attendeeLokasi}>
+                      Catatan izin: {praktikan.catatanIzin}
+                    </Text>
+                  ) : null}
                 </View>
                 <View style={styles.attendeeStatus}>
                   <StatusKehadiranBadge
