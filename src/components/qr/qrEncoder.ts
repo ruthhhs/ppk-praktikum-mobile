@@ -1,7 +1,7 @@
 /**
  * Encoder QR Code ISO/IEC 18004 murni TypeScript (tanpa dependency eksternal).
  * Mendukung Byte mode, Error Correction Level M, Versi 1 s.d. 6
- * (kapasitas hingga 106 byte UTF-8 — cukup untuk payload presensi SIP!).
+ * (kapasitas hingga 106 byte UTF-8, cukup untuk payload presensi SIP!).
  */
 
 interface VersionSpec {

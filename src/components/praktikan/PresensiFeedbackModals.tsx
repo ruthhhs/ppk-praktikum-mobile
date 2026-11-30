@@ -162,19 +162,19 @@ const INFO_PENOLAKAN: Record<
     badge: 'IZIN DISETUJUI',
     judul: 'Presensi Diblokir',
     deskripsi:
-      'Pengajuan izin kamu pada sesi ini sudah diterima oleh asisten, sehingga kamu tidak dapat melakukan presensi.',
+      'Pengajuan izin kamu pada sesi ini sudah diterima oleh asprak, sehingga kamu tidak dapat melakukan presensi.',
   },
   belum_dibuka: {
     badge: 'BELUM DIBUKA',
     judul: 'Sesi Belum Dibuka',
     deskripsi:
-      'Presensi belum dapat dilakukan karena sesi praktikum ini belum dibuka oleh asisten.',
+      'Presensi belum dapat dilakukan karena sesi praktikum ini belum dibuka oleh asprak.',
   },
   sudah_ditutup: {
     badge: 'SESI DITUTUP',
     judul: 'Sesi Telah Ditutup',
     deskripsi:
-      'Presensi tidak dapat dilakukan lagi karena sesi praktikum ini telah ditutup oleh asisten.',
+      'Presensi tidak dapat dilakukan lagi karena sesi praktikum ini telah ditutup oleh asprak.',
   },
   belum_login: {
     badge: 'BELUM MASUK',
@@ -204,7 +204,7 @@ const INFO_PENOLAKAN: Record<
     badge: 'LAB TIDAK AKTIF',
     judul: 'Laboratorium Tidak Aktif',
     deskripsi:
-      'Laboratorium yang terhubung dengan kelas ini sedang tidak aktif atau belum ditentukan. Hubungi asisten praktikum.',
+      'Laboratorium yang terhubung dengan kelas ini sedang tidak aktif atau belum ditentukan. Hubungi asprak.',
   },
   gagal_jaringan: {
     badge: 'GANGGUAN KONEKSI',
