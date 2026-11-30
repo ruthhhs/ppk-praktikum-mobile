@@ -375,7 +375,7 @@ export async function kirimPresensi(
     );
 
     // Picu perhitungan keterlambatan & tagihan denda di Supabase Edge Function (non-blocking)
-    void hitungDenda(`${targetSesiId}_${uid}`);
+    void hitungDenda(targetSesiId).catch(() => {});
 
     return {
       ok: true,
