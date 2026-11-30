@@ -1,24 +1,26 @@
-import { useMemo, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { router, type Href } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { colors } from '@/constants/theme';
+import PengajuanIzinFormModal, {
+  type HasilSubmitIzinModal,
+} from '@/components/izin/PengajuanIzinFormModal';
+import { HeaderNotifikasi } from '@/components/notifikasi/HeaderNotifikasi';
 import {
   ambilNamaDepan,
   ambilNamaPraktikum,
-  ambilTanggalHariIniJakarta,
   formatJamPresensi,
   formatRentangJam,
   formatTanggalIndonesia,
-  LABEL_STATUS,
+  LABEL_STATUS_IZIN,
   usePraktikanStore,
   type PengajuanIzinRingkas,
   type Praktikum,
@@ -27,217 +29,141 @@ import {
   type Sesi,
   type SesiStatus,
   type User,
-} from '../../components/praktikan/praktikanStore';
+} from '@/components/praktikan/praktikanStore';
+import {
+  SesiAktifCard,
+  SesiCard,
+  SesiFilterChips,
+  type FilterSesi,
+} from '@/components/sesi';
+import InfoModal from '@/components/ui/InfoModal';
+import { colors } from '@/constants/theme';
+import { useTagihan } from '@/hooks/useTagihan';
+import {
+  isFirebaseConfigured,
+  isNativeFirebaseConfigured,
+} from '@/services/firebase';
+import { pantauNotifikasi } from '@/services/firebase/firestore';
 
 export type { Praktikum, Presensi, Role, Sesi, SesiStatus, User };
 
-type FilterJadwal = 'semua' | 'hari_ini' | SesiStatus;
+const isFirestoreAktif = isFirebaseConfigured || isNativeFirebaseConfigured;
 
-const LABEL_FILTER: Record<FilterJadwal, string> = {
-  semua: 'Semua',
-  hari_ini: 'Hari ini',
-  dibuka: 'Dibuka',
-  belum_dibuka: 'Belum dibuka',
-  ditutup: 'Ditutup',
-};
-
-const URUTAN_STATUS: Record<SesiStatus, number> = {
-  dibuka: 0,
-  belum_dibuka: 1,
-  ditutup: 2,
-};
-
-export function StatusBadge({ status }: { status: SesiStatus }) {
-  return (
-    <View
-      style={[
-        styles.statusBadge,
-        status === 'belum_dibuka' && styles.status_belum_dibuka,
-        status === 'dibuka' && styles.status_dibuka,
-        status === 'ditutup' && styles.status_ditutup,
-      ]}
-    >
-      {status === 'dibuka' && <View style={styles.statusDot} />}
-      <Text
-        style={[
-          styles.statusText,
-          status === 'belum_dibuka' && styles.statusText_belum_dibuka,
-          status === 'dibuka' && styles.statusText_dibuka,
-          status === 'ditutup' && styles.statusText_ditutup,
-        ]}
-      >
-        {LABEL_STATUS[status]}
-      </Text>
-    </View>
-  );
+function formatRupiah(nominal: number): string {
+  try {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      maximumFractionDigits: 0,
+    }).format(nominal);
+  } catch {
+    return `Rp ${Math.round(nominal).toLocaleString('id-ID')}`;
+  }
 }
 
-function FilterChip({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.filterChip,
-        selected && styles.filterChipSelected,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text
-        style={[
-          styles.filterChipText,
-          selected && styles.filterChipTextSelected,
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-export function SessionCard({
-  sesi,
-  namaPraktikum,
-  role = 'praktikan',
-  sudahPresensi = false,
+function FooterKartuSesi({
+  statusSesi,
+  sudahPresensi,
   waktuPresensi,
-  izinRingkas,
-  onPress,
+  izin,
 }: {
-  sesi: Sesi;
-  namaPraktikum: string;
-  role?: Role;
-  sudahPresensi?: boolean;
+  statusSesi: SesiStatus;
+  sudahPresensi: boolean;
   waktuPresensi?: string;
-  izinRingkas?: PengajuanIzinRingkas;
-  onPress: () => void;
+  izin?: PengajuanIzinRingkas;
 }) {
-  const jamHadir = waktuPresensi ? formatJamPresensi(waktuPresensi) : '';
+  if (sudahPresensi) {
+    const jam = waktuPresensi ? formatJamPresensi(waktuPresensi) : '';
+    return (
+      <View style={styles.footerBadgeSuccess}>
+        <Text style={styles.footerBadgeSuccessText}>
+          Sudah presensi{jam && jam !== '-' ? ` · ${jam} WIB` : ''}
+        </Text>
+      </View>
+    );
+  }
+
+  if (izin?.status === 'diterima') {
+    return (
+      <View style={styles.footerBadgeSuccess}>
+        <Text style={styles.footerBadgeSuccessText}>Izin disetujui asprak</Text>
+      </View>
+    );
+  }
+
+  if (izin?.status === 'menunggu') {
+    return (
+      <View style={styles.footerBadgeNeutral}>
+        <Text style={styles.footerBadgeNeutralText}>
+          Pengajuan izin menunggu pemeriksaan
+        </Text>
+      </View>
+    );
+  }
+
+  if (izin?.status === 'ditolak') {
+    return (
+      <Text style={styles.footerRejectedText}>
+        Pengajuan izin ditolak ·{' '}
+        {statusSesi === 'ditutup' ? 'Tidak hadir' : 'Silakan hadir di kelas'}
+      </Text>
+    );
+  }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Buka detail ${namaPraktikum}, pertemuan ${sesi.pertemuanKe}, status ${LABEL_STATUS[sesi.status]}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.sessionCard,
-        sesi.status === 'dibuka' && styles.sessionCardOpen,
-        pressed && styles.sessionCardPressed,
-      ]}
-    >
-      <View style={styles.cardHeaderRow}>
-        <View style={styles.courseTitleBlock}>
-          <Text style={styles.courseName}>{namaPraktikum}</Text>
-          <Text style={styles.sessionMeta}>
-            Pertemuan {sesi.pertemuanKe} · Kelas {sesi.kelas}
-          </Text>
-        </View>
-        <StatusBadge status={sesi.status} />
-      </View>
-
-      <View style={styles.infoDivider} />
-
-      <View style={styles.detailsColumn}>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Ruang Lab</Text>
-          <Text style={styles.detailValue}>{sesi.lab}</Text>
-        </View>
-
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Tanggal</Text>
-          <Text style={styles.detailValue}>
-            {formatTanggalIndonesia(sesi.tanggal)}
-          </Text>
-        </View>
-
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Waktu</Text>
-          <Text style={styles.detailValue}>
-            {formatRentangJam(sesi.jamMulai, sesi.jamSelesai)}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.cardFooter}>
-        {role === 'praktikan' ? (
-          sudahPresensi ? (
-            <View style={styles.attendedPill}>
-              <Text style={styles.attendedCheck}>✓</Text>
-              <Text style={styles.attendedText}>
-                Sudah presensi{jamHadir ? ` · ${jamHadir} WIB` : ''}
-              </Text>
-            </View>
-          ) : izinRingkas?.status === 'diterima' ? (
-            <View style={styles.attendedPill}>
-              <Text style={styles.attendedCheck}>✓</Text>
-              <Text style={styles.attendedText}>Izin disetujui asisten</Text>
-            </View>
-          ) : sesi.status === 'dibuka' ? (
-            <View style={styles.openPromptRow}>
-              <View style={styles.openPromptBadge}>
-                <Text style={styles.openPromptText}>
-                  {izinRingkas?.status === 'menunggu'
-                    ? 'Izin menunggu · Presensi tetap dapat dilakukan'
-                    : 'Sesi aktif · Ketuk untuk presensi'}
-                </Text>
-              </View>
-            </View>
-          ) : (
-            <Text style={styles.unattendedText}>
-              {sesi.status === 'belum_dibuka'
-                ? 'Menunggu sesi dibuka asisten'
-                : 'Belum tercatat presensi pada sesi ini'}
-            </Text>
-          )
-        ) : (
-          <Text style={styles.assistantCountText}>
-            {sesi.hadir ?? 0}/{sesi.total ?? 0} hadir
-          </Text>
-        )}
-      </View>
-    </Pressable>
+    <Text style={styles.footerMutedText}>
+      {statusSesi === 'belum_dibuka'
+        ? 'Menunggu sesi dibuka oleh asprak'
+        : 'Tidak tercatat presensi pada sesi ini'}
+    </Text>
   );
 }
 
-function EmptyJadwalState({
+function EmptySesiState({
   filter,
-  onReset,
+  adaSesiDiFilterLain,
+  belumAdaKelas,
+  onGantiFilter,
 }: {
-  filter: FilterJadwal;
-  onReset: () => void;
+  filter: FilterSesi;
+  adaSesiDiFilterLain: boolean;
+  belumAdaKelas: boolean;
+  onGantiFilter: () => void;
 }) {
+  const judul = belumAdaKelas
+    ? 'Belum terdaftar di kelas praktikum'
+    : filter === 'belum_dibuka'
+      ? 'Tidak ada jadwal yang belum dibuka'
+      : 'Belum ada sesi yang ditutup';
+
+  const deskripsi = belumAdaKelas
+    ? 'Jadwal dan sesi praktikum akan tampil otomatis setelah Aslab menambahkan akunmu ke kelas.'
+    : filter === 'belum_dibuka'
+      ? 'Semua pertemuan yang dijadwalkan saat ini sedang berlangsung atau sudah selesai.'
+      : 'Sesi yang telah diselesaikan akan tercatat di daftar ini.';
+
+  const labelAksi =
+    filter === 'belum_dibuka'
+      ? 'Lihat Sesi Ditutup'
+      : 'Lihat Sesi Belum Dibuka';
+
   return (
     <View style={styles.emptyCard}>
-      <View style={styles.emptyIconCircle}>
-        <Text style={styles.emptyIconText}>0</Text>
-      </View>
-      <Text style={styles.emptyTitle}>Tidak ada jadwal praktikum</Text>
-      <Text style={styles.emptyBody}>
-        {filter === 'semua'
-          ? 'Belum ada jadwal sesi praktikum yang terdaftar untuk kelas akun kamu.'
-          : `Tidak ditemukan sesi untuk filter "${LABEL_FILTER[filter]}".`}
-      </Text>
-      {filter !== 'semua' && (
+      <Text style={styles.emptyTitle}>{judul}</Text>
+      <Text style={styles.emptyBody}>{deskripsi}</Text>
+      {adaSesiDiFilterLain ? (
         <Pressable
           accessibilityRole="button"
-          onPress={onReset}
+          accessibilityLabel={labelAksi}
+          onPress={onGantiFilter}
           style={({ pressed }) => [
-            styles.resetButton,
+            styles.secondaryActionBtn,
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.resetButtonText}>Tampilkan Semua Sesi</Text>
+          <Text style={styles.secondaryActionBtnText}>{labelAksi}</Text>
         </Pressable>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -247,59 +173,99 @@ export default function PraktikanJadwalScreen() {
     currentUser,
     isAuthenticated,
     isLoading,
+    isSubmittingIzin,
     error,
     daftarKelasPraktikan,
     praktikum,
     sesi,
     presensi,
     pengajuanIzinMap,
+    ajukanIzinPraktikan,
     muatUlangData,
   } = usePraktikanStore();
-  const [filterAktif, setFilterAktif] = useState<FilterJadwal>('semua');
 
-  const tanggalJakarta = useMemo(() => ambilTanggalHariIniJakarta(), []);
+  const [filterAktif, setFilterAktif] = useState<FilterSesi>('belum_dibuka');
+  const [sesiTargetIzin, setSesiTargetIzin] = useState<Sesi | null>(null);
+  const [pesanSuksesIzin, setPesanSuksesIzin] = useState<string | null>(null);
+  const [stateNotifBelumDibaca, setStateNotifBelumDibaca] = useState<{
+    uid: string;
+    jumlah: number;
+  }>({ uid: '', jumlah: 0 });
+
+  const uidAktif = currentUser.id;
+  const { data: daftarTagihan } = useTagihan(uidAktif || null);
+
+  useEffect(() => {
+    if (!uidAktif || !isFirestoreAktif) {
+      return;
+    }
+
+    const unsubscribe = pantauNotifikasi(
+      uidAktif,
+      (items) => {
+        const belumDibaca = items.reduce(
+          (acc, item) => (item.dibaca ? acc : acc + 1),
+          0,
+        );
+        setStateNotifBelumDibaca({ uid: uidAktif, jumlah: belumDibaca });
+      },
+      () => {
+        setStateNotifBelumDibaca({ uid: uidAktif, jumlah: 0 });
+      },
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, [uidAktif]);
+
+  const jumlahNotifBelumDibaca =
+    stateNotifBelumDibaca.uid === uidAktif ? stateNotifBelumDibaca.jumlah : 0;
+
+  const tagihanMenunggu = useMemo(
+    () => daftarTagihan.filter((item) => item.status === 'belum_dibayar'),
+    [daftarTagihan],
+  );
+
+  const totalNominalTagihanMenunggu = useMemo(
+    () => tagihanMenunggu.reduce((sum, item) => sum + item.nominal, 0),
+    [tagihanMenunggu],
+  );
 
   const petaPresensiSaya = useMemo(() => {
     const map = new Map<string, Presensi>();
     for (const item of presensi) {
-      if (item.userId === currentUser.id) {
+      if (item.userId === uidAktif) {
         map.set(item.sesiId, item);
       }
     }
     return map;
-  }, [currentUser.id, presensi]);
+  }, [presensi, uidAktif]);
 
-  const daftarSesiTerurut = useMemo(() => {
-    const hasilFilter = sesi.filter((item) => {
-      if (filterAktif === 'semua') {
-        return true;
-      }
-      if (filterAktif === 'hari_ini') {
-        return item.tanggal === tanggalJakarta;
-      }
-      return item.status === filterAktif;
+  const daftarSesiAktif = useMemo(() => {
+    return sesi
+      .filter((item) => item.status === 'dibuka')
+      .sort((a, b) =>
+        `${a.tanggal}T${a.jamMulai}`.localeCompare(`${b.tanggal}T${b.jamMulai}`),
+      );
+  }, [sesi]);
+
+  const daftarSesiTerfilter = useMemo(() => {
+    const hasil = sesi.filter((item) => item.status === filterAktif);
+    return [...hasil].sort((a, b) => {
+      const kunciA = `${a.tanggal}T${a.jamMulai}`;
+      const kunciB = `${b.tanggal}T${b.jamMulai}`;
+      return filterAktif === 'belum_dibuka'
+        ? kunciA.localeCompare(kunciB)
+        : kunciB.localeCompare(kunciA);
     });
+  }, [filterAktif, sesi]);
 
-    return [...hasilFilter].sort((a, b) => {
-      const selisihStatus = URUTAN_STATUS[a.status] - URUTAN_STATUS[b.status];
-      if (selisihStatus !== 0) {
-        return selisihStatus;
-      }
-      return a.tanggal.localeCompare(b.tanggal);
-    });
-  }, [filterAktif, sesi, tanggalJakarta]);
-
-  const sesiDibuka = useMemo(() => {
-    const daftarTerbuka = sesi.filter((item) => item.status === 'dibuka');
-    if (daftarTerbuka.length === 0) return undefined;
-    return (
-      daftarTerbuka.find(
-        (item) =>
-          !petaPresensiSaya.has(item.id) &&
-          pengajuanIzinMap[item.id]?.status !== 'diterima',
-      ) ?? daftarTerbuka[0]
-    );
-  }, [pengajuanIzinMap, petaPresensiSaya, sesi]);
+  const adaSesiDiFilterLain = useMemo(() => {
+    const filterLain: FilterSesi =
+      filterAktif === 'belum_dibuka' ? 'ditutup' : 'belum_dibuka';
+    return sesi.some((item) => item.status === filterLain);
+  }, [filterAktif, sesi]);
 
   const labelKelasAktif = useMemo(() => {
     const unikSesi = Array.from(new Set(sesi.map((item) => item.kelas))).sort();
@@ -307,7 +273,7 @@ export default function PraktikanJadwalScreen() {
       return `Kelas ${unikSesi.join(', ')}`;
     }
     const namaKelasPendek = daftarKelasPraktikan.filter(
-      (k) => !k.startsWith('kelas-') && k.length <= 12,
+      (k) => !k.startsWith('kelas-') && k.length <= 16,
     );
     if (namaKelasPendek.length > 0) {
       return `Kelas ${Array.from(new Set(namaKelasPendek)).join(', ')}`;
@@ -324,6 +290,43 @@ export default function PraktikanJadwalScreen() {
     });
   };
 
+  const bukaHalamanPresensi = (sesiId: string) => {
+    router.push(
+      `/praktikan/presensi/${encodeURIComponent(sesiId)}` as unknown as Href,
+    );
+  };
+
+  const bukaNotifikasi = () => {
+    router.push('/praktikan/notifikasi' as Href);
+  };
+
+  const bukaTagihanRiwayat = () => {
+    router.push('/praktikan/riwayat?tab=pembayaran' as Href);
+  };
+
+  const handleSubmitIzinModal = async (
+    alasan: string,
+  ): Promise<HasilSubmitIzinModal> => {
+    if (!sesiTargetIzin) {
+      return { ok: false };
+    }
+
+    const hasil = await ajukanIzinPraktikan(sesiTargetIzin.id, alasan);
+    if (!hasil.ok) {
+      return {
+        ok: false,
+        pesanErrorInput: hasil.pesan,
+      };
+    }
+
+    setSesiTargetIzin(null);
+    setPesanSuksesIzin(
+      hasil.pesanKlasifikasi ??
+        'Pengajuan izin berhasil dikirim dan menunggu pemeriksaan asprak.',
+    );
+    return { ok: true };
+  };
+
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -332,17 +335,18 @@ export default function PraktikanJadwalScreen() {
             <Text style={styles.emptyTitle}>Akun Belum Masuk</Text>
             <Text style={styles.emptyBody}>
               Silakan masuk menggunakan akun Praktikan terlebih dahulu untuk
-              melihat jadwal dan sesi praktikum kelasmu.
+              melihat jadwal, presensi, dan pengajuan izin kelasmu.
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.replace('/')}
+              accessibilityLabel="Ke Halaman Masuk"
+              onPress={() => router.replace('/login' as Href)}
               style={({ pressed }) => [
-                styles.resetButton,
+                styles.primaryButton,
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.resetButtonText}>Ke Halaman Masuk</Text>
+              <Text style={styles.primaryButtonText}>Ke Halaman Masuk</Text>
             </Pressable>
           </View>
         </View>
@@ -353,28 +357,30 @@ export default function PraktikanJadwalScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <FlatList
-        data={isLoading ? [] : daftarSesiTerurut}
+        data={isLoading ? [] : daftarSesiTerfilter}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContainer}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.headerContainer}>
-            <View style={styles.titleBlock}>
-              <Text style={styles.screenTitle}>Jadwal Praktikum</Text>
-              <View style={styles.greetingRow}>
-                <Text style={styles.greetingText}>
-                  Halo, {ambilNamaDepan(currentUser.nama)} · {labelKelasAktif}
+            <View style={styles.topHeaderRow}>
+              <View style={styles.titleBlock}>
+                <Text style={styles.screenTitle}>Beranda</Text>
+                <Text style={styles.greetingText} numberOfLines={2}>
+                  Halo, {ambilNamaDepan(currentUser.nama || 'Praktikan')} ·{' '}
+                  {labelKelasAktif}
                 </Text>
-                <View style={styles.roleChip}>
-                  <Text style={styles.roleChipText}>Praktikan</Text>
-                </View>
               </View>
+              <HeaderNotifikasi
+                jumlahBelumDibaca={jumlahNotifBelumDibaca}
+                onPress={bukaNotifikasi}
+              />
             </View>
 
             {error ? (
-              <View style={styles.errorBanner}>
+              <View style={styles.errorBanner} accessibilityRole="alert">
                 <Text style={styles.errorBannerTitle}>
-                  Gagal Memuat Data Cloud Firestore
+                  Gagal Memuat Data Jadwal
                 </Text>
                 <Text style={styles.errorBannerBody}>{error}</Text>
                 <Pressable
@@ -382,99 +388,174 @@ export default function PraktikanJadwalScreen() {
                   accessibilityLabel="Muat ulang jadwal praktikum"
                   onPress={muatUlangData}
                   style={({ pressed }) => [
-                    styles.retryButton,
+                    styles.primaryButton,
+                    styles.selfStartButton,
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.retryButtonText}>Muat Ulang</Text>
+                  <Text style={styles.primaryButtonText}>Muat Ulang</Text>
                 </Pressable>
               </View>
             ) : null}
 
-            {!isLoading && sesiDibuka && (
+            {tagihanMenunggu.length > 0 ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Sesi sedang dibuka: ${ambilNamaPraktikum(praktikum, sesiDibuka.praktikumId, sesiDibuka.namaPraktikum)} pertemuan ${sesiDibuka.pertemuanKe}. Ketuk untuk membuka detail dan presensi.`}
-                onPress={() => bukaDetailSesi(sesiDibuka.id)}
+                accessibilityLabel={`Ada ${tagihanMenunggu.length} tagihan denda menunggu pembayaran sebesar ${formatRupiah(totalNominalTagihanMenunggu)}. Ketuk untuk melihat dan membayar.`}
+                onPress={bukaTagihanRiwayat}
                 style={({ pressed }) => [
-                  styles.activeBanner,
+                  styles.tagihanBanner,
                   pressed && styles.pressed,
                 ]}
               >
-                <View style={styles.activeBannerHeader}>
-                  <StatusBadge status="dibuka" />
-                  <Text style={styles.activeBannerTime}>
-                    {formatRentangJam(
-                      sesiDibuka.jamMulai,
-                      sesiDibuka.jamSelesai,
-                    )}
+                <View style={styles.tagihanHeaderRow}>
+                  <Ionicons
+                    name="alert-circle-outline"
+                    size={20}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.tagihanTitle}>
+                    {tagihanMenunggu.length} Tagihan Denda Menunggu Pembayaran
                   </Text>
                 </View>
-
-                <Text style={styles.activeBannerTitle}>
-                  {ambilNamaPraktikum(
-                    praktikum,
-                    sesiDibuka.praktikumId,
-                    sesiDibuka.namaPraktikum,
-                  )}{' '}
-                  · Pertemuan {sesiDibuka.pertemuanKe}
+                <Text style={styles.tagihanBody}>
+                  Total tagihan belum dibayar:{' '}
+                  <Text style={styles.tagihanAmount}>
+                    {formatRupiah(totalNominalTagihanMenunggu)}
+                  </Text>
                 </Text>
-                <Text style={styles.activeBannerSub}>
-                  Kelas {sesiDibuka.kelas} · {sesiDibuka.lab}
-                </Text>
-
-                <View style={styles.activeBannerCtaRow}>
-                  <Text style={styles.activeBannerCtaText}>
-                    {petaPresensiSaya.has(sesiDibuka.id)
-                      ? '✓ Kamu sudah presensi pada sesi ini'
-                      : pengajuanIzinMap[sesiDibuka.id]?.status === 'diterima'
-                        ? '✓ Izin kamu pada sesi ini telah disetujui'
-                        : 'Sesi sedang berlangsung, ketuk untuk isi presensi'}
+                <View style={styles.tagihanCtaPill}>
+                  <Text style={styles.tagihanCtaText}>
+                    Lihat & Bayar di Riwayat
                   </Text>
                 </View>
               </Pressable>
-            )}
+            ) : null}
 
-            <View style={styles.filterSection}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterRow}
-              >
-                {(Object.keys(LABEL_FILTER) as FilterJadwal[]).map((key) => (
-                  <FilterChip
-                    key={key}
-                    label={LABEL_FILTER[key]}
-                    selected={filterAktif === key}
-                    onPress={() => setFilterAktif(key)}
+            {!isLoading &&
+              daftarSesiAktif.map((sesiAktif) => {
+                const namaPraktikum = ambilNamaPraktikum(
+                  praktikum,
+                  sesiAktif.praktikumId,
+                  sesiAktif.namaPraktikum,
+                );
+                const dataPresensi = petaPresensiSaya.get(sesiAktif.id);
+                const sudahPresensi = Boolean(dataPresensi);
+                const izin = pengajuanIzinMap[sesiAktif.id];
+                const izinDiterima = izin?.status === 'diterima';
+
+                const bisaPresensi = !sudahPresensi && !izinDiterima;
+                const bisaAjukanIzin = !sudahPresensi && !izin;
+
+                const nilaiStatStatus = sudahPresensi
+                  ? 'Sudah hadir'
+                  : izinDiterima
+                    ? 'Izin diterima'
+                    : izin?.status === 'menunggu'
+                      ? 'Izin menunggu'
+                      : 'Belum hadir';
+
+                const labelTombolPresensi = sudahPresensi
+                  ? 'Sudah Presensi'
+                  : izinDiterima
+                    ? 'Izin Diterima'
+                    : 'Presensi';
+
+                const labelTombolIzin = sudahPresensi
+                  ? 'Hadir Tercatat'
+                  : izin
+                    ? `Izin: ${LABEL_STATUS_IZIN[izin.status]}`
+                    : 'Ajukan Izin';
+
+                return (
+                  <SesiAktifCard
+                    key={sesiAktif.id}
+                    sesi={sesiAktif}
+                    namaPraktikum={namaPraktikum}
+                    onPress={() => bukaDetailSesi(sesiAktif.id)}
+                    statTambahan={{ label: 'Status', nilai: nilaiStatStatus }}
+                    aksi={
+                      <View style={styles.activeActionRow}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${labelTombolPresensi} untuk ${namaPraktikum} pertemuan ${sesiAktif.pertemuanKe}`}
+                          accessibilityState={{ disabled: !bisaPresensi }}
+                          disabled={!bisaPresensi}
+                          onPress={() => bukaHalamanPresensi(sesiAktif.id)}
+                          style={({ pressed }) => [
+                            styles.activePrimaryBtn,
+                            !bisaPresensi && styles.activeBtnDisabled,
+                            pressed && bisaPresensi && styles.pressed,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.activePrimaryBtnText,
+                              !bisaPresensi && styles.activeBtnDisabledText,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {labelTombolPresensi}
+                          </Text>
+                        </Pressable>
+
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${labelTombolIzin} untuk ${namaPraktikum} pertemuan ${sesiAktif.pertemuanKe}`}
+                          accessibilityState={{ disabled: !bisaAjukanIzin }}
+                          disabled={!bisaAjukanIzin}
+                          onPress={() => setSesiTargetIzin(sesiAktif)}
+                          style={({ pressed }) => [
+                            styles.activeSecondaryBtn,
+                            !bisaAjukanIzin && styles.activeBtnDisabled,
+                            pressed && bisaAjukanIzin && styles.pressed,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.activeSecondaryBtnText,
+                              !bisaAjukanIzin && styles.activeBtnDisabledText,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {labelTombolIzin}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    }
                   />
-                ))}
-              </ScrollView>
-            </View>
+                );
+              })}
 
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>Daftar Sesi</Text>
               <Text style={styles.sectionCount}>
-                {isLoading ? 'Memuat...' : `${daftarSesiTerurut.length} sesi`}
+                {isLoading ? 'Memuat...' : `${daftarSesiTerfilter.length} sesi`}
               </Text>
             </View>
+
+            <SesiFilterChips nilai={filterAktif} onChange={setFilterAktif} />
           </View>
         }
         renderItem={({ item }) => {
           const dataPresensi = petaPresensiSaya.get(item.id);
           return (
-            <SessionCard
+            <SesiCard
               sesi={item}
               namaPraktikum={ambilNamaPraktikum(
                 praktikum,
                 item.praktikumId,
                 item.namaPraktikum,
               )}
-              role="praktikan"
-              sudahPresensi={Boolean(dataPresensi)}
-              waktuPresensi={dataPresensi?.waktu}
-              izinRingkas={pengajuanIzinMap[item.id]}
               onPress={() => bukaDetailSesi(item.id)}
+              footer={
+                <FooterKartuSesi
+                  statusSesi={item.status}
+                  sudahPresensi={Boolean(dataPresensi)}
+                  waktuPresensi={dataPresensi?.waktu}
+                  izin={pengajuanIzinMap[item.id]}
+                />
+              }
             />
           );
         }}
@@ -484,16 +565,56 @@ export default function PraktikanJadwalScreen() {
               <ActivityIndicator size="small" color={colors.primary} />
               <Text style={styles.loadingTitle}>Memuat jadwal praktikum...</Text>
               <Text style={styles.loadingBody}>
-                Menyinkronkan data sesi dan kelas kamu secara real-time.
+                Menyinkronkan sesi dan keanggotaan kelasmu secara real-time.
               </Text>
             </View>
           ) : (
-            <EmptyJadwalState
+            <EmptySesiState
               filter={filterAktif}
-              onReset={() => setFilterAktif('semua')}
+              adaSesiDiFilterLain={adaSesiDiFilterLain}
+              belumAdaKelas={
+                daftarKelasPraktikan.length === 0 && sesi.length === 0
+              }
+              onGantiFilter={() =>
+                setFilterAktif((prev) =>
+                  prev === 'belum_dibuka' ? 'ditutup' : 'belum_dibuka',
+                )
+              }
             />
           )
         }
+      />
+
+      <PengajuanIzinFormModal
+        visible={Boolean(sesiTargetIzin)}
+        namaPraktikum={
+          sesiTargetIzin
+            ? ambilNamaPraktikum(
+                praktikum,
+                sesiTargetIzin.praktikumId,
+                sesiTargetIzin.namaPraktikum,
+              )
+            : ''
+        }
+        pertemuanKe={sesiTargetIzin?.pertemuanKe ?? 1}
+        kelas={sesiTargetIzin?.kelas ?? ''}
+        lab={sesiTargetIzin?.lab ?? ''}
+        tanggalFormatted={
+          sesiTargetIzin
+            ? `${formatTanggalIndonesia(sesiTargetIzin.tanggal)} · ${formatRentangJam(sesiTargetIzin.jamMulai, sesiTargetIzin.jamSelesai)}`
+            : ''
+        }
+        isSubmitting={isSubmittingIzin}
+        onClose={() => setSesiTargetIzin(null)}
+        onSubmitIzin={handleSubmitIzinModal}
+      />
+
+      <InfoModal
+        visible={Boolean(pesanSuksesIzin)}
+        title="Pengajuan Izin Terkirim"
+        message={pesanSuksesIzin ?? ''}
+        buttonText="Mengerti"
+        onClose={() => setPesanSuksesIzin(null)}
       />
     </SafeAreaView>
   );
@@ -516,11 +637,18 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   headerContainer: {
-    gap: 16,
-    marginBottom: 4,
+    gap: 14,
+    marginBottom: 2,
+  },
+  topHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   titleBlock: {
-    gap: 8,
+    flex: 1,
+    gap: 4,
   },
   screenTitle: {
     color: colors.text,
@@ -528,30 +656,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 32,
   },
-  greetingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
   greetingText: {
     color: colors.textMuted,
     fontSize: 14,
     fontWeight: '600',
-    flex: 1,
-  },
-  roleChip: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  roleChipText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 20,
   },
   errorBanner: {
     backgroundColor: colors.surface,
@@ -572,100 +681,98 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     fontWeight: '500',
   },
-  retryButton: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  retryButtonText: {
-    color: colors.surface,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  activeBanner: {
+  tagihanBanner: {
     backgroundColor: colors.surface,
     borderColor: colors.primary,
     borderWidth: 1.5,
-    borderRadius: 20,
+    borderRadius: 18,
     padding: 16,
     gap: 8,
   },
-  activeBannerHeader: {
+  tagihanHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
   },
-  activeBannerTime: {
+  tagihanTitle: {
     color: colors.primary,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '800',
+    flex: 1,
   },
-  activeBannerTitle: {
+  tagihanBody: {
     color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-    lineHeight: 24,
-  },
-  activeBannerSub: {
-    color: colors.textMuted,
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 19,
     fontWeight: '600',
   },
-  activeBannerCtaRow: {
-    marginTop: 4,
-    backgroundColor: colors.bg,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
+  tagihanAmount: {
+    color: colors.primary,
+    fontWeight: '800',
+  },
+  tagihanCtaPill: {
+    alignSelf: 'flex-start',
+    marginTop: 2,
+    minHeight: 36,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  activeBannerCtaText: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  filterSection: {
-    marginHorizontal: -2,
-  },
-  filterRow: {
-    gap: 8,
-    paddingHorizontal: 2,
-  },
-  filterChip: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterChipSelected: {
-    backgroundColor: colors.highlight,
-    borderColor: colors.text,
+  tagihanCtaText: {
+    color: colors.surface,
+    fontSize: 12,
+    fontWeight: '800',
   },
-  filterChipText: {
-    color: colors.textMuted,
-    fontSize: 13,
+  activeActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  activePrimaryBtn: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 12,
+    backgroundColor: colors.highlight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  activePrimaryBtnText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  activeSecondaryBtn: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 12,
+    backgroundColor: colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  activeSecondaryBtnText: {
+    color: colors.text,
+    fontSize: 14,
     fontWeight: '700',
   },
-  filterChipTextSelected: {
-    color: colors.text,
+  activeBtnDisabled: {
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.32)',
+    borderWidth: 1,
+  },
+  activeBtnDisabledText: {
+    color: 'rgba(255, 255, 255, 0.85)',
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: 2,
   },
   sectionTitle: {
     color: colors.text,
@@ -677,156 +784,43 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  sessionCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 16,
-    gap: 12,
-  },
-  sessionCardOpen: {
-    borderColor: colors.text,
-  },
-  sessionCardPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.995 }],
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  courseTitleBlock: {
-    flex: 1,
-    gap: 4,
-  },
-  courseName: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-    lineHeight: 24,
-  },
-  sessionMeta: {
-    color: colors.textMuted,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  infoDivider: {
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  detailsColumn: {
-    gap: 6,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  detailLabel: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  detailValue: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  cardFooter: {
-    paddingTop: 2,
-  },
-  attendedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  footerBadgeSuccess: {
     alignSelf: 'flex-start',
-    gap: 6,
     backgroundColor: colors.highlight,
     borderColor: colors.text,
     borderWidth: 1,
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  attendedCheck: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  attendedText: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  openPromptRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  openPromptBadge: {
-    backgroundColor: colors.bg,
-    borderColor: colors.primary,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  openPromptText: {
-    color: colors.primary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  unattendedText: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  assistantCountText: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderWidth: 1,
   },
-  status_belum_dibuka: {
-    backgroundColor: colors.bg,
-    borderColor: colors.text,
-  },
-  status_dibuka: {
-    backgroundColor: colors.highlight,
-    borderColor: colors.text,
-  },
-  status_ditutup: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 999,
-    backgroundColor: colors.text,
-  },
-  statusText: {
+  footerBadgeSuccessText: {
+    color: colors.text,
     fontSize: 12,
     fontWeight: '800',
   },
-  statusText_belum_dibuka: {
-    color: colors.text,
+  footerBadgeNeutral: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
-  statusText_dibuka: {
+  footerBadgeNeutralText: {
     color: colors.text,
+    fontSize: 12,
+    fontWeight: '700',
   },
-  statusText_ditutup: {
-    color: colors.surface,
+  footerRejectedText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  footerMutedText: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '600',
   },
   loadingCard: {
     backgroundColor: colors.surface,
@@ -858,21 +852,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  emptyIconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.bg,
-    borderColor: colors.border,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyIconText: {
-    color: colors.primary,
-    fontSize: 18,
-    fontWeight: '800',
-  },
   emptyTitle: {
     color: colors.text,
     fontSize: 16,
@@ -885,18 +864,38 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
   },
-  resetButton: {
+  primaryButton: {
     marginTop: 4,
-    minHeight: 44,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    minHeight: 46,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
     borderRadius: 12,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  resetButtonText: {
+  selfStartButton: {
+    alignSelf: 'flex-start',
+  },
+  primaryButtonText: {
     color: colors.surface,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  secondaryActionBtn: {
+    marginTop: 4,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: colors.bg,
+    borderColor: colors.text,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryActionBtnText: {
+    color: colors.text,
     fontSize: 13,
     fontWeight: '700',
   },

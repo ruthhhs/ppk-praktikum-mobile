@@ -47,9 +47,9 @@ export async function kirimNotifikasi(
   }
 }
 
-export async function hitungDenda(presensiId: string): Promise<void> {
+export async function hitungDenda(sesiId: string): Promise<void> {
   try {
-    await panggil('hitung-denda', { presensiId });
+    await panggil('hitung-denda', { sesiId });
   } catch (error) {
     console.warn('[SIP backend] hitungDenda gagal:', error);
   }
