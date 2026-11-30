@@ -77,6 +77,7 @@ export function useLokasi(): UseLokasiResult {
           return;
         }
 
+        setStatus("menunggu_koordinat");
         const posisiSaatIni = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.High,
         });

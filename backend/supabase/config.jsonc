@@ -507,6 +507,18 @@
       "verify_jwt": false,
       "import_map": "./functions/hitung-denda/deno.json",
       "entrypoint": "./functions/hitung-denda/index.ts"
+    },
+    "buat-transaksi": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/buat-transaksi/deno.json",
+      "entrypoint": "./functions/buat-transaksi/index.ts"
+    },
+    "webhook-midtrans": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/webhook-midtrans/deno.json",
+      "entrypoint": "./functions/webhook-midtrans/index.ts"
     }
   }
 }

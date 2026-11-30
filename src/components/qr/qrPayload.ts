@@ -21,10 +21,25 @@ export function buatPayloadQrPresensi(sesiId: string, kode: string): string {
   return `${PREFIX_V1}${sesiBersih}:${kodeBersih}`;
 }
 
+function ekstrakStringAtauAngkaKode(nilai: unknown): string {
+  if (typeof nilai === 'string') {
+    return nilai.trim();
+  }
+  if (
+    typeof nilai === 'number' &&
+    Number.isInteger(nilai) &&
+    nilai >= 0 &&
+    nilai <= 9999
+  ) {
+    return String(nilai).padStart(4, '0');
+  }
+  return '';
+}
+
 /**
  * Mem-parse hasil pemindaian QR menjadi `{ sesiId, kode }`.
  * Mendukung format standar `sip-presensi:v1:<sesiId>:<kode>`,
- * format JSON `{ sesiId, kode }`, serta fallback kode 4 digit murni.
+ * format JSON `{ sesiId, kode }` (string atau angka), serta kode 4 digit murni.
  */
 export function parsePayloadQrPresensi(
   rawData: string,
@@ -47,7 +62,8 @@ export function parsePayloadQrPresensi(
     if (pemisahTerakhir <= 0) {
       return {
         ok: false,
-        pesan: 'Format QR presensi tidak valid. Minta asisten menampilkan ulang QR.',
+        pesan:
+          'Format QR presensi tidak valid. Minta asprak menampilkan ulang QR.',
       };
     }
     sesiId = isi.slice(0, pemisahTerakhir).trim();
@@ -55,11 +71,14 @@ export function parsePayloadQrPresensi(
   } else if (teks.startsWith('{') && teks.endsWith('}')) {
     try {
       const parsed = JSON.parse(teks) as Record<string, unknown>;
+      const kandidatSesi = parsed.sesiId ?? parsed.sessionId;
       sesiId =
-        typeof parsed.sesiId === 'string' && parsed.sesiId.trim()
-          ? parsed.sesiId.trim()
+        typeof kandidatSesi === 'string' && kandidatSesi.trim()
+          ? kandidatSesi.trim()
           : null;
-      kode = typeof parsed.kode === 'string' ? parsed.kode.trim() : '';
+      kode = ekstrakStringAtauAngkaKode(
+        parsed.kode ?? parsed.kodePresensi ?? parsed.code,
+      );
     } catch {
       return {
         ok: false,
@@ -82,11 +101,7 @@ export function parsePayloadQrPresensi(
     };
   }
 
-  if (
-    expectedSesiId &&
-    sesiId &&
-    sesiId !== expectedSesiId.trim()
-  ) {
+  if (expectedSesiId && sesiId && sesiId !== expectedSesiId.trim()) {
     return {
       ok: false,
       pesan:

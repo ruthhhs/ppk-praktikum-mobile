@@ -254,6 +254,164 @@ export async function ambilDok(
   return id ? { id, ...fields } : fields;
 }
 
+export async function ambilDokDenganVersi(
+  path: string,
+): Promise<
+  {
+    data: Record<string, unknown>;
+    updateTime: string;
+  } | null
+> {
+  const accessToken = await aksesTokenFirebase();
+  const response = await fetch(
+    `${FIRESTORE_BASE}/${encodePath(path)}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new BackendError(
+      502,
+      `Pembacaan Firestore gagal (${response.status}).`,
+    );
+  }
+
+  const document = await response.json() as {
+    name?: string;
+    updateTime?: string;
+    fields?: Record<string, FirestoreValue>;
+  };
+
+  if (!document.updateTime) {
+    throw new BackendError(502, "Versi dokumen Firestore tidak tersedia.");
+  }
+
+  const fields = Object.fromEntries(
+    Object.entries(document.fields ?? {}).map(([key, value]) => [
+      key,
+      dariValue(value),
+    ]),
+  );
+  const id = document.name?.split("/").pop();
+
+  return {
+    data: id ? { id, ...fields } : fields,
+    updateTime: document.updateTime,
+  };
+}
+
+export async function perbaruiDokumenSejakVersi(
+  path: string,
+  data: Record<string, unknown>,
+  updateTime: string,
+): Promise<boolean> {
+  const { projectId } = getConfig();
+  const accessToken = await aksesTokenFirebase();
+  const fields = Object.fromEntries(
+    Object.entries(data)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, keValue(value)]),
+  );
+  const fieldPaths = Object.keys(fields);
+
+  if (!fieldPaths.length) {
+    throw new BackendError(400, "Tidak ada field untuk diperbarui.");
+  }
+
+  const response = await fetch(`${FIRESTORE_BASE}:commit`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      writes: [{
+        update: {
+          name: `projects/${projectId}/databases/(default)/documents/${path}`,
+          fields,
+        },
+        updateMask: { fieldPaths },
+        currentDocument: { updateTime },
+      }],
+    }),
+  });
+
+  if (response.ok) return true;
+
+  let result: { error?: { status?: string } } = {};
+  try {
+    result = await response.json();
+  } catch {
+    // Respons error bisa saja bukan JSON.
+  }
+
+  if (
+    response.status === 409 ||
+    result.error?.status === "ABORTED" ||
+    result.error?.status === "FAILED_PRECONDITION"
+  ) {
+    return false;
+  }
+
+  throw new BackendError(
+    502,
+    `Pembaruan Firestore gagal (${response.status}).`,
+  );
+}
+
+export async function cariDokumenDenganField(
+  collectionPath: string,
+  fieldPath: string,
+  value: unknown,
+): Promise<Array<Record<string, unknown>>> {
+  const accessToken = await aksesTokenFirebase();
+  const response = await fetch(`${FIRESTORE_BASE}:runQuery`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: collectionPath }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath },
+            op: "EQUAL",
+            value: keValue(value),
+          },
+        },
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new BackendError(
+      502,
+      `Pencarian Firestore gagal (${response.status}).`,
+    );
+  }
+
+  const rows = await response.json() as Array<{
+    document?: {
+      name?: string;
+      fields?: Record<string, FirestoreValue>;
+    };
+  }>;
+
+  return rows.flatMap(({ document }) => {
+    if (!document) return [];
+    const fields = Object.fromEntries(
+      Object.entries(document.fields ?? {}).map(([key, item]) => [
+        key,
+        dariValue(item),
+      ]),
+    );
+    const id = document.name?.split("/").pop();
+    return [id ? { id, ...fields } : fields];
+  });
+}
+
 export async function perbaruiDokumen(
   path: string,
   data: Record<string, unknown>,

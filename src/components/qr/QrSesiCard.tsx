@@ -17,7 +17,7 @@ export interface QrSesiCardProps {
 const QUIET_ZONE_MODULES = 2;
 
 /**
- * Komponen tampil QR Code sesi untuk sisi Asisten (FR-10 / C5).
+ * Komponen tampil QR Code sesi untuk sisi Asprak (FR-10 / C5).
  * Menampilkan QR dengan payload `sip-presensi:v1:<sesiId>:<kode>` dan
  * tetap menampilkan kode 4 digit di bawahnya sebagai jalur utama.
  */

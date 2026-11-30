@@ -14,7 +14,6 @@ import {
   Text,
   TextInput,
   View,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -27,18 +26,6 @@ type FormErrors = {
 
 type FieldName = 'nama' | 'nim' | 'email' | 'password';
 
-function getErrorCode(error: unknown): string {
-  if (
-    typeof error === 'object'
-    && error !== null
-    && 'code' in error
-    && typeof error.code === 'string'
-  ) {
-    return error.code;
-  }
-
-  return 'unknown';
-}
 
 export default function RegisterScreen() {
   const [nama, setNama] = useState('');
@@ -66,9 +53,6 @@ export default function RegisterScreen() {
     try {
       await registerUser({ nama, nim, email, password });
     } catch (error) {
-      console.error('[Auth] Pendaftaran gagal', {
-        code: getErrorCode(error),
-      });
       setFormError(pesanErrorAuth(error));
     } finally {
       setSubmitting(false);
@@ -160,6 +144,7 @@ export default function RegisterScreen() {
                 />
               </View>
               {errors.email ? <Text style={styles.error}>{errors.email}</Text> : null}
+              {formError ? <Text style={styles.error}>{formError}</Text> : null}
             </View>
 
             <View style={styles.field}>
@@ -193,8 +178,6 @@ export default function RegisterScreen() {
               </View>
               {errors.password ? <Text style={styles.error}>{errors.password}</Text> : null}
             </View>
-
-            {formError ? <Text style={styles.error}>{formError}</Text> : null}
 
             <Pressable
               accessibilityRole="button"
