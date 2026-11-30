@@ -1,5 +1,5 @@
-import TempScreen from '@/screens/TempScreen';
+import TempScreen from '@/screens/aslab/AslabAsprakScreen';
 
 export default function AslabAsprakRoute() {
-  return <TempScreen title="Asprak" />;
+  return <TempScreen/>;
 }

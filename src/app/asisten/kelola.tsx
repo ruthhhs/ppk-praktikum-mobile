@@ -1,5 +1,5 @@
-import AsistenKelolaSesiScreen from '@/screens/asisten/AsistenKelolaSesiScreen';
+import AsistenKelolaDataScreen from "@/screens/asisten/AsistenKelolaDataScreen";
 
 export default function AsprakKelolaRoute() {
-  return <AsistenKelolaSesiScreen />;
+  return <AsistenKelolaDataScreen />;
 }

@@ -1,3 +1,4 @@
+
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -13,13 +14,18 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../../constants/theme";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
-import type { JadwalDoc, KelasDoc, PraktikumDoc } from "../../data/firestoreType";
+import type {
+  JadwalDoc,
+  KelasDoc,
+  PraktikumDoc,
+} from "../../data/firestoreType";
 import { useAuth } from "../../hooks/useAuth";
 import {
   firestoreRefs,
   listenCollection,
   updateDocument,
 } from "../../services/firebase/firestore";
+import { kirimNotifikasi } from "../../services/backend";
 import { useDaftarPraktikan } from "./useDaftarPraktikan";
 
 type KelasData = Pick<
@@ -59,13 +65,17 @@ const NAMA_BULAN = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
+
 const NAMA_HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
 const PILIHAN_JAM = Array.from({ length: 24 }, (_, index) =>
   String(index).padStart(2, "0"),
 );
+
 const PILIHAN_MENIT = Array.from({ length: 60 }, (_, index) =>
   String(index).padStart(2, "0"),
 );
+
 const WHEEL_ITEM_HEIGHT = 44;
 const WHEEL_PADDING = WHEEL_ITEM_HEIGHT * 2;
 
@@ -158,12 +168,14 @@ export default function AsistenKelolaDataScreen() {
     jamSelesai: "",
     lokasi: "",
   });
+
   const [formError, setFormError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState<PickerType>(null);
   const [wheelHour, setWheelHour] = useState("08");
   const [wheelMinute, setWheelMinute] = useState("00");
+
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -174,13 +186,14 @@ export default function AsistenKelolaDataScreen() {
     const month = calendarMonth.getMonth();
     const offset = new Date(year, month, 1).getDay();
     const totalHari = new Date(year, month + 1, 0).getDate();
+
     return [
       ...Array.from({ length: offset }, () => null as number | null),
       ...Array.from({ length: totalHari }, (_, index) => index + 1),
     ];
   }, [calendarMonth]);
 
-  // Asprak hanya membaca data induk. Tidak ada operasi tambah/nonaktifkan.
+  // Asprak hanya membaca data induk.
   useEffect(() => {
     if (role !== "asprak" || !user) {
       setLoading(false);
@@ -214,11 +227,13 @@ export default function AsistenKelolaDataScreen() {
         },
         onError,
       ),
+
       listenCollection(
         firestoreRefs.kelas(),
         (items) => setKelas(items.map((item) => ({ ...item }))),
         onError,
       ),
+
       listenCollection(
         firestoreRefs.jadwal(),
         (items) => setJadwal(items.map((item) => ({ ...item }))),
@@ -229,7 +244,7 @@ export default function AsistenKelolaDataScreen() {
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [role, user]);
 
-  // Batasi kelas berdasarkan UID Asprak yang tercantum pada asistenUids.
+  // Batasi kelas berdasarkan UID Asprak.
   const kelasSaya = useMemo(
     () =>
       uid
@@ -349,15 +364,26 @@ export default function AsistenKelolaDataScreen() {
 
   function bukaEditJadwal(item: JadwalData) {
     setEditingJadwal(item);
+
     const tanggalDipilih = tanggalKeDate(item.tanggal);
-    setCalendarMonth(new Date(tanggalDipilih.getFullYear(), tanggalDipilih.getMonth(), 1));
+
+    setCalendarMonth(
+      new Date(
+        tanggalDipilih.getFullYear(),
+        tanggalDipilih.getMonth(),
+        1,
+      ),
+    );
+
     setPicker(null);
+
     setDraft({
       tanggal: item.tanggal,
       jamMulai: item.jamMulai,
       jamSelesai: item.jamSelesai,
       lokasi: item.lokasi,
     });
+
     setFormError("");
   }
 
@@ -368,6 +394,7 @@ export default function AsistenKelolaDataScreen() {
   function bukaPickerJam(field: "jamMulai" | "jamSelesai") {
     const value = draft[field] || "08:00";
     const [hour, minute] = value.split(":");
+
     setWheelHour(/^\d{2}$/.test(hour) ? hour : "08");
     setWheelMinute(/^\d{2}$/.test(minute) ? minute : "00");
     setPicker(field);
@@ -375,10 +402,12 @@ export default function AsistenKelolaDataScreen() {
 
   function konfirmasiPickerJam() {
     if (picker !== "jamMulai" && picker !== "jamSelesai") return;
+
     ubahDraft(picker, `${wheelHour}:${wheelMinute}`);
     setPicker(null);
   }
 
+  // Simpan perubahan jadwal dan panggil backend notifikasi.
   async function simpanPerubahanJadwal() {
     if (!editingJadwal) return;
 
@@ -401,8 +430,8 @@ export default function AsistenKelolaDataScreen() {
       setBusy(true);
       setFormError("");
 
-      // Hanya empat properti ini yang boleh diubah oleh Asprak.
-      // kelasId, pertemuanKe, dan aktif sengaja tidak dikirim.
+      // 1. Update jadwal di Firestore.
+      // Hanya tanggal, jam mulai, jam selesai, dan lokasi.
       await updateDocument(firestoreRefs.jadwalDoc(editingJadwal.id), {
         tanggal,
         jamMulai,
@@ -410,6 +439,10 @@ export default function AsistenKelolaDataScreen() {
         lokasi: lokasi.trim(),
       });
 
+      // 2. Panggil Supabase Edge Function untuk notifikasi.
+      await kirimNotifikasi("jadwal_diubah", editingJadwal.id);
+
+      // 3. Tutup modal setelah proses selesai.
       setEditingJadwal(null);
       setFeedback("Jadwal berhasil diperbarui.");
     } catch (reason) {
@@ -443,6 +476,7 @@ export default function AsistenKelolaDataScreen() {
             {error}
           </Text>
         ) : null}
+
         {feedback ? (
           <Text accessibilityRole="alert" style={styles.feedback}>
             {feedback}
@@ -468,6 +502,7 @@ export default function AsistenKelolaDataScreen() {
               Kelas Diampu
             </Text>
           </Pressable>
+
           <Pressable
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === "jadwal" }}
@@ -525,6 +560,7 @@ export default function AsistenKelolaDataScreen() {
                       {namaPraktikum(item.praktikumId)}
                     </Text>
                   </View>
+
                   <Text
                     style={[
                       styles.badge,
@@ -574,6 +610,7 @@ export default function AsistenKelolaDataScreen() {
                     )}
                   </Text>
                 </View>
+
                 <Text
                   style={[
                     styles.badge,
@@ -620,6 +657,7 @@ export default function AsistenKelolaDataScreen() {
             <Text style={styles.modalTitle}>
               Kelas {selectedKelas?.nama ?? ""}
             </Text>
+
             <Text style={[styles.helper, styles.modalSubtitle]}>
               {selectedKelas
                 ? namaPraktikum(selectedKelas.praktikumId)
@@ -647,18 +685,21 @@ export default function AsistenKelolaDataScreen() {
                 {pesertaTerpilih.length ? (
                   pesertaTerpilih.map((item) => {
                     const profil = petaByUid.get(item.uid);
+
                     return (
                       <View key={item.id} style={styles.memberRow}>
                         <View style={styles.flex}>
                           <Text style={styles.memberName}>
                             {profil?.nama ?? item.nama ?? item.uid}
                           </Text>
+
                           <Text style={styles.memberDetail}>
                             {profil?.nim ?? item.nim
                               ? `NIM ${profil?.nim ?? item.nim}`
                               : "NIM tidak tersedia"}
                           </Text>
                         </View>
+
                         <Text
                           style={[
                             styles.memberStatus,
@@ -704,6 +745,7 @@ export default function AsistenKelolaDataScreen() {
             <Text style={styles.modalTitle}>
               Pertemuan {editingJadwal?.pertemuanKe ?? ""}
             </Text>
+
             <Text style={[styles.helper, styles.modalSubtitle]}>
               Kelas {editingJadwal ? namaKelas(editingJadwal.kelasId) : ""}
             </Text>
@@ -721,29 +763,52 @@ export default function AsistenKelolaDataScreen() {
             <ScrollView contentContainerStyle={styles.form}>
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>Tanggal</Text>
-                <Pressable style={styles.pickerButton} onPress={() => setPicker("tanggal")}>
-                  <Text style={styles.pickerValue}>{formatTanggal(draft.tanggal)}</Text>
+                <Pressable
+                  style={styles.pickerButton}
+                  onPress={() => setPicker("tanggal")}
+                >
+                  <Text style={styles.pickerValue}>
+                    {formatTanggal(draft.tanggal)}
+                  </Text>
                   <Text style={styles.pickerIcon}>▦</Text>
                 </Pressable>
               </View>
+
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>Jam mulai</Text>
-                <Pressable style={styles.pickerButton} onPress={() => bukaPickerJam("jamMulai")}>
-                  <Text style={styles.pickerValue}>{draft.jamMulai || "Pilih jam mulai"}</Text>
+                <Pressable
+                  style={styles.pickerButton}
+                  onPress={() => bukaPickerJam("jamMulai")}
+                >
+                  <Text style={styles.pickerValue}>
+                    {draft.jamMulai || "Pilih jam mulai"}
+                  </Text>
                   <Text style={styles.pickerIcon}>◷</Text>
                 </Pressable>
               </View>
+
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>Jam selesai</Text>
-                <Pressable style={styles.pickerButton} onPress={() => bukaPickerJam("jamSelesai")}>
-                  <Text style={styles.pickerValue}>{draft.jamSelesai || "Pilih jam selesai"}</Text>
+                <Pressable
+                  style={styles.pickerButton}
+                  onPress={() => bukaPickerJam("jamSelesai")}
+                >
+                  <Text style={styles.pickerValue}>
+                    {draft.jamSelesai || "Pilih jam selesai"}
+                  </Text>
                   <Text style={styles.pickerIcon}>◷</Text>
                 </Pressable>
               </View>
+
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>Laboratorium</Text>
-                <Pressable style={styles.pickerButton} onPress={() => setPicker("lokasi")}>
-                  <Text style={styles.pickerValue}>{draft.lokasi || "Pilih laboratorium"}</Text>
+                <Pressable
+                  style={styles.pickerButton}
+                  onPress={() => setPicker("lokasi")}
+                >
+                  <Text style={styles.pickerValue}>
+                    {draft.lokasi || "Pilih laboratorium"}
+                  </Text>
                   <Text style={styles.pickerIcon}>⌄</Text>
                 </Pressable>
               </View>
@@ -764,6 +829,7 @@ export default function AsistenKelolaDataScreen() {
               >
                 <Text style={styles.cancelText}>Batal</Text>
               </Pressable>
+
               <Pressable
                 accessibilityRole="button"
                 disabled={busy}
@@ -779,6 +845,7 @@ export default function AsistenKelolaDataScreen() {
         </View>
       </Modal>
 
+      {/* Modal pemilihan tanggal, jam, dan laboratorium. */}
       <Modal
         visible={picker !== null}
         transparent
@@ -789,8 +856,15 @@ export default function AsistenKelolaDataScreen() {
           <View style={styles.pickerModal}>
             <View style={styles.pickerHeader}>
               <Text style={styles.modalTitle}>
-                {picker === "tanggal" ? "Pilih tanggal" : picker === "lokasi" ? "Pilih laboratorium" : picker === "jamMulai" ? "Pilih jam mulai" : "Pilih jam selesai"}
+                {picker === "tanggal"
+                  ? "Pilih tanggal"
+                  : picker === "lokasi"
+                    ? "Pilih laboratorium"
+                    : picker === "jamMulai"
+                      ? "Pilih jam mulai"
+                      : "Pilih jam selesai"}
               </Text>
+
               <Pressable onPress={() => setPicker(null)}>
                 <Text style={styles.pickerClose}>✕</Text>
               </Pressable>
@@ -801,36 +875,89 @@ export default function AsistenKelolaDataScreen() {
                 <View style={styles.monthHeader}>
                   <Pressable
                     style={styles.monthArrow}
-                    onPress={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
+                    onPress={() =>
+                      setCalendarMonth(
+                        (current) =>
+                          new Date(
+                            current.getFullYear(),
+                            current.getMonth() - 1,
+                            1,
+                          ),
+                      )
+                    }
                   >
                     <Text style={styles.monthArrowText}>‹</Text>
                   </Pressable>
-                  <Text style={styles.monthTitle}>{NAMA_BULAN[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}</Text>
+
+                  <Text style={styles.monthTitle}>
+                    {NAMA_BULAN[calendarMonth.getMonth()]}{" "}
+                    {calendarMonth.getFullYear()}
+                  </Text>
+
                   <Pressable
                     style={styles.monthArrow}
-                    onPress={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
+                    onPress={() =>
+                      setCalendarMonth(
+                        (current) =>
+                          new Date(
+                            current.getFullYear(),
+                            current.getMonth() + 1,
+                            1,
+                          ),
+                      )
+                    }
                   >
                     <Text style={styles.monthArrowText}>›</Text>
                   </Pressable>
                 </View>
+
                 <View style={styles.calendarGrid}>
                   {NAMA_HARI.map((hari) => (
-                    <Text key={hari} style={styles.calendarWeekday}>{hari}</Text>
+                    <Text key={hari} style={styles.calendarWeekday}>
+                      {hari}
+                    </Text>
                   ))}
+
                   {calendarCells.map((day, index) => {
-                    if (day === null) return <View key={`empty-${index}`} style={styles.calendarCell} />;
-                    const value = dateKeTanggal(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day));
+                    if (day === null) {
+                      return (
+                        <View
+                          key={`empty-${index}`}
+                          style={styles.calendarCell}
+                        />
+                      );
+                    }
+
+                    const value = dateKeTanggal(
+                      new Date(
+                        calendarMonth.getFullYear(),
+                        calendarMonth.getMonth(),
+                        day,
+                      ),
+                    );
+
                     const selected = draft.tanggal === value;
+
                     return (
                       <Pressable
                         key={value}
-                        style={[styles.calendarCell, selected && styles.calendarCellSelected]}
+                        style={[
+                          styles.calendarCell,
+                          selected && styles.calendarCellSelected,
+                        ]}
                         onPress={() => {
                           ubahDraft("tanggal", value);
                           setPicker(null);
                         }}
                       >
-                        <Text style={[styles.calendarDay, selected && styles.calendarDaySelected]}>{day}</Text>
+                        <Text
+                          style={[
+                            styles.calendarDay,
+                            selected && styles.calendarDaySelected,
+                          ]}
+                        >
+                          {day}
+                        </Text>
                       </Pressable>
                     );
                   })}
@@ -841,70 +968,161 @@ export default function AsistenKelolaDataScreen() {
                 {LABORATORIUM_TETAP.map((lab) => (
                   <Pressable
                     key={lab.id}
-                    style={[styles.pickerOption, draft.lokasi === lab.nama && styles.pickerOptionSelected]}
+                    style={[
+                      styles.pickerOption,
+                      draft.lokasi === lab.nama &&
+                        styles.pickerOptionSelected,
+                    ]}
                     onPress={() => {
                       ubahDraft("lokasi", lab.nama);
                       setPicker(null);
                     }}
                   >
-                    <Text style={[styles.pickerOptionText, draft.lokasi === lab.nama && styles.pickerOptionTextSelected]}>{lab.nama}</Text>
-                    {draft.lokasi === lab.nama ? <Text style={styles.pickerCheck}>✓</Text> : null}
+                    <Text
+                      style={[
+                        styles.pickerOptionText,
+                        draft.lokasi === lab.nama &&
+                          styles.pickerOptionTextSelected,
+                      ]}
+                    >
+                      {lab.nama}
+                    </Text>
+
+                    {draft.lokasi === lab.nama ? (
+                      <Text style={styles.pickerCheck}>✓</Text>
+                    ) : null}
                   </Pressable>
                 ))}
               </View>
             ) : (
               <View>
-                <Text style={styles.wheelHint}>Geser angka untuk memilih jam dan menit</Text>
+                <Text style={styles.wheelHint}>
+                  Geser angka untuk memilih jam dan menit
+                </Text>
+
                 <View style={styles.wheelLabels}>
                   <Text style={styles.wheelLabel}>JAM</Text>
                   <Text style={styles.wheelLabel}>MENIT</Text>
                 </View>
+
                 <View style={styles.wheelContainer}>
-                  <View pointerEvents="none" style={styles.wheelSelection} />
+                  <View
+                    pointerEvents="none"
+                    style={styles.wheelSelection}
+                  />
+
                   <ScrollView
                     style={styles.wheelColumn}
                     showsVerticalScrollIndicator={false}
                     snapToInterval={WHEEL_ITEM_HEIGHT}
                     decelerationRate="fast"
                     contentContainerStyle={styles.wheelContent}
-                    contentOffset={{ x: 0, y: WHEEL_PADDING + Number(wheelHour) * WHEEL_ITEM_HEIGHT }}
+                    contentOffset={{
+                      x: 0,
+                      y:
+                        WHEEL_PADDING +
+                        Number(wheelHour) * WHEEL_ITEM_HEIGHT,
+                    }}
                     onMomentumScrollEnd={(event) => {
-                      const index = Math.max(0, Math.min(23, Math.round((event.nativeEvent.contentOffset.y - WHEEL_PADDING) / WHEEL_ITEM_HEIGHT)));
+                      const index = Math.max(
+                        0,
+                        Math.min(
+                          23,
+                          Math.round(
+                            (event.nativeEvent.contentOffset.y -
+                              WHEEL_PADDING) /
+                              WHEEL_ITEM_HEIGHT,
+                          ),
+                        ),
+                      );
+
                       setWheelHour(String(index).padStart(2, "0"));
                     }}
                   >
                     {PILIHAN_JAM.map((value) => (
-                      <Pressable key={value} style={styles.wheelItem} onPress={() => setWheelHour(value)}>
-                        <Text style={[styles.wheelNumber, wheelHour === value && styles.wheelNumberSelected]}>{value}</Text>
+                      <Pressable
+                        key={value}
+                        style={styles.wheelItem}
+                        onPress={() => setWheelHour(value)}
+                      >
+                        <Text
+                          style={[
+                            styles.wheelNumber,
+                            wheelHour === value &&
+                              styles.wheelNumberSelected,
+                          ]}
+                        >
+                          {value}
+                        </Text>
                       </Pressable>
                     ))}
                   </ScrollView>
+
                   <Text style={styles.wheelColon}>:</Text>
+
                   <ScrollView
                     style={styles.wheelColumn}
                     showsVerticalScrollIndicator={false}
                     snapToInterval={WHEEL_ITEM_HEIGHT}
                     decelerationRate="fast"
                     contentContainerStyle={styles.wheelContent}
-                    contentOffset={{ x: 0, y: WHEEL_PADDING + Number(wheelMinute) * WHEEL_ITEM_HEIGHT }}
+                    contentOffset={{
+                      x: 0,
+                      y:
+                        WHEEL_PADDING +
+                        Number(wheelMinute) * WHEEL_ITEM_HEIGHT,
+                    }}
                     onMomentumScrollEnd={(event) => {
-                      const index = Math.max(0, Math.min(59, Math.round((event.nativeEvent.contentOffset.y - WHEEL_PADDING) / WHEEL_ITEM_HEIGHT)));
+                      const index = Math.max(
+                        0,
+                        Math.min(
+                          59,
+                          Math.round(
+                            (event.nativeEvent.contentOffset.y -
+                              WHEEL_PADDING) /
+                              WHEEL_ITEM_HEIGHT,
+                          ),
+                        ),
+                      );
+
                       setWheelMinute(String(index).padStart(2, "0"));
                     }}
                   >
                     {PILIHAN_MENIT.map((value) => (
-                      <Pressable key={value} style={styles.wheelItem} onPress={() => setWheelMinute(value)}>
-                        <Text style={[styles.wheelNumber, wheelMinute === value && styles.wheelNumberSelected]}>{value}</Text>
+                      <Pressable
+                        key={value}
+                        style={styles.wheelItem}
+                        onPress={() => setWheelMinute(value)}
+                      >
+                        <Text
+                          style={[
+                            styles.wheelNumber,
+                            wheelMinute === value &&
+                              styles.wheelNumberSelected,
+                          ]}
+                        >
+                          {value}
+                        </Text>
                       </Pressable>
                     ))}
                   </ScrollView>
                 </View>
+
                 <View style={styles.wheelActions}>
-                  <Pressable style={[styles.modalButton, styles.cancelButton]} onPress={() => setPicker(null)}>
+                  <Pressable
+                    style={[styles.modalButton, styles.cancelButton]}
+                    onPress={() => setPicker(null)}
+                  >
                     <Text style={styles.cancelText}>Batal</Text>
                   </Pressable>
-                  <Pressable style={[styles.modalButton, styles.saveButton]} onPress={konfirmasiPickerJam}>
-                    <Text style={styles.primaryButtonText}>Pilih {wheelHour}:{wheelMinute}</Text>
+
+                  <Pressable
+                    style={[styles.modalButton, styles.saveButton]}
+                    onPress={konfirmasiPickerJam}
+                  >
+                    <Text style={styles.primaryButtonText}>
+                      Pilih {wheelHour}:{wheelMinute}
+                    </Text>
                   </Pressable>
                 </View>
               </View>
@@ -928,7 +1146,12 @@ function EmptyState({ text }: { text: string }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, paddingBottom: 40 },
-  back: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 18 },
+  back: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    marginBottom: 18,
+  },
   backArrow: { color: colors.primary, fontSize: 28 },
   backText: { color: colors.text, fontWeight: "700" },
   eyebrow: {
@@ -976,7 +1199,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 10,
   },
-  tabSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tabSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
   tabText: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
   tabTextSelected: { color: colors.bg },
   sectionHeader: {
@@ -1004,7 +1230,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     marginBottom: 10,
   },
-  cardHeader: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
+  cardHeader: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "flex-start",
+  },
   cardTitle: { color: colors.text, fontSize: 14, fontWeight: "800" },
   cardDetail: { color: colors.textMuted, fontSize: 12, marginTop: 5 },
   badge: {
@@ -1016,7 +1246,10 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   badgeActive: { backgroundColor: colors.highlight, color: colors.text },
-  badgeInactive: { backgroundColor: colors.border, color: colors.textMuted },
+  badgeInactive: {
+    backgroundColor: colors.border,
+    color: colors.textMuted,
+  },
   cardInfo: { marginTop: 12, marginBottom: 12, gap: 8 },
   infoRow: {
     flexDirection: "row",
@@ -1039,7 +1272,11 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: 10,
   },
-  primaryButtonText: { color: colors.bg, fontSize: 12, fontWeight: "800" },
+  primaryButtonText: {
+    color: colors.bg,
+    fontSize: 12,
+    fontWeight: "800",
+  },
   state: {
     alignItems: "center",
     padding: 32,
@@ -1138,35 +1375,134 @@ const styles = StyleSheet.create({
     padding: 18,
     backgroundColor: colors.bg,
   },
-  pickerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  pickerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   pickerClose: { color: colors.textMuted, fontSize: 18, padding: 5 },
-  monthHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  monthHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
   monthTitle: { color: colors.text, fontSize: 14, fontWeight: "800" },
-  monthArrow: { width: 38, height: 38, borderRadius: 10, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  monthArrow: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   monthArrowText: { color: colors.primary, fontSize: 25, lineHeight: 28 },
   calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
-  calendarWeekday: { width: "14.2857%", textAlign: "center", color: colors.textMuted, fontSize: 11, fontWeight: "700", paddingVertical: 5 },
-  calendarCell: { width: "14.2857%", aspectRatio: 1, alignItems: "center", justifyContent: "center", borderRadius: 10 },
+  calendarWeekday: {
+    width: "14.2857%",
+    textAlign: "center",
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: "700",
+    paddingVertical: 5,
+  },
+  calendarCell: {
+    width: "14.2857%",
+    aspectRatio: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 10,
+  },
   calendarCellSelected: { backgroundColor: colors.primary },
   calendarDay: { color: colors.text, fontSize: 12, fontWeight: "600" },
   calendarDaySelected: { color: colors.bg, fontWeight: "800" },
   pickerOptions: { gap: 7 },
   timeOptions: { maxHeight: 390 },
-  wheelHint: { color: colors.textMuted, fontSize: 12, textAlign: "center", marginTop: 8, marginBottom: 12 },
-  wheelLabels: { flexDirection: "row", justifyContent: "space-evenly", marginBottom: 6 },
-  wheelLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
-  wheelContainer: { height: WHEEL_ITEM_HEIGHT * 5, flexDirection: "row", alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden" },
-  wheelColumn: { width: 76, height: WHEEL_ITEM_HEIGHT * 5, flexGrow: 0 },
+  wheelHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 8,
+    marginBottom: 12,
+  },
+  wheelLabels: {
+    flexDirection: "row",
+    justifyContent: "space-evenly",
+    marginBottom: 6,
+  },
+  wheelLabel: {
+    color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1,
+  },
+  wheelContainer: {
+    height: WHEEL_ITEM_HEIGHT * 5,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+    overflow: "hidden",
+  },
+  wheelColumn: {
+    width: 76,
+    height: WHEEL_ITEM_HEIGHT * 5,
+    flexGrow: 0,
+  },
   wheelContent: { paddingVertical: WHEEL_PADDING },
-  wheelItem: { height: WHEEL_ITEM_HEIGHT, alignItems: "center", justifyContent: "center" },
+  wheelItem: {
+    height: WHEEL_ITEM_HEIGHT,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   wheelNumber: { color: colors.textMuted, fontSize: 20, fontWeight: "600" },
-  wheelNumberSelected: { color: colors.primary, fontSize: 26, fontWeight: "900" },
-  wheelColon: { color: colors.text, fontSize: 24, fontWeight: "800", marginHorizontal: 5 },
-  wheelSelection: { position: "absolute", top: WHEEL_ITEM_HEIGHT * 2, left: 20, right: 20, height: WHEEL_ITEM_HEIGHT, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface, borderRadius: 8 },
+  wheelNumberSelected: {
+    color: colors.primary,
+    fontSize: 26,
+    fontWeight: "900",
+  },
+  wheelColon: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: "800",
+    marginHorizontal: 5,
+  },
+  wheelSelection: {
+    position: "absolute",
+    top: WHEEL_ITEM_HEIGHT * 2,
+    left: 20,
+    right: 20,
+    height: WHEEL_ITEM_HEIGHT,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+  },
   wheelActions: { flexDirection: "row", gap: 9, marginTop: 14 },
-  pickerOption: { minHeight: 44, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.surface, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 },
-  pickerOptionSelected: { borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.highlight },
-  pickerOptionText: { color: colors.text, fontSize: 13, fontWeight: "600" },
-  pickerOptionTextSelected: { color: colors.primary, fontWeight: "800" },
+  pickerOption: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    backgroundColor: colors.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  pickerOptionSelected: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.highlight,
+  },
+  pickerOptionText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  pickerOptionTextSelected: {
+    color: colors.primary,
+    fontWeight: "800",
+  },
   pickerCheck: { color: colors.primary, fontWeight: "900", fontSize: 16 },
 });
