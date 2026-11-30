@@ -149,7 +149,7 @@ export default function AsistenKelolaDataScreen() {
   } = useDaftarPraktikan(false);
 
   const [tab, setTab] = useState<Tab>("kelas");
-  const [praktikum, setPraktikum] = useState<PraktikumData[]>([]);
+  const praktikum: PraktikumData[] = [];
   const [kelas, setKelas] = useState<KelasData[]>([]);
   const [jadwal, setJadwal] = useState<JadwalData[]>([]);
   const [pesertaByKelas, setPesertaByKelas] = useState<
@@ -199,7 +199,6 @@ export default function AsistenKelolaDataScreen() {
   useEffect(() => {
     if (role !== "asprak" || !uid) {
       setLoading(false);
-      setPraktikum([]);
       setKelas([]);
       setJadwal([]);
       return undefined;
@@ -207,7 +206,6 @@ export default function AsistenKelolaDataScreen() {
 
     setLoading(true);
     setError("");
-    setPraktikum([]);
 
     const onError = (reason: unknown) => {
       setError(errorMessage(reason));
@@ -251,8 +249,6 @@ export default function AsistenKelolaDataScreen() {
     () => kelasSaya.map((item) => item.id).sort().join(","),
     [kelasSaya],
   );
-
-  // Ambil daftar peserta dan jadwal hanya dari kelas yang diampu Asprak.
   useEffect(() => {
     if (!kelasSayaIdKey) {
       setPesertaByKelas({});

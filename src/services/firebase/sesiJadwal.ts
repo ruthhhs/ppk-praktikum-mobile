@@ -1,6 +1,8 @@
 import { getFirestore, writeBatch } from "@react-native-firebase/firestore";
 import { firestoreRefs, serverTimestamp } from "./firestore";
 
+// Asprak hanya berwenang mengubah status sesi. Rules membatasi perubahan
+// jadwal Asprak pada tanggal, jam, dan lokasi.
 // Simpan perubahan status sesi dan kode presensi secara atomik.
 
 export async function bukaSesiDenganKode(params: {

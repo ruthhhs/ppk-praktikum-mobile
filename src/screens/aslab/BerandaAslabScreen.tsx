@@ -1,3 +1,4 @@
+import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -417,8 +418,7 @@ export default function BerandaAslabScreen() {
   // =====================================
 
   function bukaPetaLaboratorium() {
-    // Hubungkan ke route B9 setelah route tersedia.
-    // Contoh: router.push("/aslab/peta");
+    router.push("/aslab/peta" as Href);
   }
 
   // =====================================

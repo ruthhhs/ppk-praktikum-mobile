@@ -12,6 +12,7 @@ import { useLokasi } from '@/hooks/useLokasi';
 import {
   pantauLaboratorium,
   pantauLaboratoriumAktif,
+  pastikanLaboratoriumTetap,
   type WithId,
 } from '@/services/firebase/firestore';
 import {
@@ -49,10 +50,6 @@ function pesanGalat(error: unknown, apa: string): string {
   return `Gagal memuat ${apa} (${code}).`;
 }
 
-function roleAsprak(peran: Role): boolean {
-  return peran === 'asprak' || peran === 'asisten';
-}
-
 export default function PetaScreen({ peran }: { peran: Role }) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
@@ -70,7 +67,6 @@ export default function PetaScreen({ peran }: { peran: Role }) {
   const [sekarang, setSekarang] = useState(() => new Date());
 
   const isAslab = peran === 'aslab';
-  const isAsprak = roleAsprak(peran);
 
   // Memantau seluruh laboratorium sesuai hak akses role.
   useEffect(() => {

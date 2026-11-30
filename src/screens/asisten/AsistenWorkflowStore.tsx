@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { query, where } from "@react-native-firebase/firestore";
 import type {
   JadwalDoc,
   KelasDoc,
@@ -143,12 +144,13 @@ export function AsistenWorkflowStoreProvider({
     [],
   );
   const [kelasList, setKelasList] = useState<(KelasDoc & { id: string })[]>([]);
-  const [praktikumList, setPraktikumList] = useState<
-    (PraktikumDoc & { id: string })[]
-  >([]);
+  const praktikumList = useMemo<(PraktikumDoc & { id: string })[]>(() => [], []);
 
-  const [presensiCountMap, setPresensiCountMap] = useState<
-    Record<string, number>
+  const [presensiUidMap, setPresensiUidMap] = useState<
+    Record<string, string[]>
+  >({});
+  const [izinDiterimaUidMap, setIzinDiterimaUidMap] = useState<
+    Record<string, string[]>
   >({});
   const [kodePresensiMap, setKodePresensiMap] = useState<
     Record<string, string>
@@ -165,7 +167,7 @@ export function AsistenWorkflowStoreProvider({
 
   // ---------------------------------------------------------------------
   // Turunan "milik saya".
-  // Rules mengizinkan semua Asisten membaca praktikum/kelas/jadwal/sesi,
+  // Rules mengizinkan Asprak membaca praktikum/kelas/jadwal/sesi,
   // tetapi subkoleksi (peserta, presensi, pengajuanIzin, kodePresensi)
   // hanya untuk Asisten pemilik kelas. Karena itu semua listener
   // subkoleksi dan daftar sesi di UI dibatasi ke kelas milik Asisten ini.
@@ -218,10 +220,10 @@ export function AsistenWorkflowStoreProvider({
     [sesiSaya],
   );
 
-  // 1. Listen to parent collections: praktikum, kelas, jadwal, sesi
+  // Asprak query kelas yang ditugaskan saja. Firestore Rules tidak
+  // menyaring hasil query; query global ditolak walau hasil difilter lokal.
   useEffect(() => {
-    if (role !== "asisten" || !user) {
-      setLoading(false);
+    if (role !== "asprak" || !user || !uid) {
       return undefined;
     }
 
@@ -239,33 +241,12 @@ export function AsistenWorkflowStoreProvider({
 
     unsubscribers.push(
       listenCollection(
-        firestoreRefs.praktikum(),
-        (items) => setPraktikumList(items),
-        onError,
-      ),
-    );
-
-    unsubscribers.push(
-      listenCollection(
-        firestoreRefs.kelas(),
-        (items) => setKelasList(items),
-        onError,
-      ),
-    );
-
-    unsubscribers.push(
-      listenCollection(
-        firestoreRefs.jadwal(),
-        (items) => setJadwalList(items),
-        onError,
-      ),
-    );
-
-    unsubscribers.push(
-      listenCollection(
-        firestoreRefs.sesi(),
+        query(
+          firestoreRefs.kelas(),
+          where("asistenUids", "array-contains", uid),
+        ),
         (items) => {
-          setRawSesi(items as RawSesiItem[]);
+          setKelasList(items);
           setLoading(false);
         },
         onError,
@@ -275,7 +256,41 @@ export function AsistenWorkflowStoreProvider({
     return () => {
       unsubscribers.forEach((unsub) => unsub());
     };
-  }, [role, user]);
+  }, [role, user, uid]);
+
+  // Jadwal dan sesi juga dibatasi per kelas yang ditugaskan kepada Asprak.
+  useEffect(() => {
+    if (!kelasSayaIdKey) {
+      return undefined;
+    }
+
+    const onError = (reason: unknown) => {
+      setError(`Gagal memuat data dari Firestore (${getFirestoreErrorCode(reason)})`);
+      setLoading(false);
+    };
+    const unsubs: (() => void)[] = [];
+    for (const kelasId of kelasSayaIdKey.split(",")) {
+      unsubs.push(
+        listenCollection(
+          query(firestoreRefs.jadwal(), where("kelasId", "==", kelasId)),
+          (items) => setJadwalList((current) => [
+            ...current.filter((item) => item.kelasId !== kelasId),
+            ...items,
+          ]),
+          onError,
+        ),
+        listenCollection(
+          query(firestoreRefs.sesi(), where("kelasId", "==", kelasId)),
+          (items) => setRawSesi((current) => [
+            ...current.filter((item) => item.kelasId !== kelasId),
+            ...(items as RawSesiItem[]),
+          ]),
+          onError,
+        ),
+      );
+    }
+    return () => unsubs.forEach((unsubscribe) => unsubscribe());
+  }, [kelasSayaIdKey]);
 
   // 2. Listen to class participant counts (hanya kelas milik saya)
   useEffect(() => {
@@ -309,7 +324,8 @@ export function AsistenWorkflowStoreProvider({
   // 3a. Subcollections presensi & pengajuanIzin (hanya sesi dari kelas milik saya)
   useEffect(() => {
     if (!sesiSayaIdKey) {
-      setPresensiCountMap({});
+      setPresensiUidMap({});
+      setIzinDiterimaUidMap({});
       setPengajuanMap({});
       return undefined;
     }
@@ -322,9 +338,9 @@ export function AsistenWorkflowStoreProvider({
         listenCollection(
           firestoreRefs.presensi(sesiId),
           (attendees) => {
-            setPresensiCountMap((prev) => ({
+            setPresensiUidMap((prev) => ({
               ...prev,
-              [sesiId]: attendees.length,
+              [sesiId]: attendees.map((item) => item.userId || item.id),
             }));
           },
           (e) =>
@@ -337,6 +353,13 @@ export function AsistenWorkflowStoreProvider({
         listenCollection(
           firestoreRefs.pengajuanIzin(sesiId),
           async (reqs) => {
+            setIzinDiterimaUidMap((previous) => ({
+              ...previous,
+              [sesiId]: reqs
+                .filter((request) => request.status === "diterima")
+                .map((request) => request.userId || request.id),
+            }));
+
             // Enrich with user profile if missing
             const enriched: PengajuanIzin[] = [];
             for (const doc of reqs) {
@@ -481,7 +504,11 @@ export function AsistenWorkflowStoreProvider({
       const resolvedJamMulai = item.jamMulai || jadwal?.jamMulai || "";
       const resolvedJamSelesai = item.jamSelesai || jadwal?.jamSelesai || "";
 
-      const hadir = presensiCountMap[item.id] ?? 0;
+      const uidHadir = new Set([
+        ...(presensiUidMap[item.id] ?? []),
+        ...(izinDiterimaUidMap[item.id] ?? []),
+      ]);
+      const hadir = uidHadir.size;
       const total = pesertaCountMap[kelasId] ?? 30;
       const kodePresensi = kodePresensiMap[item.id];
 
@@ -509,7 +536,8 @@ export function AsistenWorkflowStoreProvider({
     jadwalList,
     kelasList,
     praktikumList,
-    presensiCountMap,
+    presensiUidMap,
+    izinDiterimaUidMap,
     pesertaCountMap,
     kodePresensiMap,
   ]);
@@ -554,17 +582,17 @@ export function AsistenWorkflowStoreProvider({
     return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [pengajuanMap]);
 
-  function requireAsisten(): Result | null {
-    return currentUser?.role === "asisten"
+  function requireAsprak(): Result | null {
+    return currentUser?.role === "asprak" || currentUser?.role === "asisten"
       ? null
       : {
           success: false,
-          message: "Aksi ini hanya tersedia untuk Asisten.",
+          message: "Aksi ini hanya tersedia untuk Asprak.",
         };
   }
 
   async function simpanSesi(draft: DraftSesi, id?: string): Promise<Result> {
-    const authError = requireAsisten();
+    const authError = requireAsprak();
     if (authError) return authError;
 
     if (!draft.praktikum.trim() || !draft.kelas.trim() || !draft.lab.trim()) {
@@ -637,7 +665,7 @@ export function AsistenWorkflowStoreProvider({
 
   // "Hapus" = arsipkan (aktif:false). Rules melarang delete pada sesi dan kodePresensi.
   async function hapusSesi(id: string): Promise<Result> {
-    const authError = requireAsisten();
+    const authError = requireAsprak();
     if (authError) return authError;
 
     const item = sesi.find((entry) => entry.id === id);
@@ -686,7 +714,7 @@ export function AsistenWorkflowStoreProvider({
     kode: string,
     catatan?: string,
   ): Promise<Result> {
-    const authError = requireAsisten();
+    const authError = requireAsprak();
     if (authError) return authError;
 
     if (!/^\d{4}$/.test(kode)) {
@@ -730,7 +758,7 @@ export function AsistenWorkflowStoreProvider({
   }
 
   async function tutup(id: string): Promise<Result> {
-    const authError = requireAsisten();
+    const authError = requireAsprak();
     if (authError) return authError;
 
     const item = sesi.find((entry) => entry.id === id);
@@ -758,7 +786,7 @@ export function AsistenWorkflowStoreProvider({
     kode: string,
     catatan?: string,
   ): Promise<Result> {
-    const authError = requireAsisten();
+    const authError = requireAsprak();
     if (authError) return authError;
 
     if (!/^\d{4}$/.test(kode)) {
@@ -846,10 +874,13 @@ export function AsistenWorkflowStoreProvider({
     id: string,
     keputusan: "diterima" | "ditolak",
   ): Promise<Result> {
-    if (!currentUser || currentUser.role !== "asisten") {
+    if (
+      !currentUser ||
+      (currentUser.role !== "asprak" && currentUser.role !== "asisten")
+    ) {
       return {
         success: false,
-        message: "Aksi ini hanya tersedia untuk Asisten.",
+        message: "Aksi ini hanya tersedia untuk Asprak.",
       };
     }
 

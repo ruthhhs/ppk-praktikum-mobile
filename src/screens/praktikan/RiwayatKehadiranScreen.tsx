@@ -53,6 +53,7 @@ type ItemRiwayatSesi = {
   menitTerlambat?: number;
   kategoriFinalIzin?: KategoriFinalIzin;
   statusIzinMentah?: 'menunggu' | 'diterima' | 'ditolak';
+  catatanIzin?: string;
 };
 
 const OPSI_SEGMEN: { key: SegmenRiwayat; label: string }[] = [
@@ -236,6 +237,7 @@ function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
     menitTerlambat,
     kategoriFinalIzin,
     statusIzinMentah,
+    catatanIzin,
   } = item;
 
   if (statusKehadiran === 'hadir') {
@@ -250,6 +252,11 @@ function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
         <View style={styles.badgeHadir}>
           <Text style={styles.badgeHadirText}>Hadir</Text>
         </View>
+        {catatanIzin ? (
+          <Text style={styles.subStatusNote}>
+            {kategoriFinalIzin === 'sakit' ? 'Izin sakit disetujui' : 'Izin disetujui'}
+          </Text>
+        ) : null}
         {terlambat === true ? (
           <View style={styles.badgeTerlambat}>
             <Text style={styles.badgeTerlambatText}>{labelTerlambat}</Text>
@@ -328,6 +335,9 @@ function RiwayatKehadiranCard({
           {formatRentangJam(sesi.jamMulai, sesi.jamSelesai)}
         </Text>
       </View>
+      {item.catatanIzin ? (
+        <Text style={styles.subStatusNote}>Catatan izin: {item.catatanIzin}</Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -499,9 +509,10 @@ export default function RiwayatKehadiranScreen() {
         hasil.push({
           sesi: itemSesi,
           namaPraktikum: namaPrak,
-          statusKehadiran: 'izin_diterima',
+          statusKehadiran: 'hadir',
           kategoriFinalIzin: catatanIzin.kategoriFinal,
           statusIzinMentah: catatanIzin.status,
+          catatanIzin: catatanIzin.alasan,
         });
       } else if (itemSesi.status === 'ditutup') {
         hasil.push({
@@ -541,6 +552,7 @@ export default function RiwayatKehadiranScreen() {
       if (item.statusKehadiran === 'hadir') {
         hadir += 1;
         if (item.terlambat === true) terlambat += 1;
+        if (item.catatanIzin) izinSakit += 1;
       } else if (item.statusKehadiran === 'izin_diterima') {
         izinSakit += 1;
       } else {
@@ -773,7 +785,7 @@ export default function RiwayatKehadiranScreen() {
             </Text>
             <Text style={styles.statSeparator}>·</Text>
             <Text style={styles.statText}>
-              {statistikKehadiran.izinSakit} Izin/Sakit
+              {statistikKehadiran.izinSakit} Hadir berizin
             </Text>
             <Text style={styles.statSeparator}>·</Text>
             <Text style={styles.statText}>
