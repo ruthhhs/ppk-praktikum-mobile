@@ -21,19 +21,12 @@ import {
 } from '@/services/peta/aktivitasLab';
 import { listenDataAktivitas } from '@/services/peta/aktivitasLabService';
 
-// Layar Maps untuk kedua peran (asisten/peta dan praktikan/peta), B3.
-// - Lab: Asisten membaca semua lab; Praktikan hanya lab aktif (sesuai Rules).
-// - Aktivitas: dibatasi hak baca lewat listenDataAktivitas, lalu dihitung
-//   per lab dengan hitungAktivitasLab.
-// - Lokasi: useLokasi() (A4), ditampilkan oleh PetaLab (B2).
-// Semua state dari listener diturunkan lewat kunci "percobaan" sehingga tidak
-// ada setState sinkron di badan efek.
-
 type HasilLab = {
   kunci: number;
   items: WithId<LaboratoriumDoc>[];
   galat: string;
 };
+
 type HasilAktivitas = {
   kunci: number;
   data: DataAktivitas | null;
@@ -45,12 +38,15 @@ function pesanGalat(error: unknown, apa: string): string {
     typeof error === 'object' && error && 'code' in error
       ? String((error as { code?: unknown }).code)
       : 'unknown';
+
   if (code.includes('permission-denied')) {
     return `Akses ke ${apa} ditolak oleh Rules.`;
   }
+
   if (code.includes('unavailable') || code.includes('network')) {
     return 'Tidak ada koneksi ke Firestore. Periksa jaringan lalu coba lagi.';
   }
+
   return `Gagal memuat ${apa} (${code}).`;
 }
 
@@ -61,116 +57,226 @@ export default function PetaScreen({ peran }: { peran: Role }) {
 
   const [percobaan, setPercobaan] = useState(0);
   const [hasilLab, setHasilLab] = useState<HasilLab | null>(null);
-  const [hasilAktivitas, setHasilAktivitas] = useState<HasilAktivitas | null>(null);
-  const [labTerpilihId, setLabTerpilihId] = useState<string | null>(null);
+
+  const [hasilAktivitas, setHasilAktivitas] =
+    useState<HasilAktivitas | null>(null);
+
+  const [labTerpilihId, setLabTerpilihId] =
+    useState<string | null>(null);
+
   const [sekarang, setSekarang] = useState(() => new Date());
 
-// Daftar lab (real-time). Asisten juga memastikan dokumen lab tetap tersedia.
-useEffect(() => {
-  if (!uid) return undefined;
+  const isAslab = peran === 'aslab';
 
-  let masihTerpasang = true;
-
-  const pantau =
-    peran === 'asisten' ? pantauLaboratorium : pantauLaboratoriumAktif;
-
-  const berhentiPantau = pantau(
-    (items) => setHasilLab({ kunci: percobaan, items, galat: '' }),
-    (error) =>
-      setHasilLab({
-        kunci: percobaan,
-        items: [],
-        galat: pesanGalat(error, 'laboratorium'),
-      }),
-  );
-
-  if (peran === 'asisten') {
-    void pastikanLaboratoriumTetap().catch((error) => {
-      if (!masihTerpasang) return;
-
-      setHasilLab({
-        kunci: percobaan,
-        items: [],
-        galat: pesanGalat(error, 'laboratorium'),
-      });
-    });
-  }
-
-  return () => {
-    masihTerpasang = false;
-    berhentiPantau();
-  };
-}, [uid, peran, percobaan]);
-
-  // Data aktivitas (real-time, dibatasi hak baca).
+  // Memantau seluruh laboratorium sesuai hak akses role.
   useEffect(() => {
-    if (!uid) return undefined;
-    return listenDataAktivitas(
+    if (!uid) {
+      setHasilLab(null);
+      return undefined;
+    }
+
+    let masihTerpasang = true;
+
+    setHasilLab(null);
+    setLabTerpilihId(null);
+
+    const pantau = isAslab
+      ? pantauLaboratorium
+      : pantauLaboratoriumAktif;
+
+    const berhentiPantau = pantau(
+      (items) => {
+        if (!masihTerpasang) return;
+
+        setHasilLab({
+          kunci: percobaan,
+          items,
+          galat: '',
+        });
+      },
+      (error) => {
+        if (!masihTerpasang) return;
+
+        setHasilLab({
+          kunci: percobaan,
+          items: [],
+          galat: pesanGalat(error, 'laboratorium'),
+        });
+      },
+    );
+
+    // Dokumen laboratorium tetap hanya dipastikan oleh Aslab.
+    if (isAslab) {
+      void pastikanLaboratoriumTetap().catch((error) => {
+        if (!masihTerpasang) return;
+
+        setHasilLab({
+          kunci: percobaan,
+          items: [],
+          galat: pesanGalat(error, 'laboratorium'),
+        });
+      });
+    }
+
+    return () => {
+      masihTerpasang = false;
+      berhentiPantau();
+    };
+  }, [uid, isAslab, percobaan]);
+
+  // Memantau aktivitas berdasarkan role.
+  useEffect(() => {
+    if (!uid) {
+      setHasilAktivitas(null);
+      return undefined;
+    }
+
+    let masihTerpasang = true;
+
+    setHasilAktivitas(null);
+
+    const berhentiPantau = listenDataAktivitas(
       uid,
       peran,
-      (data) => setHasilAktivitas({ kunci: percobaan, data, galat: '' }),
-      (error) =>
+      (data) => {
+        if (!masihTerpasang) return;
+
+        setHasilAktivitas({
+          kunci: percobaan,
+          data,
+          galat: '',
+        });
+      },
+      (error) => {
+        if (!masihTerpasang) return;
+
         setHasilAktivitas({
           kunci: percobaan,
           data: null,
           galat: pesanGalat(error, 'aktivitas laboratorium'),
-        }),
+        });
+      },
     );
+
+    return () => {
+      masihTerpasang = false;
+      berhentiPantau();
+    };
   }, [uid, peran, percobaan]);
 
-  // Segarkan "sekarang" tiap menit agar berlangsung/berikutnya ikut bergeser.
+  // Memperbarui waktu setiap menit.
   useEffect(() => {
-    const timer = setInterval(() => setSekarang(new Date()), 60 * 1000);
+    const timer = setInterval(
+      () => setSekarang(new Date()),
+      60 * 1000,
+    );
+
     return () => clearInterval(timer);
   }, []);
 
   const labSiap = hasilLab?.kunci === percobaan;
-  const memuatLab = !!uid && !labSiap;
-  const galatLab = labSiap ? hasilLab.galat : '';
-
   const aktivitasSiap = hasilAktivitas?.kunci === percobaan;
+
+  const memuatLab = !!uid && !labSiap;
   const memuatAktivitas = !!uid && !aktivitasSiap;
-  const galatAktivitas = aktivitasSiap ? hasilAktivitas.galat : '';
 
-  const daftarLab = useMemo(
-    () =>
-      [...(hasilLab?.items ?? [])].sort((a, b) =>
-        a.nama.localeCompare(b.nama, 'id-ID'),
+  const galatLab = labSiap ? hasilLab.galat : '';
+  const galatAktivitas = aktivitasSiap
+    ? hasilAktivitas.galat
+    : '';
+
+  // Semua laboratorium tetap ditampilkan pada peta.
+  const daftarLab = useMemo(() => {
+    const semuaLab = hasilLab?.items ?? [];
+
+    return [...semuaLab].sort((a, b) =>
+      a.nama.localeCompare(b.nama, 'id-ID'),
+    );
+  }, [hasilLab]);
+
+  // Menentukan laboratorium yang termasuk cakupan pengguna.
+  const labDalamCakupanIds = useMemo(() => {
+    if (isAslab) {
+      return daftarLab.map((lab) => lab.id);
+    }
+
+    if (!aktivitasSiap || !hasilAktivitas?.data) {
+      return [];
+    }
+
+    return Array.from(
+      new Set(
+        hasilAktivitas.data.kelas
+          .map((kelas) => kelas.labId)
+          .filter((id): id is string => Boolean(id)),
       ),
-    [hasilLab],
-  );
+    );
+  }, [
+    daftarLab,
+    isAslab,
+    aktivitasSiap,
+    hasilAktivitas,
+  ]);
 
-  const labTerpilih = daftarLab.find((lab) => lab.id === labTerpilihId) ?? null;
+  const labTerpilih =
+    daftarLab.find((lab) => lab.id === labTerpilihId) ?? null;
 
-  const aktivitas = useMemo(
-    () =>
-      labTerpilih && hasilAktivitas?.data
-        ? hitungAktivitasLab(labTerpilih.id, hasilAktivitas.data, sekarang)
-        : null,
-    [labTerpilih, hasilAktivitas, sekarang],
-  );
+  // Menghitung aktivitas laboratorium terpilih.
+  const aktivitas = useMemo(() => {
+    if (!labTerpilih || !hasilAktivitas?.data) {
+      return null;
+    }
+
+    return hitungAktivitasLab(
+      labTerpilih.id,
+      hasilAktivitas.data,
+      sekarang,
+    );
+  }, [labTerpilih, hasilAktivitas, sekarang]);
+
+  // Jika laboratorium tidak lagi tersedia, tutup panel sebelumnya.
+  useEffect(() => {
+    if (
+      labTerpilihId &&
+      !memuatLab &&
+      !daftarLab.some((lab) => lab.id === labTerpilihId)
+    ) {
+      setLabTerpilihId(null);
+    }
+  }, [
+    labTerpilihId,
+    memuatLab,
+    daftarLab,
+  ]);
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.layar}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={styles.layar}
+    >
       <PetaLab
         style={styles.peta}
         daftarLab={daftarLab}
+        labDalamCakupanIds={labDalamCakupanIds}
         koordinatPengguna={koordinat}
         statusLokasi={status}
         onMintaIzin={mintaIzin}
         onSegarkan={segarkan}
         labTerpilihId={labTerpilihId}
         onPilihLab={setLabTerpilihId}
-        memuat={memuatLab}
-        pesanGalat={galatLab || undefined}
+        memuat={memuatLab || memuatAktivitas}
+        pesanGalat={galatLab || galatAktivitas || undefined}
       />
 
-      {galatLab ? (
+      {(galatLab || galatAktivitas) ? (
         <View style={styles.coba}>
           <Button
             title="Coba lagi"
             variant="secondary"
-            onPress={() => setPercobaan((n) => n + 1)}
+            onPress={() => {
+              setLabTerpilihId(null);
+              setPercobaan((n) => n + 1);
+            }}
           />
         </View>
       ) : null}

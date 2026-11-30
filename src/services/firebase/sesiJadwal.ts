@@ -3,10 +3,10 @@ import { firestoreRefs, serverTimestamp } from "./firestore";
 
 // Asprak hanya berwenang mengubah status sesi. Rules membatasi perubahan
 // jadwal Asprak pada tanggal, jam, dan lokasi.
+// Simpan perubahan status sesi dan kode presensi secara atomik.
 
-export async function bukaSesiDanNonaktifkanJadwal(params: {
+export async function bukaSesiDenganKode(params: {
   sesiId: string;
-  jadwalId?: string;
   kode: string;
   catatan: string;
 }): Promise<void> {
@@ -24,10 +24,7 @@ export async function bukaSesiDanNonaktifkanJadwal(params: {
   await batch.commit();
 }
 
-export async function tutupSesiDanNonaktifkanJadwal(params: {
-  sesiId: string;
-  jadwalId?: string;
-}): Promise<void> {
+export async function tutupSesi(params: { sesiId: string }): Promise<void> {
   const batch = writeBatch(getFirestore());
 
   batch.update(firestoreRefs.sesiDoc(params.sesiId), {

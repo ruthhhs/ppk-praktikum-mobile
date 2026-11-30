@@ -1,9 +1,16 @@
+
 import {
   query,
   where,
   type Unsubscribe,
 } from '@react-native-firebase/firestore';
-import type { PraktikumDoc, JadwalDoc, SesiDoc } from '@/data/firestoreType';
+
+import type {
+  PraktikumDoc,
+  JadwalDoc,
+  SesiDoc,
+} from '@/data/firestoreType';
+
 import type { Role } from '@/data/types';
 import {
   firestoreRefs,
@@ -13,21 +20,28 @@ import {
   type FirestoreListenerError,
   type WithId,
 } from '@/services/firebase/firestore';
-import type { DataAktivitas, KelasUntukAktivitas } from './aktivitasLab';
+
+import type {
+  DataAktivitas,
+  KelasUntukAktivitas,
+} from './aktivitasLab';
+
 import { bagiBatch } from './batch';
 
-// Rules Sprint 2 (main):
-// - Asisten boleh membaca kelas/jadwal/sesi/praktikum. Subkoleksi tidak disentuh di sini.
-// - Praktikan: kelas hanya lewat dokumen (get) setelah keanggotaan ditemukan lewat
-//   collection group `peserta`; jadwal/sesi dibaca per kelas (where kelasId == ...).
-// Pola ini mengikuti AsistenWorkflowStore dan praktikanStore.
-
-type SesiDenganAktif = WithId<SesiDoc> & { aktif?: boolean };
+type SesiDenganAktif = WithId<SesiDoc> & {
+  aktif?: boolean;
+};
 
 function filterKelasId(ids: string[]) {
   return ids.length === 1
     ? where('kelasId', '==', ids[0])
     : where('kelasId', 'in', ids);
+}
+
+function filterPraktikumId(ids: string[]) {
+  return ids.length === 1
+    ? where('praktikumId', '==', ids[0])
+    : where('praktikumId', 'in', ids);
 }
 
 function buatPenampung(
@@ -45,12 +59,16 @@ function buatPenampung(
 
   function emit() {
     if (dihentikan || !kelasSiap || praktikum === null) return;
-    // Tunggu snapshot pertama semua grup agar UI tidak berkedip "kosong".
-    if (!grupAktif.every((k) => jadwalPer.has(k) && sesiPer.has(k))) return;
+    if (
+      !grupAktif.every(
+        (k) => jadwalPer.has(k) && sesiPer.has(k),
+      )
+    ) return;
     onValue({
       kelas: Array.from(kelasPer.values()),
-      jadwal: grupAktif.flatMap((k) => jadwalPer.get(k) ?? []),
-      // aktif === false = sesi diarsipkan (sama seperti AsistenWorkflowStore)
+      jadwal: grupAktif.flatMap(
+        (k) => jadwalPer.get(k) ?? [],
+      ),
       sesi: grupAktif
         .flatMap((k) => sesiPer.get(k) ?? [])
         .filter((s) => s.aktif !== false),
@@ -58,7 +76,6 @@ function buatPenampung(
     });
   }
 
-  /** Satu grup = satu query jadwal + satu query sesi untuk sekumpulan kelasId. */
   function sinkronkanGrup(grupBaru: string[][]) {
     const kunciBaru = grupBaru.map((ids) => ids.join(','));
 
@@ -76,17 +93,27 @@ function buatPenampung(
       if (listenerGrup.has(kunci)) return;
       listenerGrup.set(kunci, [
         listenCollection(
-          query(firestoreRefs.jadwal(), filterKelasId(ids)),
+          query(
+            firestoreRefs.jadwal(),
+            filterKelasId(ids),
+          ),
           (items) => {
             jadwalPer.set(kunci, items);
             emit();
           },
           onError,
         ),
+
         listenCollection(
-          query(firestoreRefs.sesi(), filterKelasId(ids)),
+          query(
+            firestoreRefs.sesi(),
+            filterKelasId(ids),
+          ),
           (items) => {
-            sesiPer.set(kunci, items as SesiDenganAktif[]);
+            sesiPer.set(
+              kunci,
+              items as SesiDenganAktif[],
+            );
             emit();
           },
           onError,
@@ -100,55 +127,184 @@ function buatPenampung(
 
   return {
     kelasPer,
-    emit,
-    sinkronkanGrup,
+    setKelasSiap(siap: boolean) {
+      kelasSiap = siap;
+    },
     setPraktikum(items: WithId<PraktikumDoc>[]) {
       praktikum = items;
       emit();
     },
-    setKelasSiap(siap: boolean) {
-      kelasSiap = siap;
-    },
+    sinkronkanGrup,
+    emit,
     hentikan() {
       dihentikan = true;
-      listenerGrup.forEach((unsubs) => unsubs.forEach((u) => u()));
+      listenerGrup.forEach((unsubs) =>
+        unsubs.forEach((u) => u()),
+      );
       listenerGrup.clear();
     },
   };
 }
 
-function listenAsisten(
+/**
+ * ASLAB:
+ * Melihat seluruh laboratorium dan aktivitas praktikum
+ * yang berada dalam tanggung jawabnya.
+ */
+function listenAslab(
   uid: string,
   onValue: (data: DataAktivitas) => void,
   onError: FirestoreListenerError,
 ): Unsubscribe {
   const p = buatPenampung(onValue, onError);
 
+  const listenerKelasGrup = new Map<string, Unsubscribe>();
+  const kelasPerGrup = new Map<string, WithId<import('@/data/firestoreType').KelasDoc>[]>();
+
+  let grupKelasAktif: string[] = [];
+
+  function sinkronkanKelas(praktikumIds: string[]) {
+    const grupBaru = bagiBatch(praktikumIds);
+    const kunciBaru = grupBaru.map((ids) => ids.join(','));
+
+    for (const [kunci, unsub] of listenerKelasGrup.entries()) {
+      if (!kunciBaru.includes(kunci)) {
+        unsub();
+        listenerKelasGrup.delete(kunci);
+        kelasPerGrup.delete(kunci);
+      }
+    }
+
+    grupKelasAktif = kunciBaru;
+    p.setKelasSiap(false);
+
+    if (grupBaru.length === 0) {
+      p.kelasPer.clear();
+      p.setKelasSiap(true);
+      p.sinkronkanGrup([]);
+      p.emit();
+      return;
+    }
+
+    grupBaru.forEach((ids, i) => {
+      const kunci = kunciBaru[i];
+
+      if (listenerKelasGrup.has(kunci)) return;
+
+      const unsub = listenCollection(
+        query(
+          firestoreRefs.kelas(),
+          filterPraktikumId(ids),
+        ),
+        (items) => {
+          kelasPerGrup.set(
+            kunci,
+            items.filter((kelas) => kelas.aktif !== false),
+          );
+
+          p.kelasPer.clear();
+
+          for (const daftarKelas of kelasPerGrup.values()) {
+            for (const kelas of daftarKelas) {
+              p.kelasPer.set(
+                kelas.id,
+                kelas as KelasUntukAktivitas,
+              );
+            }
+          }
+
+          p.setKelasSiap(
+            grupKelasAktif.every((k) => kelasPerGrup.has(k)),
+          );
+
+          const kelasIds = Array.from(p.kelasPer.keys()).sort();
+          p.sinkronkanGrup(bagiBatch(kelasIds));
+        },
+        onError,
+      );
+
+      listenerKelasGrup.set(kunci, unsub);
+    });
+
+    if (grupKelasAktif.every((k) => kelasPerGrup.has(k))) {
+      p.setKelasSiap(true);
+      const kelasIds = Array.from(p.kelasPer.keys()).sort();
+      p.sinkronkanGrup(bagiBatch(kelasIds));
+    }
+  }
+
+  const unsubPraktikum = listenCollection(
+    query(
+      firestoreRefs.praktikum(),
+      where('aslabUids', 'array-contains', uid),
+    ),
+    (items) => {
+      p.setPraktikum(items);
+
+      const praktikumIds = items
+        .filter((praktikum) => praktikum.aktif !== false)
+        .map((praktikum) => praktikum.id)
+        .sort();
+
+      sinkronkanKelas(praktikumIds);
+    },
+    onError,
+  );
+
+  return () => {
+    unsubPraktikum();
+    listenerKelasGrup.forEach((u) => u());
+    listenerKelasGrup.clear();
+    kelasPerGrup.clear();
+    p.hentikan();
+  };
+}
+
+/**
+ * ASPRAK:
+ * Hanya melihat kelas yang ditugaskan kepadanya.
+ *
+ * Tidak membaca seluruh koleksi praktikum karena Rules
+ * belum memberikan akses baca praktikum kepada Asprak.
+ */
+function listenAsprak(
+  uid: string,
+  onValue: (data: DataAktivitas) => void,
+  onError: FirestoreListenerError,
+): Unsubscribe {
+  const p = buatPenampung(onValue, onError);
+
+  // Nama praktikum belum tersedia dari query kelas.
+  // Aktivitas tetap dapat dimuat tanpa membaca koleksi praktikum.
+  p.setPraktikum([]);
+
   const unsubKelas = listenCollection(
-    query(firestoreRefs.kelas(), where('asistenUids', 'array-contains', uid)),
+    query(
+      firestoreRefs.kelas(),
+      where('asistenUids', 'array-contains', uid),
+    ),
     (items) => {
       p.kelasPer.clear();
-      for (const k of items) {
-        if (k.aktif !== false) p.kelasPer.set(k.id, k as KelasUntukAktivitas);
+
+      for (const kelas of items) {
+        if (kelas.aktif !== false) {
+          p.kelasPer.set(
+            kelas.id,
+            kelas as KelasUntukAktivitas,
+          );
+        }
       }
+
       p.setKelasSiap(true);
-      // Pecah per 30 nilai (batas operator `in`); urut agar kunci grup stabil.
+
       const ids = Array.from(p.kelasPer.keys()).sort();
       p.sinkronkanGrup(bagiBatch(ids));
     },
     onError,
   );
 
-  // Asisten boleh membaca semua praktikum (nama praktikum untuk panel info).
-  const unsubPraktikum = listenCollection(
-    firestoreRefs.praktikum(),
-    (items) => p.setPraktikum(items),
-    onError,
-  );
-
   return () => {
     unsubKelas();
-    unsubPraktikum();
     p.hentikan();
   };
 }
@@ -164,9 +320,10 @@ function listenPraktikan(
   let idKeanggotaan: string[] = [];
 
   function perbarui() {
-    p.setKelasSiap(idKeanggotaan.every((id) => kelasDimuat.has(id)));
-    // Hanya kelas yang dokumennya terbaca dan aktif yang dibuatkan listener
-    // jadwal/sesi, karena Rules mensyaratkan activeParticipant.
+    p.setKelasSiap(
+      idKeanggotaan.every((id) => kelasDimuat.has(id)),
+    );
+
     const ids = Array.from(p.kelasPer.keys()).sort();
     p.sinkronkanGrup(ids.map((id) => [id]));
   }
@@ -197,15 +354,18 @@ function listenPraktikan(
             (kelas) => {
               kelasDimuat.add(id);
               if (kelas && kelas.aktif !== false) {
-                p.kelasPer.set(id, { ...kelas, id } as KelasUntukAktivitas);
+                p.kelasPer.set(id, {
+                  ...kelas,
+                  id,
+                } as KelasUntukAktivitas);
               } else {
                 p.kelasPer.delete(id);
               }
               perbarui();
             },
-            (err) => {
+            (error) => {
               kelasDimuat.add(id);
-              onError(err);
+              onError(error);
               perbarui();
             },
           ),
@@ -236,10 +396,10 @@ function listenPraktikan(
 }
 
 /**
- * Mendengarkan data mentah untuk aktivitas lab, dibatasi sesuai hak baca:
- * Asisten = kelas yang ia kelola; Praktikan = kelas yang ia ikuti.
- * Hasilnya diteruskan ke hitungAktivitasLab(labId, data) untuk tiap lab.
- * onValue baru dipanggil setelah semua snapshot awal tiba.
+ * Listener aktivitas berdasarkan role.
+ *
+ * Role asisten dipertahankan sebagai alias kompatibilitas
+ * untuk implementasi lama Asprak.
  */
 export function listenDataAktivitas(
   uid: string,
@@ -247,7 +407,23 @@ export function listenDataAktivitas(
   onValue: (data: DataAktivitas) => void,
   onError: FirestoreListenerError,
 ): Unsubscribe {
-  return peran === 'asisten'
-    ? listenAsisten(uid, onValue, onError)
-    : listenPraktikan(uid, onValue, onError);
+  switch (peran) {
+    case 'aslab':
+      return listenAslab(uid, onValue, onError);
+
+    case 'asprak':
+    case 'asisten':
+      return listenAsprak(uid, onValue, onError);
+
+    case 'praktikan':
+      return listenPraktikan(uid, onValue, onError);
+
+    default:
+      onError({
+        code: 'permission-denied',
+        message: 'Role tidak memiliki akses peta.',
+      } as never);
+
+      return () => {};
+  }
 }

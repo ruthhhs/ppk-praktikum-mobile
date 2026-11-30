@@ -29,8 +29,8 @@ import {
   updateDocument
 } from "../../services/firebase/firestore";
 import {
-  bukaSesiDanNonaktifkanJadwal,
-  tutupSesiDanNonaktifkanJadwal,
+  bukaSesiDenganKode,
+  tutupSesi,
 } from "../../services/firebase/sesiJadwal";
 
 export type SesiAsisten = {
@@ -730,13 +730,8 @@ export function AsistenWorkflowStoreProvider({
     }
 
     try {
-      // jadwalId hanya dipakai bila dokumennya memang ada (data lama bisa kosong).
-      const jadwalId = jadwalList.some((j) => j.id === item.jadwalId)
-        ? item.jadwalId
-        : undefined;
-      await bukaSesiDanNonaktifkanJadwal({
+      await bukaSesiDenganKode({
         sesiId: id,
-        jadwalId,
         kode: kode.trim(),
         catatan: catatan?.trim() || item.catatan || "",
       });
@@ -775,10 +770,7 @@ export function AsistenWorkflowStoreProvider({
     }
 
     try {
-      const jadwalId = jadwalList.some((j) => j.id === item.jadwalId)
-        ? item.jadwalId
-        : undefined;
-      await tutupSesiDanNonaktifkanJadwal({ sesiId: id, jadwalId });
+      await tutupSesi({ sesiId: id });
 
       return { success: true, message: "Sesi berhasil ditutup." };
     } catch (error) {
@@ -853,9 +845,8 @@ export function AsistenWorkflowStoreProvider({
           closedAt: null,
         }));
 
-      await bukaSesiDanNonaktifkanJadwal({
+      await bukaSesiDenganKode({
         sesiId,
-        jadwalId,
         kode: kode.trim(),
         catatan: catatanBersih,
       });

@@ -1,3 +1,4 @@
+
 import { Ionicons } from "@expo/vector-icons";
 import {
   useEffect,
@@ -7,7 +8,6 @@ import {
 } from "react";
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +15,7 @@ import {
   View,
   type StyleProp,
   type ViewStyle,
+  Platform
 } from "react-native";
 import MapView, { Circle, Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { colors } from "@/constants/theme";
@@ -40,14 +41,21 @@ export type LabPeta = Pick<
 >;
 
 type EventKoordinat = {
-  nativeEvent: { coordinate: { latitude: number; longitude: number } };
+  nativeEvent: {
+    coordinate: {
+      latitude: number;
+      longitude: number;
+    };
+  };
 };
 
 export interface PetaLabProps {
   daftarLab: readonly LabPeta[];
+  /** Laboratorium yang termasuk cakupan praktikum pengguna. */
+  labDalamCakupanIds?: readonly string[];
   /** Koordinat pengguna dari useLokasi(); null bila belum ada. */
   koordinatPengguna?: Koordinat | null;
-  /** Bila diisi, banner kondisi lokasi tampil di atas peta (tidak tampil saat 'siap'). */
+  /** Bila diisi, banner kondisi lokasi tampil di atas peta. */
   statusLokasi?: StatusLokasi;
   onMintaIzin?: () => void;
   onSegarkan?: () => void;
@@ -66,7 +74,11 @@ export interface PetaLabProps {
 }
 
 // Area FSM UNDIP, dipakai bila belum ada lab untuk dijadikan pusat awal.
-const PUSAT_BAWAAN = { latitude: -7.0486, longitude: 110.4412 };
+const PUSAT_BAWAAN = {
+  latitude: -7.0486,
+  longitude: 110.4412,
+};
+
 const DELTA_BAWAAN = 0.01;
 const DELTA_MINIMUM = 0.006;
 const METER_PER_DERAJAT = 111_000;
@@ -75,6 +87,7 @@ const WARNA_LINGKARAN_LAB = "rgba(181, 24, 95, 0.12)";
 const WARNA_LINGKARAN_PENGGUNA = "rgba(37, 99, 235, 0.12)";
 const WARNA_GARIS_PENGGUNA = "rgba(37, 99, 235, 0.5)";
 const WARNA_LINGKARAN_PILIHAN = "rgba(53, 193, 194, 0.18)";
+const WARNA_LAB_LUAR = "#9CA3AF";
 
 function hitungRegion(daftar: readonly LabPeta[]) {
   if (daftar.length === 0) {
@@ -84,17 +97,26 @@ function hitungRegion(daftar: readonly LabPeta[]) {
       longitudeDelta: DELTA_BAWAAN,
     };
   }
+
   const lats = daftar.map((lab) => lab.lat);
   const lngs = daftar.map((lab) => lab.lng);
+
   const minLat = Math.min(...lats);
   const maxLat = Math.max(...lats);
   const minLng = Math.min(...lngs);
   const maxLng = Math.max(...lngs);
+
   return {
     latitude: (minLat + maxLat) / 2,
     longitude: (minLng + maxLng) / 2,
-    latitudeDelta: Math.max((maxLat - minLat) * 1.8, DELTA_MINIMUM),
-    longitudeDelta: Math.max((maxLng - minLng) * 1.8, DELTA_MINIMUM),
+    latitudeDelta: Math.max(
+      (maxLat - minLat) * 1.8,
+      DELTA_MINIMUM,
+    ),
+    longitudeDelta: Math.max(
+      (maxLng - minLng) * 1.8,
+      DELTA_MINIMUM,
+    ),
   };
 }
 
@@ -115,15 +137,23 @@ function TombolBulat({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.tombolBulat, disabled && styles.tombolMati]}
+      style={[
+        styles.tombolBulat,
+        disabled && styles.tombolMati,
+      ]}
     >
-      <Ionicons name={ikon} size={20} color={colors.text} />
+      <Ionicons
+        name={ikon}
+        size={20}
+        color={colors.text}
+      />
     </Pressable>
   );
 }
 
 export default function PetaLab({
   daftarLab,
+  labDalamCakupanIds = [],
   koordinatPengguna = null,
   statusLokasi,
   onMintaIzin,
@@ -140,22 +170,35 @@ export default function PetaLab({
   const petaRef = useRef<MapView>(null);
   const [petaSiap, setPetaSiap] = useState(false);
   const sudahFokusAwal = useRef(false);
-  const [regionAwal] = useState(() => hitungRegion(daftarLab));
 
-  const labTerpilih = daftarLab.find((lab) => lab.id === labTerpilihId) ?? null;
+  const [regionAwal] = useState(() =>
+    hitungRegion(daftarLab),
+  );
+
+  const labTerpilih =
+    daftarLab.find((lab) => lab.id === labTerpilihId) ?? null;
+
   const terpilihLat = labTerpilih?.lat;
   const terpilihLng = labTerpilih?.lng;
   const terpilihRadius = labTerpilih?.radiusMeter;
+
   const titikLat = titikPilihan?.lat;
   const titikLng = titikPilihan?.lng;
 
+  const cakupanLab = new Set(labDalamCakupanIds);
+
   function tampilkanSemuaLab() {
     if (daftarLab.length === 0) return;
-    petaRef.current?.animateToRegion(hitungRegion(daftarLab), 400);
+
+    petaRef.current?.animateToRegion(
+      hitungRegion(daftarLab),
+      400,
+    );
   }
 
   function pusatkanKePengguna() {
     if (!koordinatPengguna) return;
+
     petaRef.current?.animateToRegion(
       {
         latitude: koordinatPengguna.lat,
@@ -167,15 +210,27 @@ export default function PetaLab({
     );
   }
 
-  // Data lab biasanya tiba setelah peta tampil: fokuskan ke semua lab sekali saja.
+  // Data lab biasanya tiba setelah peta tampil.
   useEffect(() => {
     if (!petaSiap || sudahFokusAwal.current) return;
-    if (daftarLab.length === 0 || labTerpilihId || titikPilihan) return;
-    sudahFokusAwal.current = true;
-    petaRef.current?.animateToRegion(hitungRegion(daftarLab), 0);
-  }, [petaSiap, daftarLab, labTerpilihId, titikPilihan]);
+    if (daftarLab.length === 0 || labTerpilihId || titikPilihan) {
+      return;
+    }
 
-  // Lab dipilih (marker, chip, atau dari luar): pusatkan ke lab itu.
+    sudahFokusAwal.current = true;
+
+    petaRef.current?.animateToRegion(
+      hitungRegion(daftarLab),
+      0,
+    );
+  }, [
+    petaSiap,
+    daftarLab,
+    labTerpilihId,
+    titikPilihan,
+  ]);
+
+  // Lab dipilih: pusatkan ke lab tersebut.
   useEffect(() => {
     if (
       !petaSiap ||
@@ -185,7 +240,12 @@ export default function PetaLab({
     ) {
       return;
     }
-    const delta = Math.max(0.004, (terpilihRadius * 4) / METER_PER_DERAJAT);
+
+    const delta = Math.max(
+      0.004,
+      (terpilihRadius * 4) / METER_PER_DERAJAT,
+    );
+
     petaRef.current?.animateToRegion(
       {
         latitude: terpilihLat,
@@ -195,26 +255,52 @@ export default function PetaLab({
       },
       400,
     );
-  }, [petaSiap, terpilihLat, terpilihLng, terpilihRadius]);
+  }, [
+    petaSiap,
+    terpilihLat,
+    terpilihLng,
+    terpilihRadius,
+  ]);
 
-  // Titik pilihan berubah (ketuk, seret, atau "lokasi saat ini"): geser tengah peta.
+  // Titik pilihan berubah: geser tengah peta.
   useEffect(() => {
-    if (!petaSiap || titikLat === undefined || titikLng === undefined) return;
+    if (
+      !petaSiap ||
+      titikLat === undefined ||
+      titikLng === undefined
+    ) {
+      return;
+    }
+
     petaRef.current?.animateCamera(
-      { center: { latitude: titikLat, longitude: titikLng } },
+      {
+        center: {
+          latitude: titikLat,
+          longitude: titikLng,
+        },
+      },
       { duration: 300 },
     );
   }, [petaSiap, titikLat, titikLng]);
 
-  const tampilChip = !!onPilihLab && daftarLab.length > 1;
-  const kosong = !memuat && !pesanGalat && daftarLab.length === 0;
+  const tampilChip =
+    !!onPilihLab && daftarLab.length > 1;
+
+  const kosong =
+    !memuat &&
+    !pesanGalat &&
+    daftarLab.length === 0;
 
   return (
     <View style={[styles.wadah, style]}>
       <MapView
         ref={petaRef}
         style={StyleSheet.absoluteFill}
-        provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
+        provider={
+          Platform.OS === "android"
+            ? PROVIDER_GOOGLE
+            : undefined
+        }
         initialRegion={regionAwal}
         toolbarEnabled={false}
         onMapReady={() => setPetaSiap(true)}
@@ -228,15 +314,58 @@ export default function PetaLab({
             : undefined
         }
       >
+        {/* Radius seluruh laboratorium */}
         {daftarLab.map((lab) => {
-          const terpilih = lab.id === labTerpilihId;
+          const terpilih =
+            lab.id === labTerpilihId;
+
+          const dalamCakupan =
+            cakupanLab.has(lab.id);
+
+          return (
+            <Circle
+              key={`radius-${lab.id}`}
+              center={{
+                latitude: lab.lat,
+                longitude: lab.lng,
+              }}
+              radius={lab.radiusMeter}
+              strokeColor={
+                terpilih
+                  ? colors.primary
+                  : dalamCakupan
+                    ? colors.accent
+                    : WARNA_LAB_LUAR
+              }
+              strokeWidth={terpilih ? 3 : 2}
+              fillColor={
+                dalamCakupan
+                  ? WARNA_LINGKARAN_LAB
+                  : "rgba(107, 114, 128, 0.04)"
+              }
+            />
+          );
+        })}
+
+        {/* Marker seluruh laboratorium */}
+        {daftarLab.map((lab) => {
+          const terpilih =
+            lab.id === labTerpilihId;
+
           return (
             <Marker
               key={lab.id}
               identifier={lab.id}
-              coordinate={{ latitude: lab.lat, longitude: lab.lng }}
+              coordinate={{
+                latitude: lab.lat,
+                longitude: lab.lng,
+              }}
               title={lab.nama}
-              pinColor={terpilih ? colors.primary : colors.accent}
+              pinColor={
+                terpilih
+                  ? colors.primary
+                  : colors.accent
+              }
               opacity={lab.aktif ? 1 : 0.5}
               zIndex={terpilih ? 2 : 1}
               onPress={() => onPilihLab?.(lab.id)}
@@ -244,16 +373,7 @@ export default function PetaLab({
           );
         })}
 
-        {labTerpilih ? (
-          <Circle
-            center={{ latitude: labTerpilih.lat, longitude: labTerpilih.lng }}
-            radius={labTerpilih.radiusMeter}
-            strokeColor={colors.primary}
-            strokeWidth={2}
-            fillColor={WARNA_LINGKARAN_LAB}
-          />
-        ) : null}
-
+        {/* Titik pilihan untuk pengaturan laboratorium */}
         {titikPilihan ? (
           <>
             <Marker
@@ -272,6 +392,7 @@ export default function PetaLab({
                 })
               }
             />
+
             {radiusPratinjau ? (
               <Circle
                 center={{
@@ -287,6 +408,7 @@ export default function PetaLab({
           </>
         ) : null}
 
+        {/* Lokasi pengguna */}
         {koordinatPengguna ? (
           <>
             {koordinatPengguna.akurasi <= 200 ? (
@@ -301,6 +423,7 @@ export default function PetaLab({
                 fillColor={WARNA_LINGKARAN_PENGGUNA}
               />
             ) : null}
+
             <Marker
               coordinate={{
                 latitude: koordinatPengguna.lat,
@@ -314,6 +437,7 @@ export default function PetaLab({
         ) : null}
       </MapView>
 
+      {/* Informasi dan status peta */}
       <View pointerEvents="box-none" style={styles.atas}>
         {statusLokasi ? (
           <KondisiLokasi
@@ -322,24 +446,37 @@ export default function PetaLab({
             onSegarkan={onSegarkan}
           />
         ) : null}
+
         {memuat ? (
           <View style={styles.info}>
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.infoTeks}>Memuat laboratorium...</Text>
+            <ActivityIndicator
+              size="small"
+              color={colors.primary}
+            />
+            <Text style={styles.infoTeks}>
+              Memuat laboratorium...
+            </Text>
           </View>
         ) : null}
+
         {pesanGalat ? (
           <View style={[styles.info, styles.infoGalat]}>
-            <Text style={styles.infoTeks}>{pesanGalat}</Text>
+            <Text style={styles.infoTeks}>
+              {pesanGalat}
+            </Text>
           </View>
         ) : null}
+
         {kosong ? (
           <View style={styles.info}>
-            <Text style={styles.infoTeks}>Belum ada data laboratorium.</Text>
+            <Text style={styles.infoTeks}>
+              Belum ada data laboratorium.
+            </Text>
           </View>
         ) : null}
       </View>
 
+      {/* Tombol kontrol peta */}
       <View pointerEvents="box-none" style={styles.kontrol}>
         <TombolBulat
           ikon="locate"
@@ -347,6 +484,7 @@ export default function PetaLab({
           disabled={!koordinatPengguna}
           onPress={pusatkanKePengguna}
         />
+
         <TombolBulat
           ikon="resize"
           label="Tampilkan semua laboratorium"
@@ -355,7 +493,7 @@ export default function PetaLab({
         />
       </View>
 
-      {/* Pemilih lab cadangan: beberapa lab bisa berkoordinat sama sehingga marker menumpuk. */}
+      {/* Pemilih lab cadangan karena beberapa marker bisa menumpuk */}
       {tampilChip ? (
         <View pointerEvents="box-none" style={styles.chip}>
           <ScrollView
@@ -364,14 +502,21 @@ export default function PetaLab({
             contentContainerStyle={styles.chipIsi}
           >
             {daftarLab.map((lab) => {
-              const terpilih = lab.id === labTerpilihId;
+              const terpilih =
+                lab.id === labTerpilihId;
+
               return (
                 <Pressable
                   key={lab.id}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: terpilih }}
+                  accessibilityState={{
+                    selected: terpilih,
+                  }}
                   onPress={() => onPilihLab?.(lab.id)}
-                  style={[styles.chipItem, terpilih && styles.chipTerpilih]}
+                  style={[
+                    styles.chipItem,
+                    terpilih && styles.chipTerpilih,
+                  ]}
                 >
                   <Text
                     style={[
@@ -379,7 +524,9 @@ export default function PetaLab({
                       terpilih && styles.chipTeksTerpilih,
                     ]}
                   >
-                    {lab.aktif ? lab.nama : `${lab.nama} (nonaktif)`}
+                    {lab.aktif
+                      ? lab.nama
+                      : `${lab.nama} (nonaktif)`}
                   </Text>
                 </Pressable>
               );
@@ -415,8 +562,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  infoGalat: { borderColor: colors.primary },
-  infoTeks: { color: colors.text, fontSize: 13, flexShrink: 1 },
+  infoGalat: {
+    borderColor: colors.primary,
+  },
+  infoTeks: {
+    color: colors.text,
+    fontSize: 13,
+    flexShrink: 1,
+  },
   kontrol: {
     position: "absolute",
     right: 10,
@@ -433,14 +586,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  tombolMati: { opacity: 0.45 },
+  tombolMati: {
+    opacity: 0.45,
+  },
   chip: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 10,
   },
-  chipIsi: { gap: 8, paddingHorizontal: 10 },
+  chipIsi: {
+    gap: 8,
+    paddingHorizontal: 10,
+  },
   chipItem: {
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -453,6 +611,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
-  chipTeks: { color: colors.text, fontSize: 12, fontWeight: "700" },
-  chipTeksTerpilih: { color: colors.bg },
-});
+  chipTeks: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  chipTeksTerpilih: {
+    color: colors.bg,
+  },
+})

@@ -85,6 +85,7 @@ export default function DetailPraktikumScreen({
   const [namaKelas, setNamaKelas] = useState("");
   const [labId, setLabId] = useState("");
   const [asistenUids, setAsistenUids] = useState<string[]>([]);
+  const [pencarianAsprak, setPencarianAsprak] = useState("");
 
   // =========================
   // FIRESTORE LISTENER
@@ -154,6 +155,18 @@ export default function DetailPraktikumScreen({
     (kelas) => !kelas.aktif,
   ).length;
 
+  const asprakTersaring = useMemo(() => {
+    const keyword = pencarianAsprak.trim().toLowerCase();
+    if (!keyword) return daftarAsprak;
+
+    return daftarAsprak.filter(
+      (asprak) =>
+        asprak.nama.toLowerCase().includes(keyword) ||
+        (asprak.email || "").toLowerCase().includes(keyword) ||
+        (asprak.nim || "").toLowerCase().includes(keyword),
+    );
+  }, [daftarAsprak, pencarianAsprak]);
+
   // =========================
   // BUKA FORM TAMBAH
   // =========================
@@ -163,6 +176,7 @@ export default function DetailPraktikumScreen({
     setNamaKelas("");
     setLabId("");
     setAsistenUids([]);
+    setPencarianAsprak("");
     setModalVisible(true);
   }
 
@@ -175,6 +189,7 @@ export default function DetailPraktikumScreen({
     setNamaKelas(kelas.nama);
     setLabId(kelas.labId || "");
     setAsistenUids(kelas.asistenUids || []);
+    setPencarianAsprak("");
     setModalVisible(true);
   }
 
@@ -606,6 +621,27 @@ export default function DetailPraktikumScreen({
                   </Text>
                 </Pressable>
               </View>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.addButton,
+                  pressed && globalStyles.buttonPressed,
+                ]}
+                onPress={() =>
+                  router.push({
+                    pathname: "/aslab/detail-kelas",
+                    params: {
+                      kelasId: kelas.id,
+                      praktikumId,
+                      kelasNama: kelas.nama,
+                    },
+                  })
+                }
+              >
+                <Text style={styles.addButtonText}>
+                  Kelola Peserta & Jadwal
+                </Text>
+              </Pressable>
             </View>
           ))
         )}
@@ -720,14 +756,24 @@ export default function DetailPraktikumScreen({
                 Pilih satu atau beberapa Asprak untuk kelas ini.
               </Text>
 
-              {daftarAsprak.length === 0 ? (
+              <TextInput
+                style={[styles.searchInput, { marginBottom: 10 }]}
+                placeholder="Cari nama, NIM, atau email Asprak..."
+                placeholderTextColor={WARNA.textMuted}
+                value={pencarianAsprak}
+                onChangeText={setPencarianAsprak}
+              />
+
+              {asprakTersaring.length === 0 ? (
                 <View style={styles.emptyAsprakCard}>
                   <Text style={styles.emptyDescription}>
-                    Belum ada akun Asprak yang ditemukan.
+                    {daftarAsprak.length === 0
+                      ? "Belum ada akun Asprak yang ditemukan."
+                      : "Tidak ada Asprak yang sesuai pencarian."}
                   </Text>
                 </View>
               ) : (
-                daftarAsprak.map((asprak) => {
+                asprakTersaring.map((asprak) => {
                   const selected = asistenUids.includes(asprak.uid);
 
                   return (

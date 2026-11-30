@@ -1,3 +1,4 @@
+import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -8,19 +9,16 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAuth } from "../../hooks/useAuth";
 
-import {
-  globalStyles,
-  WARNA as BASE_WARNA,
-} from "../../styles/global";
+import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 
 import {
   pantauDashboardAslab,
   type DashboardAslabData,
-  type PeriodeDashboard,
   type JadwalDashboard,
+  type PeriodeDashboard,
 } from "../../services/aslab/dashboardService";
-
 
 const WARNA = {
   ...BASE_WARNA,
@@ -140,9 +138,7 @@ function Tombol({
         pressed && globalStyles.buttonPressed,
       ]}
     >
-      <Text style={[globalStyles.buttonText, textStyle]}>
-        {label}
-      </Text>
+      <Text style={[globalStyles.buttonText, textStyle]}>{label}</Text>
     </Pressable>
   );
 }
@@ -151,11 +147,7 @@ function Tombol({
 // COMPONENT STATUS BADGE
 // =====================================
 
-function StatusBadge({
-  status,
-}: {
-  status: StatusAktivitas;
-}) {
+function StatusBadge({ status }: { status: StatusAktivitas }) {
   const label = {
     berlangsung: "Berlangsung",
     selesai: "Selesai",
@@ -171,9 +163,7 @@ function StatusBadge({
 
   return (
     <View style={[styles.badge, badgeStyle]}>
-      {status === "berlangsung" && (
-        <View style={styles.badgeDot} />
-      )}
+      {status === "berlangsung" && <View style={styles.badgeDot} />}
 
       <Text style={styles.badgeText}>{label}</Text>
     </View>
@@ -184,21 +174,13 @@ function StatusBadge({
 // COMPONENT HEADER SECTION
 // =====================================
 
-function HeaderSection({
-  judul,
-  jumlah,
-}: {
-  judul: string;
-  jumlah?: number;
-}) {
+function HeaderSection({ judul, jumlah }: { judul: string; jumlah?: number }) {
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{judul}</Text>
 
       {jumlah !== undefined && (
-        <Text style={styles.sectionCount}>
-          {jumlah} data
-        </Text>
+        <Text style={styles.sectionCount}>{jumlah} data</Text>
       )}
     </View>
   );
@@ -223,9 +205,7 @@ function KartuRingkasan({
 
       <Text style={styles.summaryNumber}>{jumlah}</Text>
 
-      <Text style={styles.summaryDescription}>
-        {keterangan}
-      </Text>
+      <Text style={styles.summaryDescription}>{keterangan}</Text>
     </View>
   );
 }
@@ -247,13 +227,9 @@ function KartuJadwal({
         <View style={styles.activityHeading}>
           <Text style={styles.activityKicker}>PRAKTIKUM</Text>
 
-          <Text style={styles.activityTitle}>
-            {item.praktikumNama}
-          </Text>
+          <Text style={styles.activityTitle}>{item.praktikumNama}</Text>
 
-          <Text style={styles.activitySubtitle}>
-            Kelas {item.kelasNama}
-          </Text>
+          <Text style={styles.activitySubtitle}>Kelas {item.kelasNama}</Text>
         </View>
 
         <StatusBadge status={status} />
@@ -261,25 +237,14 @@ function KartuJadwal({
 
       <View style={styles.divider} />
 
-      <InfoBaris
-        label="TANGGAL"
-        nilai={formatTanggal(item.tanggal)}
-      />
+      <InfoBaris label="TANGGAL" nilai={formatTanggal(item.tanggal)} />
 
-      <InfoBaris
-        label="WAKTU"
-        nilai={`${item.jamMulai}–${item.jamSelesai}`}
-      />
+      <InfoBaris label="WAKTU" nilai={`${item.jamMulai}–${item.jamSelesai}`} />
 
-      <InfoBaris
-        label="LOKASI"
-        nilai={item.lokasi || "-"}
-      />
+      <InfoBaris label="LOKASI" nilai={item.lokasi || "-"} />
 
       <View style={styles.meetingTag}>
-        <Text style={styles.meetingTagText}>
-          Pertemuan {item.pertemuanKe}
-        </Text>
+        <Text style={styles.meetingTagText}>Pertemuan {item.pertemuanKe}</Text>
       </View>
     </View>
   );
@@ -289,13 +254,7 @@ function KartuJadwal({
 // COMPONENT INFO BARIS
 // =====================================
 
-function InfoBaris({
-  label,
-  nilai,
-}: {
-  label: string;
-  nilai: string;
-}) {
+function InfoBaris({ label, nilai }: { label: string; nilai: string }) {
   return (
     <View style={styles.infoRow}>
       <Text style={styles.infoLabel}>{label}</Text>
@@ -326,9 +285,7 @@ function KartuSesiAktif({
         </View>
 
         <View style={styles.sessionInfo}>
-          <Text style={styles.sessionTitle}>
-            {kelasNama}
-          </Text>
+          <Text style={styles.sessionTitle}>{kelasNama}</Text>
 
           <Text style={styles.sessionSubtitle}>
             Pertemuan {pertemuanKe || "-"}
@@ -352,11 +309,7 @@ function KartuSesiAktif({
 // COMPONENT EMPTY STATE
 // =====================================
 
-function EmptyState({
-  pesan,
-}: {
-  pesan: string;
-}) {
+function EmptyState({ pesan }: { pesan: string }) {
   return (
     <View style={styles.emptyContainer}>
       <Text style={styles.emptyIcon}>◇</Text>
@@ -383,13 +336,9 @@ function KartuPembayaran({
         </View>
 
         <View style={styles.paymentInfo}>
-          <Text style={styles.paymentTitle}>
-            {item.praktikumNama}
-          </Text>
+          <Text style={styles.paymentTitle}>{item.praktikumNama}</Text>
 
-          <Text style={styles.paymentDate}>
-            {formatWaktu(item.paidAt)}
-          </Text>
+          <Text style={styles.paymentDate}>{formatWaktu(item.paidAt)}</Text>
         </View>
 
         <View style={styles.paidBadge}>
@@ -397,9 +346,7 @@ function KartuPembayaran({
         </View>
       </View>
 
-      <Text style={styles.paymentAmount}>
-        {formatRupiah(item.nominal)}
-      </Text>
+      <Text style={styles.paymentAmount}>{formatRupiah(item.nominal)}</Text>
     </View>
   );
 }
@@ -409,15 +356,14 @@ function KartuPembayaran({
 // =====================================
 
 export default function BerandaAslabScreen() {
+  const { user } = useAuth();
   // =====================================
   // STATE UTAMA
   // =====================================
 
-  const [periode, setPeriode] =
-    useState<PeriodeDashboard>("hari");
+  const [periode, setPeriode] = useState<PeriodeDashboard>("hari");
 
-  const [dashboard, setDashboard] =
-    useState<DashboardAslabData>(DATA_AWAL);
+  const [dashboard, setDashboard] = useState<DashboardAslabData>(DATA_AWAL);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -429,10 +375,10 @@ export default function BerandaAslabScreen() {
   useEffect(() => {
     let masihAktif = true;
 
-    setLoading(true);
-    setError("");
+    if (!user?.uid) return;
 
     const unsubscribe = pantauDashboardAslab(
+      user.uid,
       periode,
       (data) => {
         if (!masihAktif) return;
@@ -454,7 +400,7 @@ export default function BerandaAslabScreen() {
       masihAktif = false;
       unsubscribe();
     };
-  }, [periode]);
+  }, [periode, user?.uid]);
 
   // =====================================
   // FILTER PERIODE
@@ -462,6 +408,8 @@ export default function BerandaAslabScreen() {
 
   function handleGantiPeriode(value: PeriodeDashboard) {
     if (value === periode) return;
+    setLoading(true);
+    setError("");
     setPeriode(value);
   }
 
@@ -470,8 +418,7 @@ export default function BerandaAslabScreen() {
   // =====================================
 
   function bukaPetaLaboratorium() {
-    // Hubungkan ke route B9 setelah route tersedia.
-    // Contoh: router.push("/aslab/peta");
+    router.push("/aslab/peta" as Href);
   }
 
   // =====================================
@@ -480,19 +427,11 @@ export default function BerandaAslabScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView
-        edges={["top", "left", "right"]}
-        style={styles.safeArea}
-      >
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator
-            size="large"
-            color={WARNA.primary}
-          />
+          <ActivityIndicator size="large" color={WARNA.primary} />
 
-          <Text style={styles.loadingText}>
-            Memuat dashboard Aslab...
-          </Text>
+          <Text style={styles.loadingText}>Memuat dashboard Aslab...</Text>
         </View>
       </SafeAreaView>
     );
@@ -503,10 +442,7 @@ export default function BerandaAslabScreen() {
   // =====================================
 
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={styles.safeArea}
-    >
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
@@ -514,9 +450,7 @@ export default function BerandaAslabScreen() {
         {/* HEADING */}
 
         <View style={styles.heading}>
-          <Text style={styles.eyebrow}>
-            SISTEM INFORMASI PRAKTIKUM
-          </Text>
+          <Text style={styles.eyebrow}>SISTEM INFORMASI PRAKTIKUM</Text>
 
           <Text style={styles.title}>Beranda Aslab</Text>
 
@@ -574,9 +508,7 @@ export default function BerandaAslabScreen() {
           />
 
           {dashboard.sesiAktif.length === 0 ? (
-            <EmptyState
-              pesan="Tidak ada sesi praktikum yang sedang dibuka."
-            />
+            <EmptyState pesan="Tidak ada sesi praktikum yang sedang dibuka." />
           ) : (
             dashboard.sesiAktif.map((item) => (
               <KartuSesiAktif
@@ -641,16 +573,10 @@ export default function BerandaAslabScreen() {
             />
 
             {dashboard.jadwalBerlangsung.length === 0 ? (
-              <EmptyState
-                pesan="Tidak ada aktivitas yang sedang berlangsung."
-              />
+              <EmptyState pesan="Tidak ada aktivitas yang sedang berlangsung." />
             ) : (
               dashboard.jadwalBerlangsung.map((item) => (
-                <KartuJadwal
-                  key={item.id}
-                  item={item}
-                  status="berlangsung"
-                />
+                <KartuJadwal key={item.id} item={item} status="berlangsung" />
               ))
             )}
           </View>
@@ -664,16 +590,10 @@ export default function BerandaAslabScreen() {
             />
 
             {dashboard.jadwalMendatang.length === 0 ? (
-              <EmptyState
-                pesan="Belum ada jadwal mendatang pada periode ini."
-              />
+              <EmptyState pesan="Belum ada jadwal mendatang pada periode ini." />
             ) : (
               dashboard.jadwalMendatang.map((item) => (
-                <KartuJadwal
-                  key={item.id}
-                  item={item}
-                  status="mendatang"
-                />
+                <KartuJadwal key={item.id} item={item} status="mendatang" />
               ))
             )}
           </View>
@@ -687,16 +607,10 @@ export default function BerandaAslabScreen() {
             />
 
             {dashboard.riwayatAktivitas.length === 0 ? (
-              <EmptyState
-                pesan="Belum ada riwayat aktivitas pada periode ini."
-              />
+              <EmptyState pesan="Belum ada riwayat aktivitas pada periode ini." />
             ) : (
               dashboard.riwayatAktivitas.map((item) => (
-                <KartuJadwal
-                  key={item.id}
-                  item={item}
-                  status="selesai"
-                />
+                <KartuJadwal key={item.id} item={item} status="selesai" />
               ))
             )}
           </View>
@@ -711,15 +625,10 @@ export default function BerandaAslabScreen() {
           />
 
           {dashboard.riwayatPembayaran.length === 0 ? (
-            <EmptyState
-              pesan="Belum ada pembayaran denda yang lunas."
-            />
+            <EmptyState pesan="Belum ada pembayaran denda yang lunas." />
           ) : (
             dashboard.riwayatPembayaran.map((item) => (
-              <KartuPembayaran
-                key={item.id}
-                item={item}
-              />
+              <KartuPembayaran key={item.id} item={item} />
             ))
           )}
         </View>
