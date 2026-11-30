@@ -12,7 +12,6 @@ import { useLokasi } from '@/hooks/useLokasi';
 import {
   pantauLaboratorium,
   pantauLaboratoriumAktif,
-  pastikanLaboratoriumTetap,
   type WithId,
 } from '@/services/firebase/firestore';
 import {
