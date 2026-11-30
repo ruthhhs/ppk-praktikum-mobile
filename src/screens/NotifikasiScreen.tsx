@@ -1,14 +1,46 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '@/constants/theme';
+import { colors, palette, Spacing } from '@/constants/theme';
 import { usePush } from '@/hooks/usePush';
+
+type ItemRiwayat = {
+  id: string;
+  judul: string;
+  pesan: string;
+  waktu: string;
+  dibaca: boolean;
+};
+
+// TODO: sambungkan ke data notifikasi milik A (urut terbaru di atas)
+const riwayat: ItemRiwayat[] = [];
+
+function BarisNotifikasi({ item }: { item: ItemRiwayat }) {
+  return (
+    <View style={styles.row}>
+      <View style={[styles.dot, item.dibaca && styles.dotRead]} />
+      <View style={styles.rowBody}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {item.judul}
+        </Text>
+        <Text style={styles.rowMessage} numberOfLines={2}>
+          {item.pesan}
+        </Text>
+        <Text style={styles.rowTime}>{item.waktu}</Text>
+      </View>
+    </View>
+  );
+}
 
 export default function NotifikasiScreen() {
   const { statusIzin, perangkatTerdaftar, mintaIzin } = usePush();
@@ -23,44 +55,100 @@ export default function NotifikasiScreen() {
     }
   };
 
-  const pesanStatus = perangkatTerdaftar
-    ? 'Perangkat ini sudah terdaftar untuk menerima notifikasi.'
-    : statusIzin === 'izin_ditolak'
-      ? 'Izin notifikasi ditolak. Ubah izinnya melalui Pengaturan perangkat.'
-      : statusIzin === 'tidak_tersedia'
-        ? 'Notifikasi push hanya tersedia di aplikasi Android atau iOS.'
-        : statusIzin === 'galat'
-          ? 'Pendaftaran gagal. Periksa koneksi lalu coba lagi.'
-          : 'Aktifkan izin agar perangkat ini dapat menerima notifikasi praktikum.';
+  const kembali = () => {
+    if (router.canGoBack()) router.back();
+  };
+
+  let teksStatus: string | null = null;
+  let aksi: { label: string; onPress: () => void; loading?: boolean } | null = null;
+
+  if (perangkatTerdaftar) {
+    teksStatus = 'Notifikasi push aktif';
+  } else if (statusIzin === 'tidak_tersedia') {
+    teksStatus = null;
+  } else if (statusIzin === 'izin_ditolak') {
+    teksStatus = 'Izin notifikasi ditolak';
+    aksi = {
+      label: 'Pengaturan',
+      onPress: () => {
+        void Linking.openSettings();
+      },
+    };
+  } else if (statusIzin === 'galat') {
+    teksStatus = 'Pendaftaran gagal';
+    aksi = {
+      label: 'Coba lagi',
+      onPress: () => {
+        void aktifkanNotifikasi();
+      },
+      loading: sedangMeminta,
+    };
+  } else {
+    teksStatus = 'Notifikasi push belum aktif';
+    aksi = {
+      label: 'Aktifkan',
+      onPress: () => {
+        void aktifkanNotifikasi();
+      },
+      loading: sedangMeminta,
+    };
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.content}>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+          hitSlop={8}
+          onPress={kembali}
+          style={styles.sisiHeader}
+        >
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
+        </Pressable>
         <Text style={styles.title}>Notifikasi</Text>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Notifikasi praktikum</Text>
-          <Text style={styles.description}>{pesanStatus}</Text>
+        <View style={styles.sisiHeader} />
+      </View>
 
-          {!perangkatTerdaftar && statusIzin !== 'tidak_tersedia' && (
+      {teksStatus ? (
+        <View style={styles.statusBar}>
+          <View style={styles.statusLeft}>
+            <Ionicons
+              name={perangkatTerdaftar ? 'checkmark-circle' : 'notifications-off-outline'}
+              size={18}
+              color={perangkatTerdaftar ? palette.green[40] : colors.textMuted}
+            />
+            <Text style={styles.statusText}>{teksStatus}</Text>
+          </View>
+          {aksi ? (
             <Pressable
               accessibilityRole="button"
-              disabled={sedangMeminta}
-              onPress={() => void aktifkanNotifikasi()}
+              disabled={aksi.loading}
+              onPress={aksi.onPress}
               style={({ pressed }) => [
-                styles.button,
-                pressed && !sedangMeminta && styles.buttonPressed,
-                sedangMeminta && styles.buttonDisabled,
+                styles.statusButton,
+                pressed && !aksi.loading && styles.statusButtonPressed,
               ]}
             >
-              {sedangMeminta ? (
-                <ActivityIndicator color={colors.bg} />
+              {aksi.loading ? (
+                <ActivityIndicator size="small" color={colors.bg} />
               ) : (
-                <Text style={styles.buttonText}>Aktifkan notifikasi</Text>
+                <Text style={styles.statusButtonText}>{aksi.label}</Text>
               )}
             </Pressable>
-          )}
+          ) : null}
         </View>
-      </View>
+      ) : null}
+
+      <FlatList
+        data={riwayat}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => <BarisNotifikasi item={item} />}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListEmptyComponent={<Text style={styles.emptyText}>Belum ada notifikasi</Text>}
+        contentContainerStyle={riwayat.length === 0 ? styles.emptyContainer : undefined}
+        showsVerticalScrollIndicator={false}
+      />
     </SafeAreaView>
   );
 }
@@ -70,52 +158,110 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-  content: {
-    flex: 1,
-    padding: 20,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  sisiHeader: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: '700',
-    marginBottom: 20,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 20,
-  },
-  cardTitle: {
+    flex: 1,
     color: colors.text,
     fontSize: 18,
     fontWeight: '700',
+    textAlign: 'center',
   },
-  description: {
+  statusBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginHorizontal: 20,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  statusLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  statusText: {
+    flexShrink: 1,
+    color: colors.textMuted,
+    fontSize: 14,
+  },
+  statusButton: {
+    minWidth: 84,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+  },
+  statusButtonPressed: {
+    opacity: 0.8,
+  },
+  statusButtonText: {
+    color: colors.bg,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  emptyContainer: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyText: {
     color: colors.textMuted,
     fontSize: 15,
-    lineHeight: 22,
-    marginTop: 10,
   },
-  button: {
-    alignItems: 'center',
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 20,
+    backgroundColor: colors.border,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    marginTop: 6,
+    borderRadius: 4,
     backgroundColor: colors.primary,
-    borderRadius: 14,
-    justifyContent: 'center',
-    marginTop: 20,
-    minHeight: 48,
-    paddingHorizontal: 18,
   },
-  buttonPressed: {
-    opacity: 0.85,
+  dotRead: {
+    backgroundColor: 'transparent',
   },
-  buttonDisabled: {
-    opacity: 0.6,
+  rowBody: {
+    flex: 1,
+    gap: 2,
   },
-  buttonText: {
-    color: colors.bg,
+  rowTitle: {
+    color: colors.text,
     fontSize: 15,
     fontWeight: '700',
+  },
+  rowMessage: {
+    color: colors.textMuted,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  rowTime: {
+    marginTop: 2,
+    color: colors.textMuted,
+    fontSize: 12,
   },
 });
