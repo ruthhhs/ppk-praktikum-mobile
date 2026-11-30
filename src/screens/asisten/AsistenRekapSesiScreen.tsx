@@ -122,16 +122,18 @@ export default function AsistenRekapSesiScreen() {
   const [feedback, setFeedback] = useState("");
 
   async function tutupSesi() {
-    if (!session) return;
+    if (!session || menutup || offline || session.status !== "dibuka") return;
+    setMenutup(true);
+    setFeedback("");
     try {
-      setMenutup(true);
       const result = await tutup(session.id);
       setFeedback(result.message);
-    } catch {
+      if (result.success) setModalTutupTerbuka(false);
+    } catch (error) {
+      console.error("Gagal menutup sesi dari halaman rekap:", error);
       setFeedback("Sesi gagal ditutup. Periksa koneksi, lalu coba lagi.");
     } finally {
       setMenutup(false);
-      setModalTutupTerbuka(false);
     }
   }
 

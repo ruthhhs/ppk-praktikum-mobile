@@ -711,7 +711,13 @@ export function AsistenWorkflowStoreProvider({
         catatan: catatan?.trim() || item.catatan || "",
       });
 
-      await kirimNotifikasi("sesi_dibuka", id);
+      // Perubahan sesi di Firestore adalah transaksi utama.
+      // Kegagalan notifikasi tidak boleh membuat operasi sesi dianggap gagal.
+      try {
+        await kirimNotifikasi("sesi_dibuka", id);
+      } catch (notificationError) {
+        console.warn("Sesi berhasil dibuka, tetapi notifikasi gagal dikirim:", notificationError);
+      }
       setKodePresensiMap((prev) => ({ ...prev, [id]: kode.trim() }));
 
       return { success: true, message: "Sesi berhasil dibuka." };
@@ -816,7 +822,12 @@ export function AsistenWorkflowStoreProvider({
         kode: kode.trim(),
         catatan: catatanBersih,
       });
-      await kirimNotifikasi("sesi_dibuka", sesiId);
+      // Kegagalan notifikasi tidak membatalkan sesi yang sudah tersimpan.
+      try {
+        await kirimNotifikasi("sesi_dibuka", sesiId);
+      } catch (notificationError) {
+        console.warn("Sesi berhasil dibuka, tetapi notifikasi gagal dikirim:", notificationError);
+      }
       setKodePresensiMap((prev) => ({ ...prev, [sesiId]: kode.trim() }));
 
       return { success: true, message: "Sesi berhasil dibuka." };

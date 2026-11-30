@@ -85,10 +85,12 @@ function Tombol({
   label,
   variant = "primary",
   onPress,
+  disabled = false,
 }: {
   label: string;
   variant?: "primary" | "outline" | "danger";
   onPress: () => void;
+  disabled?: boolean;
 }) {
   const buttonStyle =
     variant === "outline"
@@ -107,11 +109,13 @@ function Tombol({
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         globalStyles.button,
         buttonStyle,
         pressed && globalStyles.buttonPressed,
+        disabled && { opacity: 0.5 },
       ]}
     >
       <Text style={[globalStyles.buttonText, textStyle]}>{label}</Text>
@@ -125,9 +129,10 @@ export default function AsistenDetailSesiScreen() {
     useAsistenWorkflowStore();
 
   const requestedId = Array.isArray(sesiId) ? sesiId[0] : sesiId;
-  const sesiStore = daftarSesi.find(
-    (item) => item.id === requestedId || (!requestedId && true),
-  );
+  // Jangan memilih sesi pertama secara otomatis jika parameter sesiId tidak ada.
+  const sesiStore = requestedId
+    ? daftarSesi.find((item) => item.id === requestedId)
+    : undefined;
 
   const [sesi, setSesi] = useState<Sesi | null>(() => sesiStore ?? null);
   const [formTerbuka, setFormTerbuka] = useState(false);
@@ -135,6 +140,7 @@ export default function AsistenDetailSesiScreen() {
   const [kodePresensi, setKodePresensi] = useState("");
   const [catatan, setCatatan] = useState("");
   const [errorKode, setErrorKode] = useState("");
+  const [memproses, setMemproses] = useState(false);
 
   useEffect(() => {
     if (sesiStore) {
@@ -144,15 +150,23 @@ export default function AsistenDetailSesiScreen() {
 
       // If opened but code not loaded yet, fetch from Firestore
       if (sesiStore.status === "dibuka" && !sesiStore.kodePresensi) {
-        readDocument(firestoreRefs.kodePresensi(sesiStore.id)).then((doc) => {
-          if (doc?.kode) {
-            setSesi((curr) =>
-              curr && curr.id === sesiStore.id
-                ? { ...curr, kodePresensi: doc.kode }
-                : curr,
-            );
-          }
-        });
+        let masihAktif = true;
+        readDocument(firestoreRefs.kodePresensi(sesiStore.id))
+          .then((doc) => {
+            if (masihAktif && doc?.kode) {
+              setSesi((curr) =>
+                curr && curr.id === sesiStore.id
+                  ? { ...curr, kodePresensi: doc.kode }
+                  : curr,
+              );
+            }
+          })
+          .catch((error) => {
+            console.warn("Gagal memuat kode presensi:", error);
+          });
+        return () => {
+          masihAktif = false;
+        };
       }
     }
   }, [sesiStore]);
@@ -176,41 +190,48 @@ export default function AsistenDetailSesiScreen() {
   }
 
   async function jalankanKonfirmasi() {
-    if (!sesi) return;
+    if (!sesi || !konfirmasi || memproses) return;
 
-    if (konfirmasi === "buka") {
-      const result = await buka(sesi.id, kodePresensi.trim(), catatan);
-      if (!result.success) {
-        setKonfirmasi(null);
-        setFormTerbuka(true);
-        setErrorKode(result.message);
-        return;
+    setMemproses(true);
+    setErrorKode("");
+    try {
+      if (konfirmasi === "buka") {
+        const result = await buka(sesi.id, kodePresensi.trim(), catatan);
+        if (!result.success) {
+          setKonfirmasi(null);
+          setFormTerbuka(true);
+          setErrorKode(result.message);
+          return;
+        }
+        setSesi((sesiSaatIni) =>
+          sesiSaatIni
+            ? {
+                ...sesiSaatIni,
+                status: "dibuka",
+                kodePresensi: kodePresensi.trim(),
+                catatan: catatan.trim(),
+              }
+            : null,
+        );
+      } else {
+        const result = await tutup(sesi.id);
+        if (!result.success) {
+          setErrorKode(result.message);
+          setKonfirmasi(null);
+          return;
+        }
+        setSesi((sesiSaatIni) =>
+          sesiSaatIni ? { ...sesiSaatIni, status: "ditutup" } : null,
+        );
       }
-      setSesi((sesiSaatIni) =>
-        sesiSaatIni
-          ? {
-              ...sesiSaatIni,
-              status: "dibuka",
-              kodePresensi: kodePresensi.trim(),
-              catatan: catatan.trim(),
-            }
-          : null,
-      );
+      setKonfirmasi(null);
+    } catch (error) {
+      console.error("Gagal memproses sesi:", error);
+      setErrorKode("Tindakan gagal diproses. Periksa koneksi lalu coba lagi.");
+      setKonfirmasi(null);
+    } finally {
+      setMemproses(false);
     }
-
-    if (konfirmasi === "tutup") {
-      const result = await tutup(sesi.id);
-      if (!result.success) {
-        setErrorKode(result.message);
-        setKonfirmasi(null);
-        return;
-      }
-      setSesi((sesiSaatIni) =>
-        sesiSaatIni ? { ...sesiSaatIni, status: "ditutup" } : null,
-      );
-    }
-
-    setKonfirmasi(null);
   }
 
   function bukaRekap() {
@@ -286,6 +307,12 @@ export default function AsistenDetailSesiScreen() {
             Informasi dan kehadiran praktikum.
           </Text>
         </View>
+
+        {!!errorKode && !formTerbuka && (
+          <View style={styles.errorNotice}>
+            <Text style={styles.errorNoticeText}>{errorKode}</Text>
+          </View>
+        )}
 
         <View style={styles.sessionCard}>
           <View style={styles.sessionCardTop}>
@@ -389,6 +416,7 @@ export default function AsistenDetailSesiScreen() {
               label="Tutup Sesi"
               variant="danger"
               onPress={() => setKonfirmasi("tutup")}
+              disabled={memproses}
             />
           </View>
         )}
@@ -507,11 +535,13 @@ export default function AsistenDetailSesiScreen() {
                 label="Batal"
                 variant="outline"
                 onPress={() => setKonfirmasi(null)}
+                disabled={memproses}
               />
               <Tombol
-                label={konfirmasi === "buka" ? "Buka Sesi" : "Tutup Sesi"}
+                label={memproses ? "Memproses…" : konfirmasi === "buka" ? "Buka Sesi" : "Tutup Sesi"}
                 variant={konfirmasi === "tutup" ? "danger" : "primary"}
                 onPress={jalankanKonfirmasi}
+                disabled={memproses}
               />
             </View>
           </View>
@@ -767,6 +797,19 @@ const styles = StyleSheet.create({
     height: "100%",
     backgroundColor: WARNA.primary,
     borderRadius: 4,
+  },
+  errorNotice: {
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: WARNA.primary,
+    backgroundColor: WARNA.soft,
+  },
+  errorNoticeText: {
+    color: WARNA.primary,
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "600",
   },
   closedNotice: {
     flexDirection: "row",
