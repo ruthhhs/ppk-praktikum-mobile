@@ -11,7 +11,6 @@ import {
   Text,
   TextInput,
   View,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, Spacing, palette } from '@/constants/theme';
@@ -92,6 +91,7 @@ export default function LoginScreen() {
                 />
               </View>
               {errors.email ? <Text style={styles.error}>{errors.email}</Text> : null}
+              {formError ? <Text style={styles.error}>{formError}</Text> : null}
             </View>
 
             <View style={styles.field}>
@@ -125,8 +125,6 @@ export default function LoginScreen() {
               </View>
               {errors.password ? <Text style={styles.error}>{errors.password}</Text> : null}
             </View>
-
-            {formError ? <Text style={styles.error}>{formError}</Text> : null}
 
             <Pressable
               accessibilityRole="button"

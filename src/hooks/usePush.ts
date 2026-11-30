@@ -65,8 +65,7 @@ export function usePush(): UsePushResult {
 
         await simpanPerangkat(user.uid, tokenFcm, platform);
         setPerangkatTerdaftar(true);
-      } catch (error) {
-        console.error('Pendaftaran push gagal:', error);
+      } catch {
         setStatusIzin('galat');
         setPerangkatTerdaftar(false);
       }
