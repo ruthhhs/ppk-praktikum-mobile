@@ -105,6 +105,7 @@ export default function DetailKelasScreen({
   const [kelasTujuanId, setKelasTujuanId] = useState('');
 
   const [pencarian, setPencarian] = useState('');
+  const [pencarianPraktikan, setPencarianPraktikan] = useState('');
 
   // =========================
   // LOAD DATA
@@ -207,6 +208,18 @@ export default function DetailKelasScreen({
       (user) => !anggotaAktif.has(user.uid),
     );
   }, [daftarPraktikan, pesertaAktif]);
+
+  const praktikanTersediaTersaring = useMemo(() => {
+    const keyword = pencarianPraktikan.trim().toLowerCase();
+    if (!keyword) return praktikanTersedia;
+
+    return praktikanTersedia.filter(
+      (user) =>
+        user.nama.toLowerCase().includes(keyword) ||
+        (user.nim || '').toLowerCase().includes(keyword) ||
+        (user.email || '').toLowerCase().includes(keyword),
+    );
+  }, [praktikanTersedia, pencarianPraktikan]);
 
   // =========================
   // PILIH PRAKTIKAN
@@ -591,6 +604,7 @@ export default function DetailKelasScreen({
               ]}
               onPress={() => {
                 setPraktikanTerpilih([]);
+                setPencarianPraktikan('');
                 setModalTambah(true);
               }}
             >
@@ -817,16 +831,26 @@ export default function DetailKelasScreen({
               </Text>
             </View>
 
+            <TextInput
+              style={[styles.searchInput, { marginBottom: 10 }]}
+              placeholder="Cari nama, NIM, atau email praktikan..."
+              placeholderTextColor={WARNA.textMuted}
+              value={pencarianPraktikan}
+              onChangeText={setPencarianPraktikan}
+            />
+
             <ScrollView
               style={styles.modalList}
               keyboardShouldPersistTaps="handled"
             >
-              {praktikanTersedia.length === 0 ? (
+              {praktikanTersediaTersaring.length === 0 ? (
                 <Text style={styles.emptyDescription}>
-                  Tidak ada praktikan yang tersedia untuk ditambahkan.
+                  {praktikanTersedia.length === 0
+                    ? 'Tidak ada praktikan yang tersedia untuk ditambahkan.'
+                    : 'Tidak ada praktikan yang sesuai pencarian.'}
                 </Text>
               ) : (
-                praktikanTersedia.map((user) => {
+                praktikanTersediaTersaring.map((user) => {
                   const selected = praktikanTerpilih.includes(user.uid);
 
                   return (

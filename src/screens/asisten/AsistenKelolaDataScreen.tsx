@@ -1,4 +1,5 @@
 
+import { query as firestoreQuery, where } from "@react-native-firebase/firestore";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -140,11 +141,12 @@ export default function AsistenKelolaDataScreen() {
   const { user, role } = useAuth();
   const uid = user?.uid;
 
+  // Asprak tidak memiliki izin list /users; data peserta kelas sudah menyimpan nama & nim.
   const {
     petaByUid,
     loading: loadingPraktikan,
     error: errorPraktikan,
-  } = useDaftarPraktikan(role === "asprak");
+  } = useDaftarPraktikan(false);
 
   const [tab, setTab] = useState<Tab>("kelas");
   const [praktikum, setPraktikum] = useState<PraktikumData[]>([]);
@@ -193,9 +195,9 @@ export default function AsistenKelolaDataScreen() {
     ];
   }, [calendarMonth]);
 
-  // Asprak hanya membaca data induk.
+  // Asprak hanya membaca kelas yang ditugaskan kepadanya.
   useEffect(() => {
-    if (role !== "asprak" || !user) {
+    if (role !== "asprak" || !uid) {
       setLoading(false);
       setPraktikum([]);
       setKelas([]);
@@ -205,44 +207,27 @@ export default function AsistenKelolaDataScreen() {
 
     setLoading(true);
     setError("");
+    setPraktikum([]);
 
     const onError = (reason: unknown) => {
       setError(errorMessage(reason));
       setLoading(false);
     };
 
-    const unsubscribers = [
-      listenCollection(
-        firestoreRefs.praktikum(),
-        (items) => {
-          setPraktikum(
-            items.map((item) => ({
-              id: item.id,
-              nama: item.nama,
-              deskripsi: item.deskripsi,
-              aktif: item.aktif,
-            })),
-          );
-          setLoading(false);
-        },
-        onError,
-      ),
-
-      listenCollection(
+    const unsubscribeKelas = listenCollection(
+      firestoreQuery(
         firestoreRefs.kelas(),
-        (items) => setKelas(items.map((item) => ({ ...item }))),
-        onError,
+        where("asistenUids", "array-contains", uid),
       ),
+      (items) => {
+        setKelas(items.map((item) => ({ ...item })));
+        setLoading(false);
+      },
+      onError,
+    );
 
-      listenCollection(
-        firestoreRefs.jadwal(),
-        (items) => setJadwal(items.map((item) => ({ ...item }))),
-        onError,
-      ),
-    ];
-
-    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [role, user]);
+    return () => unsubscribeKelas();
+  }, [role, uid]);
 
   // Batasi kelas berdasarkan UID Asprak.
   const kelasSaya = useMemo(
@@ -267,31 +252,54 @@ export default function AsistenKelolaDataScreen() {
     [kelasSaya],
   );
 
-  // Ambil daftar peserta hanya dari kelas yang diampu Asprak.
+  // Ambil daftar peserta dan jadwal hanya dari kelas yang diampu Asprak.
   useEffect(() => {
     if (!kelasSayaIdKey) {
       setPesertaByKelas({});
+      setJadwal([]);
       return undefined;
     }
 
-    const unsubscribers = kelasSayaIdKey.split(",").map((kelasId) =>
-      listenCollection(
-        firestoreRefs.peserta(kelasId),
-        (items) => {
-          setPesertaByKelas((previous) => ({
-            ...previous,
-            [kelasId]: items.map((item) => ({
-              id: item.id,
-              uid: item.uid,
-              nama: item.nama,
-              nim: item.nim,
-              aktif: item.aktif,
-            })),
-          }));
-        },
-        (reason) => setError(errorMessage(reason)),
-      ),
-    );
+    const jadwalPerKelas = new Map<string, JadwalData[]>();
+    const unsubscribers: (() => void)[] = [];
+
+    kelasSayaIdKey.split(",").forEach((kelasId) => {
+      unsubscribers.push(
+        listenCollection(
+          firestoreRefs.peserta(kelasId),
+          (items) => {
+            setPesertaByKelas((previous) => ({
+              ...previous,
+              [kelasId]: items.map((item) => ({
+                id: item.id,
+                uid: item.uid,
+                nama: item.nama,
+                nim: item.nim,
+                aktif: item.aktif,
+              })),
+            }));
+          },
+          (reason) => setError(errorMessage(reason)),
+        ),
+      );
+
+      unsubscribers.push(
+        listenCollection(
+          firestoreQuery(
+            firestoreRefs.jadwal(),
+            where("kelasId", "==", kelasId),
+          ),
+          (items) => {
+            jadwalPerKelas.set(
+              kelasId,
+              items.map((item) => ({ ...item })),
+            );
+            setJadwal(Array.from(jadwalPerKelas.values()).flat());
+          },
+          (reason) => setError(errorMessage(reason)),
+        ),
+      );
+    });
 
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [kelasSayaIdKey]);

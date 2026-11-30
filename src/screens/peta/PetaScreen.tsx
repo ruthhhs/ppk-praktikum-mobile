@@ -12,7 +12,6 @@ import { useLokasi } from '@/hooks/useLokasi';
 import {
   pantauLaboratorium,
   pantauLaboratoriumAktif,
-  pastikanLaboratoriumTetap,
   type WithId,
 } from '@/services/firebase/firestore';
 import {
@@ -65,14 +64,12 @@ export default function PetaScreen({ peran }: { peran: Role }) {
   const [labTerpilihId, setLabTerpilihId] = useState<string | null>(null);
   const [sekarang, setSekarang] = useState(() => new Date());
 
-// Daftar lab (real-time). Asisten juga memastikan dokumen lab tetap tersedia.
+// Daftar lab (real-time). Hanya Aslab yang boleh membaca lab nonaktif.
 useEffect(() => {
   if (!uid) return undefined;
 
-  let masihTerpasang = true;
-
   const pantau =
-    peran === 'asisten' ? pantauLaboratorium : pantauLaboratoriumAktif;
+    peran === 'aslab' ? pantauLaboratorium : pantauLaboratoriumAktif;
 
   const berhentiPantau = pantau(
     (items) => setHasilLab({ kunci: percobaan, items, galat: '' }),
@@ -84,20 +81,7 @@ useEffect(() => {
       }),
   );
 
-  if (peran === 'asisten') {
-    void pastikanLaboratoriumTetap().catch((error) => {
-      if (!masihTerpasang) return;
-
-      setHasilLab({
-        kunci: percobaan,
-        items: [],
-        galat: pesanGalat(error, 'laboratorium'),
-      });
-    });
-  }
-
   return () => {
-    masihTerpasang = false;
     berhentiPantau();
   };
 }, [uid, peran, percobaan]);

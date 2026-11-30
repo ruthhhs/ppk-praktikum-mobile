@@ -270,11 +270,13 @@ function StatusBadge({
 
 function RecordCard({
   item,
+  onDetail,
   onEdit,
   onToggle,
   onExport,
 }: {
   item: PraktikumData;
+  onDetail: () => void;
   onEdit: () => void;
   onToggle: () => void;
   onExport: () => void;
@@ -326,6 +328,15 @@ function RecordCard({
             onPress={onToggle}
           />
         </View>
+      </View>
+
+      {/* TOMBOL KELOLA KELAS */}
+      <View style={styles.exportAction}>
+        <Tombol
+          label="Kelola Kelas"
+          variant="primary"
+          onPress={onDetail}
+        />
       </View>
 
       {/* TOMBOL EKSPOR CSV */}
@@ -495,6 +506,17 @@ export default function PraktikumScreen() {
 
     setFormOpen(false);
     setFormError("");
+  }
+
+  // NAVIGASI DETAIL PRAKTIKUM (KELOLA KELAS)
+  function handleDetail(item: PraktikumData) {
+    router.push({
+      pathname: "/aslab/detail-praktikum",
+      params: {
+        praktikumId: item.id,
+        praktikumNama: item.nama,
+      },
+    });
   }
 
   // NAVIGASI EKSPOR CSV
@@ -766,6 +788,7 @@ export default function PraktikumScreen() {
               <RecordCard
                 key={item.id}
                 item={item}
+                onDetail={() => handleDetail(item)}
                 onEdit={() => openForm(item.id)}
                 onToggle={() => prepareToggle(item)}
                 onExport={() => handleExport(item)}
