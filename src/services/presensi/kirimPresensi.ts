@@ -1,4 +1,6 @@
+import { getDocFromServer } from '@react-native-firebase/firestore';
 import type { Koordinat, LaboratoriumDenganId } from '@/data/lokasi';
+import { hitungDenda } from '@/services/backend';
 import {
   auth,
   isFirebaseConfigured,
@@ -14,6 +16,8 @@ import {
 import { hitungJarakMeter } from '@/utils/hitungJarakMeter';
 
 export const BATAS_AKURASI_PRESENSI_METER = 50;
+const AKURASI_TIDAK_TERSEDIA_METER = 100_000;
+const BATAS_WAKTU_JARINGAN_MS = 8_000;
 
 export type AlasanGagalKirimPresensi =
   | 'belum_login'
@@ -64,6 +68,9 @@ const isFirestoreAktif = isFirebaseConfigured || isNativeFirebaseConfigured;
 
 function formatMeterBulat(nilai: number): string {
   if (!Number.isFinite(nilai)) return '-';
+  if (nilai >= 1000) {
+    return `${(nilai / 1000).toFixed(2)} km`;
+  }
   return `${Math.round(nilai)} m`;
 }
 
@@ -111,15 +118,38 @@ function apakahErrorJaringan(err: unknown): boolean {
     code.includes('unavailable') ||
     code.includes('network') ||
     code.includes('deadline-exceeded') ||
+    code.includes('timeout-jaringan') ||
     message.includes('network') ||
-    message.includes('offline')
+    message.includes('offline') ||
+    message.includes('unavailable')
   );
 }
 
+function denganBatasWaktu<T>(janji: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const timeoutErr = new Error('network timeout');
+      (timeoutErr as Error & { code: string }).code = 'timeout-jaringan';
+      reject(timeoutErr);
+    }, ms);
+
+    janji.then(
+      (nilai) => {
+        clearTimeout(timer);
+        resolve(nilai);
+      },
+      (alasan) => {
+        clearTimeout(timer);
+        reject(alasan);
+      },
+    );
+  });
+}
+
 /**
- * Mencatat presensi berlokasi ke `sesi/{sesiId}/presensi/{uid}`.
- * Payload disesuaikan ketat dengan `firestore.rules` dan menerjemahkan
- * penolakan Rules maupun gangguan jaringan ke pesan bahasa Indonesia yang jelas.
+ * Mencatat presensi berlokasi ke `sesi/{sesiId}/presensi/{uid}`, memastikan
+ * perangkat terhubung ke server agar tidak ada presensi setengah jadi saat offline,
+ * lalu memicu perhitungan denda di backend (`hitungDenda`).
  */
 export async function kirimPresensi(
   sesiId: string,
@@ -154,7 +184,7 @@ export async function kirimPresensi(
     return {
       ok: false,
       reason: 'belum_dibuka',
-      pesan: 'Sesi praktikum belum dibuka oleh asisten.',
+      pesan: 'Sesi praktikum belum dibuka oleh asprak.',
     };
   }
 
@@ -206,7 +236,16 @@ export async function kirimPresensi(
     };
   }
 
-  if (lokasi.akurasi < 0 || lokasi.akurasi > BATAS_AKURASI_PRESENSI_METER) {
+  if (lokasi.akurasi < 0 || lokasi.akurasi >= AKURASI_TIDAK_TERSEDIA_METER) {
+    return {
+      ok: false,
+      reason: 'lokasi_tidak_tersedia',
+      pesan:
+        'Data akurasi GPS belum tersedia dari perangkat. Tunggu beberapa detik di area terbuka lalu segarkan lokasi.',
+    };
+  }
+
+  if (lokasi.akurasi > BATAS_AKURASI_PRESENSI_METER) {
     return {
       ok: false,
       reason: 'akurasi_buruk',
@@ -214,56 +253,73 @@ export async function kirimPresensi(
     };
   }
 
-  // Selesaikan data laboratorium (prioritas dari opsi yang sudah real-time, fallback baca Firestore)
   let labAktif = opsi?.lab ?? null;
   let labId = lokasi.labId?.trim() || labAktif?.id || '';
 
-  if (isFirestoreAktif && (!labAktif || !labId)) {
-    try {
-      const sesiDoc = await readDocument(firestoreRefs.sesiDoc(targetSesiId));
-      if (!sesiDoc) {
-        return {
-          ok: false,
-          reason: 'sesi_tidak_ditemukan',
-          pesan: 'Sesi praktikum tidak ditemukan.',
-        };
-      }
-      if (sesiDoc.status === 'belum_dibuka') {
-        return {
-          ok: false,
-          reason: 'belum_dibuka',
-          pesan: 'Sesi praktikum belum dibuka oleh asisten.',
-        };
-      }
-      if (sesiDoc.status === 'ditutup') {
-        return {
-          ok: false,
-          reason: 'sudah_ditutup',
-          pesan: 'Sesi praktikum telah ditutup.',
-        };
-      }
+  if (!isFirestoreAktif) {
+    return {
+      ok: false,
+      reason: 'gagal_jaringan',
+      pesan: 'Layanan Cloud Firestore belum terkonfigurasi pada perangkat ini.',
+    };
+  }
 
-      const kelasDoc = await readDocument(
-        firestoreRefs.kelasDoc(sesiDoc.kelasId),
+  // Pastikan perangkat benar-benar online dengan membaca status sesi terbaru dari server
+  // sebelum menulis dokumen, sehingga tidak ada presensi mengambang di cache saat offline.
+  try {
+    const snapSesiServer = await denganBatasWaktu(
+      getDocFromServer(firestoreRefs.sesiDoc(targetSesiId)),
+      BATAS_WAKTU_JARINGAN_MS,
+    );
+
+    if (!snapSesiServer.exists()) {
+      return {
+        ok: false,
+        reason: 'sesi_tidak_ditemukan',
+        pesan: 'Sesi praktikum tidak ditemukan.',
+      };
+    }
+
+    const sesiDoc = snapSesiServer.data();
+    if (!sesiDoc || sesiDoc.status === 'belum_dibuka') {
+      return {
+        ok: false,
+        reason: 'belum_dibuka',
+        pesan: 'Sesi praktikum belum dibuka oleh asprak.',
+      };
+    }
+    if (sesiDoc.status === 'ditutup') {
+      return {
+        ok: false,
+        reason: 'sudah_ditutup',
+        pesan: 'Sesi praktikum telah ditutup oleh asprak.',
+      };
+    }
+
+    if (!labAktif || !labId) {
+      const kelasDoc = await denganBatasWaktu(
+        readDocument(firestoreRefs.kelasDoc(sesiDoc.kelasId)),
+        BATAS_WAKTU_JARINGAN_MS,
       );
       labId = kelasDoc?.labId?.trim() ?? '';
       if (labId) {
-        const fetchedLab = await readDocument(
-          firestoreRefs.laboratoriumDoc(labId),
+        const fetchedLab = await denganBatasWaktu(
+          readDocument(firestoreRefs.laboratoriumDoc(labId)),
+          BATAS_WAKTU_JARINGAN_MS,
         );
         if (fetchedLab) {
           labAktif = { ...fetchedLab, id: labId };
         }
       }
-    } catch (err) {
-      if (apakahErrorJaringan(err)) {
-        return {
-          ok: false,
-          reason: 'gagal_jaringan',
-          pesan:
-            'Koneksi internet terganggu saat memeriksa data sesi. Periksa jaringan lalu coba lagi.',
-        };
-      }
+    }
+  } catch (err) {
+    if (apakahErrorJaringan(err)) {
+      return {
+        ok: false,
+        reason: 'gagal_jaringan',
+        pesan:
+          'Perangkat sedang offline atau koneksi internet tidak stabil. Presensi dibatalkan agar tidak setengah jadi; nyalakan internet lalu coba lagi.',
+      };
     }
   }
 
@@ -272,7 +328,7 @@ export async function kirimPresensi(
       ok: false,
       reason: 'lab_tidak_aktif',
       pesan:
-        'Laboratorium untuk kelas ini sedang tidak aktif atau belum ditentukan. Hubungi asisten praktikum.',
+        'Laboratorium untuk kelas ini sedang tidak aktif atau belum ditentukan. Hubungi asprak.',
     };
   }
 
@@ -293,19 +349,8 @@ export async function kirimPresensi(
 
   const waktuIso = new Date().toISOString();
 
-  if (!isFirestoreAktif) {
-    return {
-      ok: true,
-      sesiId: targetSesiId,
-      userId: uid,
-      labId,
-      waktuIso,
-      jarakMeter,
-      akurasi: lokasi.akurasi,
-    };
-  }
-
-  // Payload ketat sesuai `firestore.rules` (create-only pada sesi/{sesiId}/presensi/{uid})
+  // Payload ketat sesuai `firestore.rules` (create-only pada sesi/{sesiId}/presensi/{uid};
+  // field hasil server seperti terlambat & menitTerlambat tidak pernah ditulis klien)
   const payload = {
     userId: uid,
     recordedAt: serverTimestamp(),
@@ -318,13 +363,19 @@ export async function kirimPresensi(
   };
 
   try {
-    await setDocument(
-      firestoreRefs.presensiDoc(targetSesiId, uid),
-      payload as unknown as {
-        userId: string;
-        recordedAt: ReturnType<typeof serverTimestamp>;
-      },
+    await denganBatasWaktu(
+      setDocument(
+        firestoreRefs.presensiDoc(targetSesiId, uid),
+        payload as unknown as {
+          userId: string;
+          recordedAt: ReturnType<typeof serverTimestamp>;
+        },
+      ),
+      BATAS_WAKTU_JARINGAN_MS,
     );
+
+    // Picu perhitungan keterlambatan & tagihan denda di Supabase Edge Function (non-blocking)
+    void hitungDenda(targetSesiId).catch(() => {});
 
     return {
       ok: true,
@@ -341,7 +392,7 @@ export async function kirimPresensi(
         ok: false,
         reason: 'gagal_jaringan',
         pesan:
-          'Koneksi internet terganggu. Presensi belum tercatat; periksa jaringan lalu coba lagi.',
+          'Koneksi internet terputus saat menyimpan presensi. Periksa jaringan lalu periksa status sesi sebelum mencoba lagi.',
       };
     }
 
@@ -403,7 +454,7 @@ async function terjemahkanPenolakanRules(
       ok: false,
       reason: 'izin_diterima',
       pesan:
-        'Pengajuan izin kamu pada sesi ini sudah diterima asisten, sehingga presensi tidak dapat dilakukan.',
+        'Pengajuan izin kamu pada sesi ini sudah diterima asprak, sehingga presensi tidak dapat dilakukan.',
     };
   }
 
@@ -411,7 +462,7 @@ async function terjemahkanPenolakanRules(
     return {
       ok: false,
       reason: 'belum_dibuka',
-      pesan: 'Sesi praktikum belum dibuka oleh asisten.',
+      pesan: 'Sesi praktikum belum dibuka oleh asprak.',
     };
   }
 
@@ -419,7 +470,7 @@ async function terjemahkanPenolakanRules(
     return {
       ok: false,
       reason: 'sudah_ditutup',
-      pesan: 'Sesi praktikum telah ditutup oleh asisten.',
+      pesan: 'Sesi praktikum telah ditutup oleh asprak.',
     };
   }
 
@@ -428,7 +479,7 @@ async function terjemahkanPenolakanRules(
       ok: false,
       reason: 'lab_tidak_aktif',
       pesan:
-        'Laboratorium untuk kelas ini sedang tidak aktif. Hubungi asisten praktikum.',
+        'Laboratorium untuk kelas ini sedang tidak aktif. Hubungi asprak.',
     };
   }
 

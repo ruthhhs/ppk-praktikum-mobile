@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,29 +14,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { colors } from '@/constants/theme';
-import {
-  LABORATORIUM_TETAP,
-  type LaboratoriumDenganId,
-  type LaboratoriumDoc,
-} from '@/data/lokasi';
-import { useLokasi } from '@/hooks/useLokasi';
-import {
-  firestoreRefs,
-  listenDocument,
-} from '@/services/firebase/firestore';
-import {
-  isFirebaseConfigured,
-  isNativeFirebaseConfigured,
-} from '@/services/firebase';
-import {
-  apakahDalamRadiusLab,
-  BATAS_AKURASI_PRESENSI_METER,
-  kirimPresensi,
-} from '@/services/presensi';
-import { QrPresensiScannerModal } from '@/components/qr';
-import StatusBadge from '@/components/ui/StatusBadge';
 import BannerKondisiPresensi, {
   BannerJaringanOffline,
   type JenisKondisiLokasiPresensi,
@@ -51,12 +29,35 @@ import {
   formatJamPresensi,
   formatRentangJam,
   formatTanggalIndonesia,
-  LABEL_STATUS,
   simpanPresensiLokalTercatat,
   usePraktikanStore,
 } from '@/components/praktikan/praktikanStore';
+import { QrPresensiScannerModal } from '@/components/qr';
+import { StatusBadgeSesi } from '@/components/sesi';
+import { colors } from '@/constants/theme';
+import {
+  LABORATORIUM_TETAP,
+  type LaboratoriumDenganId,
+  type LaboratoriumDoc,
+} from '@/data/lokasi';
+import { useLokasi } from '@/hooks/useLokasi';
+import {
+  isFirebaseConfigured,
+  isNativeFirebaseConfigured,
+} from '@/services/firebase';
+import {
+  firestoreRefs,
+  listenDocument,
+} from '@/services/firebase/firestore';
+import {
+  apakahDalamRadiusLab,
+  BATAS_AKURASI_PRESENSI_METER,
+  kirimPresensi,
+} from '@/services/presensi';
 
 const isFirestoreAktif = isFirebaseConfigured || isNativeFirebaseConfigured;
+const AKURASI_TIDAK_TERSEDIA_METER = 100_000;
+const BATAS_TUNGGU_MEMUAT_GPS_MS = 8_000;
 
 function formatMeter(nilai: number): string {
   if (!Number.isFinite(nilai)) return '-';
@@ -64,6 +65,35 @@ function formatMeter(nilai: number): string {
     return `${(nilai / 1000).toFixed(2)} km`;
   }
   return `${Math.round(nilai)} m`;
+}
+
+function cocokkanLabIdDariNama(namaLab?: string): string | undefined {
+  if (!namaLab) return undefined;
+  const bersih = namaLab.trim().toLowerCase();
+  if (!bersih) return undefined;
+
+  const cocokLangsung = LABORATORIUM_TETAP.find(
+    (item) =>
+      item.id.toLowerCase() === bersih || item.nama.toLowerCase() === bersih,
+  );
+  if (cocokLangsung) return cocokLangsung.id;
+
+  const kodeSingkat = bersih
+    .replace(/^laboratorium\s+/i, '')
+    .replace(/^lab\.?\s+/i, '')
+    .trim();
+  const cocokKode = LABORATORIUM_TETAP.find(
+    (item) => item.id.toLowerCase() === `lab-${kodeSingkat}`,
+  );
+  return cocokKode?.id;
+}
+
+function bersihkanPesanJaringan(pesan: string | null): string | null {
+  if (!pesan) return null;
+  if (pesan.toLowerCase().includes('unavailable')) {
+    return 'Perangkat sedang offline atau jaringan tidak stabil. Nyalakan internet lalu tekan Coba Lagi.';
+  }
+  return pesan.replace(/\s*\([^)]*\)\.?$/, '.');
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
@@ -89,6 +119,7 @@ export default function PresensiPraktikanScreen() {
   } = usePraktikanStore();
 
   const [sedangMengirim, setSedangMengirim] = useState(false);
+  const [memuatLamaAktif, setMemuatLamaAktif] = useState(false);
 
   const params = useLocalSearchParams<{ sesiId?: string | string[] }>();
   const paramSesiId = Array.isArray(params.sesiId)
@@ -125,15 +156,35 @@ export default function PresensiPraktikanScreen() {
     useState<DataSuksesPresensi | null>(null);
   const [alasanInfoModal, setAlasanInfoModal] =
     useState<AlasanPenolakanPresensi | null>(null);
-  const appStateRef = useRef(AppState.currentState);
 
-  // Minta izin dan mulai pemeriksaan lokasi saat halaman dibuka (FR-7)
+  const appStateRef = useRef(AppState.currentState);
+  const memuatGpsLama = statusLokasi === 'memuat' && memuatLamaAktif;
+
+  // Minta izin & baca koordinat saat halaman dibuka
   useEffect(() => {
     void mintaIzin();
   }, [mintaIzin]);
 
-  // Otomatis periksa ulang lokasi saat pengguna kembali dari Pengaturan perangkat
-  // (mis. setelah menyalakan GPS atau memberikan izin lokasi)
+  // Deteksi bila pembacaan GPS tertahan lama (mis. baru menyalakan GPS di dalam ruangan)
+  useEffect(() => {
+    if (statusLokasi !== 'memuat') {
+      const resetTimer = setTimeout(() => {
+        setMemuatLamaAktif(false);
+      }, 0);
+      return () => {
+        clearTimeout(resetTimer);
+      };
+    }
+    const timer = setTimeout(() => {
+      setMemuatLamaAktif(true);
+    }, BATAS_TUNGGU_MEMUAT_GPS_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [statusLokasi]);
+
+  // Periksa ulang izin/GPS otomatis saat pengguna kembali dari Pengaturan perangkat
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       const sebelumnyaTidakAktif =
@@ -142,21 +193,32 @@ export default function PresensiPraktikanScreen() {
       appStateRef.current = nextState;
 
       if (sebelumnyaTidakAktif && nextState === 'active') {
-        void segarkan();
+        if (
+          statusLokasi === 'izin_ditolak' ||
+          statusLokasi === 'menunggu_koordinat' ||
+          statusLokasi === 'layanan_mati'
+        ) {
+          void mintaIzin();
+        } else {
+          void segarkan();
+        }
       }
     });
 
     return () => {
       subscription.remove();
     };
-  }, [segarkan]);
+  }, [mintaIzin, segarkan, statusLokasi]);
 
   const sesiAktif = useMemo(() => {
     if (!paramSesiId) return null;
     return sesi.find((item) => item.id === paramSesiId) ?? null;
   }, [paramSesiId, sesi]);
 
-  const labIdAktif = sesiAktif?.labId;
+  const labIdAktif = useMemo(
+    () => sesiAktif?.labId || cocokkanLabIdDariNama(sesiAktif?.lab),
+    [sesiAktif?.lab, sesiAktif?.labId],
+  );
 
   // Pantau dokumen laboratorium secara real-time agar perubahan koordinat/radius langsung berlaku
   useEffect(() => {
@@ -180,7 +242,7 @@ export default function PresensiPraktikanScreen() {
           retryKey: labRetryKey,
           data: null,
           error:
-            'Gagal memuat data lokasi laboratorium. Periksa koneksi internet lalu coba lagi.',
+            'Gagal memuat koordinat laboratorium dari server. Periksa koneksi internet lalu tekan Coba Lagi.',
         });
       },
     );
@@ -195,15 +257,16 @@ export default function PresensiPraktikanScreen() {
       return { labData: null, labLoading: false, labError: null };
     }
 
+    const fallbackTetap = LABORATORIUM_TETAP.find(
+      (item) => item.id === labIdAktif,
+    );
+
     if (!isFirestoreAktif) {
-      const labLokal = LABORATORIUM_TETAP.find(
-        (item) => item.id === labIdAktif,
-      );
       return {
-        labData: labLokal
+        labData: fallbackTetap
           ? {
-              ...labLokal,
-              cosLat: Math.cos((labLokal.lat * Math.PI) / 180),
+              ...fallbackTetap,
+              cosLat: Math.cos((fallbackTetap.lat * Math.PI) / 180),
               createdAt: null,
               updatedAt: null,
             }
@@ -241,10 +304,18 @@ export default function PresensiPraktikanScreen() {
     return pengajuanIzinMap[sesiAktif.id];
   }, [pengajuanIzinMap, sesiAktif]);
 
+  const akurasiTersedia = Boolean(
+    koordinat &&
+      Number.isFinite(koordinat.akurasi) &&
+      koordinat.akurasi >= 0 &&
+      koordinat.akurasi < AKURASI_TIDAK_TERSEDIA_METER,
+  );
+
   const hasilRadius = useMemo(() => {
     if (!koordinat || !labData) return null;
     return apakahDalamRadiusLab(koordinat, labData);
   }, [koordinat, labData]);
+
   const jarakMeter = hasilRadius?.jarakMeter ?? null;
 
   const evaluasiLokasi = useMemo((): {
@@ -259,7 +330,7 @@ export default function PresensiPraktikanScreen() {
         jenis: 'lab_tidak_aktif',
         judul: 'Laboratorium belum ditentukan',
         pesan:
-          'Kelas ini belum memiliki laboratorium aktif. Hubungi asisten praktikum.',
+          'Kelas ini belum memiliki data laboratorium aktif di Firestore. Hubungi asprak atau aslab.',
       };
     }
 
@@ -268,7 +339,7 @@ export default function PresensiPraktikanScreen() {
         valid: false,
         jenis: 'lab_memuat',
         judul: 'Memuat data laboratorium',
-        pesan: 'Mengambil koordinat dan radius laboratorium dari Firestore...',
+        pesan: 'Mengambil titik koordinat dan radius laboratorium...',
       };
     }
 
@@ -276,7 +347,7 @@ export default function PresensiPraktikanScreen() {
       return {
         valid: false,
         jenis: 'lab_galat',
-        judul: 'Gagal memuat data lab',
+        judul: 'Gagal memuat data laboratorium',
         pesan: labError,
       };
     }
@@ -291,32 +362,13 @@ export default function PresensiPraktikanScreen() {
       };
     }
 
-    if (statusLokasi === 'memuat') {
-      return {
-        valid: false,
-        jenis: 'memuat',
-        judul: 'Memeriksa lokasi perangkat',
-        pesan: 'Sedang menyiapkan layanan lokasi dan membaca koordinat GPS...',
-      };
-    }
-
-    if (statusLokasi === 'menunggu_koordinat') {
-      return {
-        valid: false,
-        jenis: 'menunggu_koordinat',
-        judul: 'Menunggu koordinat GPS',
-        pesan:
-          'Koordinat perangkat belum tersedia. Pastikan berada di area dengan sinyal GPS baik atau aktifkan izin lokasi.',
-      };
-    }
-
     if (statusLokasi === 'izin_ditolak') {
       return {
         valid: false,
         jenis: 'izin_ditolak',
         judul: 'Izin lokasi ditolak',
         pesan:
-          'Presensi membutuhkan izin lokasi. Berikan izin atau aktifkan lewat Pengaturan perangkat.',
+          'Presensi mewajibkan akses lokasi perangkat. Tekan Beri Izin Lokasi atau ubah izin lewat Buka Pengaturan.',
       };
     }
 
@@ -326,7 +378,30 @@ export default function PresensiPraktikanScreen() {
         jenis: 'layanan_mati',
         judul: 'Layanan lokasi (GPS) mati',
         pesan:
-          'Nyalakan layanan lokasi di pengaturan perangkat, lalu kembali ke halaman ini atau tekan Coba Lagi.',
+          'Nyalakan GPS perangkat terlebih dahulu. Setelah dinyalakan dan kembali ke aplikasi, lokasi akan diperiksa ulang otomatis.',
+      };
+    }
+
+    if (statusLokasi === 'memuat') {
+      return {
+        valid: false,
+        jenis: 'memuat',
+        judul: memuatGpsLama
+          ? 'Pencarian sinyal GPS membutuhkan waktu lebih lama'
+          : 'Memeriksa lokasi perangkat',
+        pesan: memuatGpsLama
+          ? 'Koordinat belum terkunci. Pastikan kamu dekat jendela/area terbuka lalu tekan Muat Ulang GPS.'
+          : 'Sedang membaca titik koordinat dan akurasi GPS perangkat...',
+      };
+    }
+
+    if (statusLokasi === 'menunggu_koordinat') {
+      return {
+        valid: false,
+        jenis: 'menunggu_koordinat',
+        judul: 'Koordinat lokasi belum tersedia',
+        pesan:
+          'Titik GPS belum terbaca oleh perangkat. Tekan Aktifkan Lokasi atau Segarkan Lokasi di area dengan sinyal baik.',
       };
     }
 
@@ -334,9 +409,9 @@ export default function PresensiPraktikanScreen() {
       return {
         valid: false,
         jenis: 'galat_lokasi',
-        judul: 'Lokasi belum tersedia',
+        judul: 'Gagal membaca koordinat GPS',
         pesan:
-          'Tidak dapat membaca lokasi perangkat saat ini. Periksa GPS lalu tekan Coba Lagi.',
+          'Perangkat belum berhasil mendapatkan posisi saat ini. Pastikan GPS menyala lalu tekan Coba Lagi.',
       };
     }
 
@@ -346,7 +421,17 @@ export default function PresensiPraktikanScreen() {
         jenis: 'lokasi_mock',
         judul: 'Lokasi palsu terdeteksi',
         pesan:
-          'Matikan aplikasi lokasi palsu (mock location) agar presensi dapat diproses.',
+          'Matikan aplikasi lokasi palsu (mock location) terlebih dahulu agar presensi dapat diproses.',
+      };
+    }
+
+    if (!akurasiTersedia) {
+      return {
+        valid: false,
+        jenis: 'menunggu_koordinat',
+        judul: 'Menunggu akurasi GPS stabil',
+        pesan:
+          'Koordinat awal sudah masuk tetapi nilai akurasi GPS belum tersedia. Tunggu sesaat lalu tekan Segarkan Lokasi.',
       };
     }
 
@@ -355,7 +440,7 @@ export default function PresensiPraktikanScreen() {
         valid: false,
         jenis: 'akurasi_buruk',
         judul: 'Akurasi GPS belum memadai',
-        pesan: `Akurasi saat ini ±${Math.round(koordinat.akurasi)} m (maksimal ${BATAS_AKURASI_PRESENSI_METER} m). Pindah ke area yang lebih terbuka lalu segarkan lokasi.`,
+        pesan: `Akurasi saat ini ±${Math.round(koordinat.akurasi)} m (maksimal ${BATAS_AKURASI_PRESENSI_METER} m). Geser ke area yang lebih terbuka lalu segarkan lokasi.`,
       };
     }
 
@@ -363,33 +448,39 @@ export default function PresensiPraktikanScreen() {
       return {
         valid: false,
         jenis: 'menunggu_koordinat',
-        judul: 'Menghitung jarak ke lab',
-        pesan: 'Sedang menghitung jarak posisimu terhadap laboratorium.',
+        judul: 'Menghitung jarak ke laboratorium',
+        pesan: 'Sedang mencocokkan posisi perangkat terhadap titik laboratorium.',
       };
     }
 
     if (!hasilRadius.dalamRadius) {
+      const selisih = Math.max(
+        1,
+        Math.round(hasilRadius.jarakMeter - labData.radiusMeter),
+      );
       return {
         valid: false,
         jenis: 'di_luar_radius',
-        judul: 'Di luar radius laboratorium',
-        pesan: `Jarakmu saat ini ${formatMeter(hasilRadius.jarakMeter)}, melebihi radius ${labData.radiusMeter} m dari ${labData.nama}.`,
+        judul: 'Posisi di luar radius laboratorium',
+        pesan: `Jarakmu ${formatMeter(hasilRadius.jarakMeter)} dari ${labData.nama} (melebihi batas ${labData.radiusMeter} m sejauh ${formatMeter(selisih)}, akurasi ±${Math.round(koordinat.akurasi)} m).`,
       };
     }
 
     return {
       valid: true,
       jenis: 'siap_valid',
-      judul: 'Lokasi sesuai radius laboratorium',
-      pesan: `Kamu berada dalam radius ${labData.radiusMeter} m dari ${labData.nama}.`,
+      judul: 'Lokasi di dalam radius laboratorium',
+      pesan: `Jarakmu ${formatMeter(hasilRadius.jarakMeter)} dari ${labData.nama} (batas radius ${labData.radiusMeter} m, akurasi ±${Math.round(koordinat.akurasi)} m).`,
     };
   }, [
+    akurasiTersedia,
     hasilRadius,
     koordinat,
     labData,
     labError,
     labIdAktif,
     labLoading,
+    memuatGpsLama,
     statusLokasi,
   ]);
 
@@ -401,7 +492,7 @@ export default function PresensiPraktikanScreen() {
         `/praktikan/detail-sesi?sesiId=${encodeURIComponent(sesiAktif.id)}` as Href,
       );
     } else {
-      router.replace('/praktikan/jadwal' as Href);
+      router.replace('/praktikan/beranda' as Href);
     }
   }, [sesiAktif]);
 
@@ -415,7 +506,7 @@ export default function PresensiPraktikanScreen() {
   };
 
   const handleKirimPresensi = async (kodeOverride?: string) => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !currentUser.id) {
       setAlasanInfoModal('belum_login');
       return;
     }
@@ -442,12 +533,12 @@ export default function PresensiPraktikanScreen() {
       setAlasanInfoModal('lab_tidak_aktif');
       return;
     }
-    if (!koordinat || statusLokasi !== 'siap') {
+    if (!koordinat || statusLokasi !== 'siap' || !akurasiTersedia) {
       setFormState((prev) => ({
         sesiKey: sesiKeyAktif,
         kode: prev.sesiKey === sesiKeyAktif ? prev.kode : '',
         pesanErrorInput:
-          'Lokasi perangkat belum siap. Pastikan GPS aktif lalu segarkan lokasi.',
+          'Koordinat lokasi perangkat belum siap. Pastikan GPS aktif lalu segarkan lokasi.',
       }));
       return;
     }
@@ -477,6 +568,7 @@ export default function PresensiPraktikanScreen() {
       if (!hasil.ok) {
         if (hasil.reason === 'gagal_jaringan') {
           setPesanJaringan(hasil.pesan);
+          return;
         }
         if (
           hasil.reason === 'kode_kosong' ||
@@ -528,6 +620,53 @@ export default function PresensiPraktikanScreen() {
     }
   };
 
+  const pesanErrorStoreBersih = useMemo(
+    () => bersihkanPesanJaringan(error),
+    [error],
+  );
+
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <View style={styles.headerRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Kembali"
+            onPress={kembaliKeDetail}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.backButtonText}>Kembali</Text>
+          </Pressable>
+          <Text style={styles.headerTitle}>Presensi Praktikum</Text>
+        </View>
+
+        <View style={styles.emptyContainer}>
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Akun Belum Masuk</Text>
+            <Text style={styles.emptyBody}>
+              Silakan masuk menggunakan akun Praktikan terlebih dahulu sebelum
+              mencatat kehadiran.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.replace('/login' as Href)}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                styles.fullWidthButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.primaryButtonText}>Ke Halaman Masuk</Text>
+            </Pressable>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (isLoading && !sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -541,9 +680,9 @@ export default function PresensiPraktikanScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.backButtonText}>{'<-'} Kembali</Text>
+            <Text style={styles.backButtonText}>Kembali</Text>
           </Pressable>
-          <Text style={styles.headerTitle}>Presensi</Text>
+          <Text style={styles.headerTitle}>Presensi Praktikum</Text>
         </View>
 
         <View style={styles.emptyContainer}>
@@ -551,7 +690,7 @@ export default function PresensiPraktikanScreen() {
             <ActivityIndicator size="small" color={colors.primary} />
             <Text style={styles.emptyTitle}>Memuat halaman presensi...</Text>
             <Text style={styles.emptyBody}>
-              Menyinkronkan data sesi dan lokasi laboratorium dari Cloud
+              Menyinkronkan data sesi dan titik laboratorium dari Cloud
               Firestore.
             </Text>
           </View>
@@ -573,16 +712,16 @@ export default function PresensiPraktikanScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.backButtonText}>{'<-'} Kembali</Text>
+            <Text style={styles.backButtonText}>Kembali</Text>
           </Pressable>
-          <Text style={styles.headerTitle}>Presensi</Text>
+          <Text style={styles.headerTitle}>Presensi Praktikum</Text>
         </View>
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Sesi tidak ditemukan</Text>
             <Text style={styles.emptyBody}>
-              {error ??
+              {pesanErrorStoreBersih ??
                 'Data sesi praktikum yang kamu pilih tidak tersedia atau bukan bagian dari kelasmu.'}
             </Text>
             <Pressable
@@ -590,6 +729,7 @@ export default function PresensiPraktikanScreen() {
               onPress={muatUlangData}
               style={({ pressed }) => [
                 styles.secondaryButton,
+                styles.fullWidthButton,
                 pressed && styles.pressed,
               ]}
             >
@@ -600,6 +740,7 @@ export default function PresensiPraktikanScreen() {
               onPress={kembaliKeDetail}
               style={({ pressed }) => [
                 styles.primaryButton,
+                styles.fullWidthButton,
                 pressed && styles.pressed,
               ]}
             >
@@ -625,7 +766,7 @@ export default function PresensiPraktikanScreen() {
   const tombolKirimNonaktif =
     !sesiBisaPresensi || !evaluasiLokasi.valid || sedangMengirim;
 
-  const pesanOfflineAktif = pesanJaringan ?? error ?? labError;
+  const pesanOfflineAktif = pesanJaringan ?? pesanErrorStoreBersih ?? labError;
 
   const handleCobaLagiJaringan = () => {
     setPesanJaringan(null);
@@ -633,6 +774,35 @@ export default function PresensiPraktikanScreen() {
     muatUlangData();
     void segarkan();
   };
+
+  const subJarak =
+    jarakMeter === null || !labData
+      ? 'Menunggu titik GPS'
+      : hasilRadius?.dalamRadius
+        ? 'Dalam batas radius'
+        : `+${formatMeter(Math.max(1, jarakMeter - labData.radiusMeter))} di luar`;
+
+  const subRadius = labData ? labData.nama : sesiAktif.lab;
+
+  const nilaiAkurasiTeks = akurasiTersedia && koordinat
+    ? `±${Math.round(koordinat.akurasi)} m`
+    : koordinat
+      ? 'Menunggu'
+      : '-';
+
+  const akurasiMelebihiBatas = Boolean(
+    akurasiTersedia &&
+      koordinat &&
+      koordinat.akurasi > BATAS_AKURASI_PRESENSI_METER,
+  );
+
+  const subAkurasi = !koordinat
+    ? 'Belum terbaca'
+    : !akurasiTersedia
+      ? 'Menunggu sinyal'
+      : akurasiMelebihiBatas
+        ? `Melebihi ${BATAS_AKURASI_PRESENSI_METER} m`
+        : `Maks. ${BATAS_AKURASI_PRESENSI_METER} m`;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -650,7 +820,7 @@ export default function PresensiPraktikanScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.backButtonText}>{'<-'} Kembali</Text>
+            <Text style={styles.backButtonText}>Kembali</Text>
           </Pressable>
           <Text style={styles.headerTitle}>Presensi Praktikum</Text>
         </View>
@@ -664,12 +834,11 @@ export default function PresensiPraktikanScreen() {
           {pesanOfflineAktif ? (
             <BannerJaringanOffline
               pesan={pesanOfflineAktif}
-              sedangMemuat={isLoading}
+              sedangMemuat={isLoading || sedangMengirim}
               onCobaLagi={handleCobaLagiJaringan}
             />
           ) : null}
 
-          {/* Kartu Info & Status Sesi */}
           <View style={styles.card}>
             <View style={styles.cardTopRow}>
               <View style={styles.titleColumn}>
@@ -678,7 +847,7 @@ export default function PresensiPraktikanScreen() {
                   Pertemuan {sesiAktif.pertemuanKe} · Kelas {sesiAktif.kelas}
                 </Text>
               </View>
-              <StatusBadge status={sesiAktif.status} />
+              <StatusBadgeSesi status={sesiAktif.status} />
             </View>
 
             <View style={styles.divider} />
@@ -689,19 +858,8 @@ export default function PresensiPraktikanScreen() {
                 value={labData?.nama ?? sesiAktif.lab}
               />
               <InfoRow
-                label="Tanggal"
-                value={formatTanggalIndonesia(sesiAktif.tanggal)}
-              />
-              <InfoRow
-                label="Waktu"
-                value={formatRentangJam(
-                  sesiAktif.jamMulai,
-                  sesiAktif.jamSelesai,
-                )}
-              />
-              <InfoRow
-                label="Status Sesi"
-                value={LABEL_STATUS[sesiAktif.status]}
+                label="Jadwal"
+                value={`${formatTanggalIndonesia(sesiAktif.tanggal)} · ${formatRentangJam(sesiAktif.jamMulai, sesiAktif.jamSelesai)}`}
               />
             </View>
 
@@ -709,22 +867,21 @@ export default function PresensiPraktikanScreen() {
               <View style={styles.attendedBox}>
                 <Text style={styles.attendedTitle}>Sudah Presensi</Text>
                 <Text style={styles.attendedSub}>
-                  Kehadiranmu tercatat pukul {jamHadir} WIB.
+                  Kehadiranmu telah tercatat pukul {jamHadir} WIB.
                 </Text>
               </View>
             ) : null}
 
             {izinDiterima && !sudahPresensi ? (
               <View style={styles.attendedBox}>
-                <Text style={styles.attendedTitle}>Izin Diterima</Text>
+                <Text style={styles.attendedTitle}>Izin Disetujui</Text>
                 <Text style={styles.attendedSub}>
-                  Pengajuan izin kamu pada sesi ini sudah disetujui asisten.
+                  Pengajuan izin pada sesi ini telah disetujui asprak.
                 </Text>
               </View>
             ) : null}
           </View>
 
-          {/* Kartu Hasil Pemeriksaan Lokasi */}
           <View style={styles.card}>
             <View style={styles.locationHeaderRow}>
               <Text style={styles.sectionTitle}>Pemeriksaan Lokasi</Text>
@@ -742,47 +899,87 @@ export default function PresensiPraktikanScreen() {
               </View>
             </View>
 
-            <BannerKondisiPresensi
-              jenis={evaluasiLokasi.jenis}
-              judul={evaluasiLokasi.judul}
-              pesan={evaluasiLokasi.pesan}
-              statusLokasi={statusLokasi}
-              onMintaIzin={() => void mintaIzin()}
-              onSegarkan={() => {
-                setPesanJaringan(null);
-                void segarkan();
-              }}
-            />
-
             <View style={styles.metricsRow}>
-              <View style={styles.metricBox}>
-                <Text style={styles.metricLabel}>Jarak ke Lab</Text>
-                <Text style={styles.metricValue}>
+              <View
+                style={[
+                  styles.metricBox,
+                  hasilRadius && !hasilRadius.dalamRadius && styles.metricBoxAlert,
+                  hasilRadius?.dalamRadius && styles.metricBoxValid,
+                ]}
+              >
+                <Text style={styles.metricLabel}>Jarak Anda</Text>
+                <Text
+                  style={[
+                    styles.metricValue,
+                    hasilRadius &&
+                      !hasilRadius.dalamRadius &&
+                      styles.metricValueAlert,
+                  ]}
+                >
                   {jarakMeter !== null ? formatMeter(jarakMeter) : '-'}
                 </Text>
+                <Text style={styles.metricSub} numberOfLines={1}>
+                  {subJarak}
+                </Text>
               </View>
+
               <View style={styles.metricBox}>
                 <Text style={styles.metricLabel}>Radius Lab</Text>
                 <Text style={styles.metricValue}>
                   {labData ? `${labData.radiusMeter} m` : '-'}
                 </Text>
+                <Text style={styles.metricSub} numberOfLines={1}>
+                  {subRadius}
+                </Text>
               </View>
-              <View style={styles.metricBox}>
+
+              <View
+                style={[
+                  styles.metricBox,
+                  akurasiMelebihiBatas && styles.metricBoxAlert,
+                ]}
+              >
                 <Text style={styles.metricLabel}>Akurasi GPS</Text>
-                <Text style={styles.metricValue}>
-                  {koordinat && Number.isFinite(koordinat.akurasi)
-                    ? `±${Math.round(koordinat.akurasi)} m`
-                    : '-'}
+                <Text
+                  style={[
+                    styles.metricValue,
+                    akurasiMelebihiBatas && styles.metricValueAlert,
+                  ]}
+                >
+                  {nilaiAkurasiTeks}
+                </Text>
+                <Text style={styles.metricSub} numberOfLines={1}>
+                  {subAkurasi}
                 </Text>
               </View>
             </View>
+
+            <BannerKondisiPresensi
+              jenis={evaluasiLokasi.jenis}
+              judul={evaluasiLokasi.judul}
+              pesan={evaluasiLokasi.pesan}
+              statusLokasi={statusLokasi}
+              izinkanSegarkanSaatMemuat={memuatGpsLama}
+              onMintaIzin={() => {
+                setPesanJaringan(null);
+                void mintaIzin();
+              }}
+              onSegarkan={() => {
+                setPesanJaringan(null);
+                if (statusLokasi === 'memuat') {
+                  void mintaIzin();
+                } else {
+                  void segarkan();
+                }
+              }}
+            />
           </View>
 
-          {/* Form Input Kode 4 Digit */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Kode Presensi 4 Digit</Text>
             <Text style={styles.sectionSub}>
-              Masukkan 4 digit kode yang dibagikan asisten saat sesi dibuka.
+              Masukkan 4 digit kode dari asprak atau pindai QR sesi di ruang
+              laboratorium.
             </Text>
 
             <TextInput
@@ -802,7 +999,9 @@ export default function PresensiPraktikanScreen() {
             />
 
             {pesanErrorInput ? (
-              <Text style={styles.errorText}>{pesanErrorInput}</Text>
+              <Text style={styles.errorText} accessibilityRole="alert">
+                {pesanErrorInput}
+              </Text>
             ) : null}
 
             <Pressable
@@ -818,7 +1017,7 @@ export default function PresensiPraktikanScreen() {
               ]}
             >
               {sedangMengirim ? (
-                <ActivityIndicator color={colors.bg} />
+                <ActivityIndicator color={colors.surface} />
               ) : (
                 <Text
                   style={[
@@ -829,7 +1028,7 @@ export default function PresensiPraktikanScreen() {
                   {sudahPresensi
                     ? 'Sudah Presensi'
                     : izinDiterima
-                      ? 'Izin Diterima'
+                      ? 'Izin Disetujui'
                       : sesiAktif.status === 'belum_dibuka'
                         ? 'Sesi Belum Dibuka'
                         : sesiAktif.status === 'ditutup'
@@ -860,9 +1059,14 @@ export default function PresensiPraktikanScreen() {
               <Ionicons
                 name="qr-code-outline"
                 size={18}
-                color={colors.text}
+                color={tombolKirimNonaktif ? colors.textMuted : colors.text}
               />
-              <Text style={styles.secondaryButtonText}>
+              <Text
+                style={[
+                  styles.secondaryButtonText,
+                  tombolKirimNonaktif && styles.disabledButtonText,
+                ]}
+              >
                 Pindai QR Presensi
               </Text>
             </Pressable>
@@ -917,7 +1121,7 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 12,
@@ -926,29 +1130,33 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   backButton: {
+    minHeight: 44,
     paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backButtonText: {
     color: colors.text,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   headerTitle: {
     color: colors.text,
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: '800',
+    flex: 1,
   },
   scrollArea: {
     flex: 1,
   },
   scrollContent: {
     padding: 18,
-    gap: 16,
+    gap: 14,
     paddingBottom: 32,
   },
   card: {
@@ -1006,7 +1214,7 @@ const styles = StyleSheet.create({
   },
   attendedBox: {
     backgroundColor: colors.highlight,
-    borderColor: colors.border,
+    borderColor: colors.text,
     borderWidth: 1,
     borderRadius: 14,
     padding: 12,
@@ -1043,46 +1251,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.text,
   },
   locationStatusPillOk: {
     backgroundColor: colors.highlight,
   },
   locationStatusPillWarn: {
     backgroundColor: colors.bg,
+    borderColor: colors.border,
   },
   locationStatusPillText: {
     color: colors.text,
     fontSize: 11,
     fontWeight: '800',
-  },
-  locationBanner: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    gap: 4,
-  },
-  locationBannerOk: {
-    backgroundColor: colors.highlight,
-  },
-  locationBannerWarn: {
-    backgroundColor: colors.bg,
-  },
-  locationBannerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  locationBannerTitle: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  locationBannerBody: {
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
   },
   metricsRow: {
     flexDirection: 'row',
@@ -1095,29 +1276,35 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     padding: 10,
-    gap: 4,
+    gap: 3,
+  },
+  metricBoxValid: {
+    borderColor: colors.text,
+  },
+  metricBoxAlert: {
+    borderColor: colors.primary,
   },
   metricLabel: {
     color: colors.textMuted,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   metricValue: {
     color: colors.text,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
   },
-  locationActionsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+  metricValueAlert: {
+    color: colors.primary,
   },
-  flexButton: {
-    flexGrow: 1,
+  metricSub: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '600',
   },
   codeInput: {
     backgroundColor: colors.bg,
-    borderColor: colors.border,
+    borderColor: colors.text,
     borderWidth: 1.5,
     borderRadius: 14,
     minHeight: 54,
@@ -1132,7 +1319,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   codeInputDisabled: {
-    opacity: 0.55,
+    opacity: 0.5,
   },
   errorText: {
     color: colors.primary,
@@ -1149,15 +1336,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   primaryButtonText: {
-    color: colors.bg,
+    color: colors.surface,
     fontSize: 15,
     fontWeight: '800',
   },
   secondaryButton: {
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: 12,
     backgroundColor: colors.bg,
-    borderColor: colors.border,
+    borderColor: colors.text,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1168,6 +1355,9 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 13,
     fontWeight: '700',
+  },
+  fullWidthButton: {
+    alignSelf: 'stretch',
   },
   qrDividerRow: {
     flexDirection: 'row',
@@ -1188,7 +1378,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: 14,
     backgroundColor: colors.bg,
-    borderColor: colors.border,
+    borderColor: colors.text,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1198,31 +1388,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   disabledButton: {
-    opacity: 0.45,
+    backgroundColor: colors.border,
+    borderColor: colors.border,
   },
   disabledButtonText: {
-    color: colors.bg,
+    color: colors.textMuted,
   },
   pressed: {
     opacity: 0.85,
-  },
-  errorBanner: {
-    backgroundColor: colors.surface,
-    borderColor: colors.primary,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-    gap: 8,
-  },
-  errorBannerTitle: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  errorBannerBody: {
-    color: colors.text,
-    fontSize: 13,
-    lineHeight: 19,
   },
   emptyContainer: {
     flex: 1,

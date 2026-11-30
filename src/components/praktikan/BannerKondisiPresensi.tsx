@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -29,6 +30,7 @@ export interface BannerKondisiPresensiProps {
   judul: string;
   pesan: string;
   statusLokasi: StatusLokasi;
+  izinkanSegarkanSaatMemuat?: boolean;
   onMintaIzin: () => void;
   onSegarkan: () => void;
   onBukaPengaturan?: () => void;
@@ -40,7 +42,13 @@ export interface BannerJaringanProps {
   onCobaLagi: () => void;
 }
 
-function bukaPengaturanPerangkat() {
+function bukaPengaturanSesuaiKondisi(statusLokasi: StatusLokasi) {
+  if (Platform.OS === 'android' && statusLokasi === 'layanan_mati') {
+    void Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS').catch(
+      () => Linking.openSettings(),
+    );
+    return;
+  }
   void Linking.openSettings();
 }
 
@@ -69,6 +77,7 @@ export function BannerJaringanOffline({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Coba lagi hubungkan jaringan"
+          accessibilityState={{ disabled: sedangMemuat }}
           disabled={sedangMemuat}
           onPress={onCobaLagi}
           style={({ pressed }) => [
@@ -94,9 +103,10 @@ export default function BannerKondisiPresensi({
   judul,
   pesan,
   statusLokasi,
+  izinkanSegarkanSaatMemuat = false,
   onMintaIzin,
   onSegarkan,
-  onBukaPengaturan = bukaPengaturanPerangkat,
+  onBukaPengaturan,
 }: BannerKondisiPresensiProps) {
   const sedangMenunggu =
     jenis === 'memuat' ||
@@ -126,6 +136,16 @@ export default function BannerKondisiPresensi({
     statusLokasi === 'izin_ditolak' || statusLokasi === 'menunggu_koordinat';
   const tampilkanTombolPengaturan =
     statusLokasi === 'izin_ditolak' || statusLokasi === 'layanan_mati';
+  const tombolSegarkanNonaktif =
+    statusLokasi === 'memuat' && !izinkanSegarkanSaatMemuat;
+
+  const handlePengaturan = () => {
+    if (onBukaPengaturan) {
+      onBukaPengaturan();
+      return;
+    }
+    bukaPengaturanSesuaiKondisi(statusLokasi);
+  };
 
   return (
     <View
@@ -171,6 +191,11 @@ export default function BannerKondisiPresensi({
         {tampilkanTombolIzin ? (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={
+              statusLokasi === 'izin_ditolak'
+                ? 'Beri Izin Lokasi'
+                : 'Aktifkan Lokasi'
+            }
             onPress={onMintaIzin}
             style={({ pressed }) => [
               styles.button,
@@ -189,34 +214,47 @@ export default function BannerKondisiPresensi({
         {tampilkanTombolPengaturan ? (
           <Pressable
             accessibilityRole="button"
-            onPress={onBukaPengaturan}
+            accessibilityLabel={
+              statusLokasi === 'layanan_mati'
+                ? 'Buka Pengaturan Lokasi GPS'
+                : 'Buka Pengaturan Aplikasi'
+            }
+            onPress={handlePengaturan}
             style={({ pressed }) => [
               styles.button,
               styles.buttonSecondary,
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.buttonSecondaryText}>Buka Pengaturan</Text>
+            <Text style={styles.buttonSecondaryText}>
+              {statusLokasi === 'layanan_mati'
+                ? 'Nyalakan GPS'
+                : 'Buka Pengaturan'}
+            </Text>
           </Pressable>
         ) : null}
 
         <Pressable
           accessibilityRole="button"
-          disabled={statusLokasi === 'memuat'}
+          accessibilityLabel="Segarkan pembacaan lokasi"
+          accessibilityState={{ disabled: tombolSegarkanNonaktif }}
+          disabled={tombolSegarkanNonaktif}
           onPress={onSegarkan}
           style={({ pressed }) => [
             styles.button,
             styles.buttonSecondary,
-            statusLokasi === 'memuat' && styles.buttonDisabled,
-            pressed && statusLokasi !== 'memuat' && styles.pressed,
+            tombolSegarkanNonaktif && styles.buttonDisabled,
+            pressed && !tombolSegarkanNonaktif && styles.pressed,
           ]}
         >
           <Text style={styles.buttonSecondaryText}>
-            {statusLokasi === 'memuat'
+            {tombolSegarkanNonaktif
               ? 'Memeriksa...'
-              : statusLokasi === 'layanan_mati' || statusLokasi === 'galat'
-                ? 'Coba Lagi'
-                : 'Segarkan Lokasi'}
+              : statusLokasi === 'memuat'
+                ? 'Muat Ulang GPS'
+                : statusLokasi === 'layanan_mati' || statusLokasi === 'galat'
+                  ? 'Coba Lagi'
+                  : 'Segarkan Lokasi'}
           </Text>
         </Pressable>
       </View>
@@ -233,7 +271,7 @@ const styles = StyleSheet.create({
   },
   bannerValid: {
     backgroundColor: colors.highlight,
-    borderColor: colors.border,
+    borderColor: colors.text,
   },
   bannerNeutral: {
     backgroundColor: colors.bg,
@@ -258,7 +296,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   body: {
-    color: colors.textMuted,
+    color: colors.text,
     fontSize: 13,
     lineHeight: 19,
   },
@@ -270,25 +308,25 @@ const styles = StyleSheet.create({
   },
   button: {
     flexGrow: 1,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
   buttonPrimary: {
     backgroundColor: colors.primary,
   },
   buttonPrimaryText: {
-    color: colors.bg,
+    color: colors.surface,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   buttonSecondary: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.text,
   },
   buttonSecondaryText: {
     color: colors.text,
