@@ -37,7 +37,6 @@ const WARNA = {
   soft: "#F5F8F6",
 };
 
-
 type PraktikumData = Pick<
   PraktikumDoc,
   | "nama"
@@ -106,7 +105,9 @@ function errorMessage(error: unknown) {
   return `Operasi Firestore gagal (${code}).`;
 }
 
+// --------------------------------------------------
 // COMPONENT: TOMBOL
+// --------------------------------------------------
 
 function Tombol({
   label,
@@ -152,7 +153,10 @@ function Tombol({
   );
 }
 
+// --------------------------------------------------
 // COMPONENT: FIELD
+// --------------------------------------------------
+
 function Field({
   label,
   value,
@@ -189,7 +193,10 @@ function Field({
   );
 }
 
+// --------------------------------------------------
 // COMPONENT: FILTER CHIPS
+// --------------------------------------------------
+
 function FilterChips({
   selected,
   onSelect,
@@ -229,7 +236,10 @@ function FilterChips({
   );
 }
 
+// --------------------------------------------------
 // COMPONENT: STATUS BADGE
+// --------------------------------------------------
+
 function StatusBadge({
   aktif,
 }: {
@@ -254,15 +264,20 @@ function StatusBadge({
   );
 }
 
+// --------------------------------------------------
 // COMPONENT: RECORD CARD
+// --------------------------------------------------
+
 function RecordCard({
   item,
   onEdit,
   onToggle,
+  onExport,
 }: {
   item: PraktikumData;
   onEdit: () => void;
   onToggle: () => void;
+  onExport: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -294,6 +309,7 @@ function RecordCard({
         </View>
       </View>
 
+      {/* TOMBOL AKSI */}
       <View style={styles.cardActions}>
         <View style={styles.actionButton}>
           <Tombol
@@ -311,11 +327,23 @@ function RecordCard({
           />
         </View>
       </View>
+
+      {/* TOMBOL EKSPOR CSV */}
+      <View style={styles.exportAction}>
+        <Tombol
+          label="Ekspor Data CSV"
+          variant="outline"
+          onPress={onExport}
+        />
+      </View>
     </View>
   );
 }
 
+// --------------------------------------------------
 // COMPONENT: EMPTY STATE
+// --------------------------------------------------
+
 function EmptyState({
   title,
   description,
@@ -336,7 +364,10 @@ function EmptyState({
   );
 }
 
+// --------------------------------------------------
 // MAIN SCREEN
+// --------------------------------------------------
+
 export default function PraktikumScreen() {
   const { user, role } = useAuth();
   const uid = user?.uid;
@@ -428,7 +459,6 @@ export default function PraktikumScreen() {
 
   const activeCount = praktikum.filter((item) => item.aktif).length;
 
-  
   // FORM HANDLERS
   function updateDraft(field: keyof Draft, value: string) {
     setDraft((current) => ({
@@ -467,10 +497,18 @@ export default function PraktikumScreen() {
     setFormError("");
   }
 
- 
-  // SAVE PRAKTIKUM
- 
+  // NAVIGASI EKSPOR CSV
+  function handleExport(item: PraktikumData) {
+    router.push({
+      pathname: "/aslab/export-csv",
+      params: {
+        praktikumId: item.id,
+        praktikumNama: item.nama,
+      },
+    });
+  }
 
+  // SAVE PRAKTIKUM
   async function savePraktikum() {
     if (!uid) {
       setFormError("Sesi login tidak ditemukan.");
@@ -547,10 +585,7 @@ export default function PraktikumScreen() {
     }
   }
 
- 
   // AKTIFKAN / NONAKTIFKAN
- 
-
   function prepareToggle(item: PraktikumData) {
     setConfirmError("");
     setPendingAction({
@@ -590,10 +625,7 @@ export default function PraktikumScreen() {
     }
   }
 
- 
   // RENDER: AKSES
- 
-
   if (role !== "aslab") {
     return (
       <SafeAreaView
@@ -613,10 +645,7 @@ export default function PraktikumScreen() {
     );
   }
 
- 
   // RENDER
- 
-
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
@@ -627,7 +656,6 @@ export default function PraktikumScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* HEADER */}
-
         <Pressable
           accessibilityRole="button"
           onPress={() => router.back()}
@@ -651,7 +679,6 @@ export default function PraktikumScreen() {
         </View>
 
         {/* ERROR */}
-
         {!!error && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{error}</Text>
@@ -659,7 +686,6 @@ export default function PraktikumScreen() {
         )}
 
         {/* FEEDBACK */}
-
         {!!feedback && (
           <View style={styles.feedbackBanner}>
             <Text style={styles.feedbackText}>{feedback}</Text>
@@ -667,7 +693,6 @@ export default function PraktikumScreen() {
         )}
 
         {/* SUMMARY */}
-
         <View style={styles.summaryCard}>
           <View style={styles.summaryCopy}>
             <Text style={styles.summaryLabel}>
@@ -685,7 +710,6 @@ export default function PraktikumScreen() {
         </View>
 
         {/* DAFTAR PRAKTIKUM */}
-
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeading}>
@@ -713,7 +737,6 @@ export default function PraktikumScreen() {
           </View>
 
           {/* SEARCH */}
-
           <TextInput
             accessibilityLabel="Cari praktikum"
             value={search}
@@ -724,14 +747,12 @@ export default function PraktikumScreen() {
           />
 
           {/* FILTER */}
-
           <FilterChips
             selected={filter}
             onSelect={setFilter}
           />
 
           {/* DATA */}
-
           {loading ? (
             <View style={styles.state}>
               <ActivityIndicator color={WARNA.primary} />
@@ -747,6 +768,7 @@ export default function PraktikumScreen() {
                 item={item}
                 onEdit={() => openForm(item.id)}
                 onToggle={() => prepareToggle(item)}
+                onExport={() => handleExport(item)}
               />
             ))
           ) : (
@@ -762,10 +784,7 @@ export default function PraktikumScreen() {
         </View>
       </ScrollView>
 
-      {/* ==========================================
-          MODAL FORM PRAKTIKUM
-      ========================================== */}
-
+      {/* MODAL FORM PRAKTIKUM */}
       <Modal
         visible={formOpen}
         transparent
@@ -856,10 +875,7 @@ export default function PraktikumScreen() {
         </View>
       </Modal>
 
-      {/* ==========================================
-          MODAL KONFIRMASI AKTIF/NONAKTIF
-      ========================================== */}
-
+      {/* MODAL KONFIRMASI AKTIF/NONAKTIF */}
       <Modal
         visible={!!pendingAction}
         transparent
@@ -943,7 +959,6 @@ const styles = StyleSheet.create({
   },
 
   // HEADER
-
   backButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -987,7 +1002,6 @@ const styles = StyleSheet.create({
   },
 
   // SECTION
-
   section: {
     gap: 14,
   },
@@ -1017,7 +1031,6 @@ const styles = StyleSheet.create({
   },
 
   // SUMMARY
-
   summaryCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -1053,7 +1066,6 @@ const styles = StyleSheet.create({
   },
 
   // ADD BUTTON
-
   addButton: {
     backgroundColor: WARNA.primary,
     borderRadius: 11,
@@ -1068,7 +1080,6 @@ const styles = StyleSheet.create({
   },
 
   // INPUT
-
   input: {
     minHeight: 46,
     borderWidth: 1,
@@ -1081,7 +1092,6 @@ const styles = StyleSheet.create({
   },
 
   // FILTER
-
   filterContainer: {
     flexDirection: "row",
     padding: 5,
@@ -1114,7 +1124,6 @@ const styles = StyleSheet.create({
   },
 
   // CARD
-
   card: {
     padding: 17,
     borderRadius: 16,
@@ -1148,7 +1157,6 @@ const styles = StyleSheet.create({
   },
 
   // BADGE
-
   badge: {
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -1177,7 +1185,6 @@ const styles = StyleSheet.create({
   },
 
   // CARD INFO
-
   infoContainer: {
     flexDirection: "row",
     gap: 30,
@@ -1205,7 +1212,6 @@ const styles = StyleSheet.create({
   },
 
   // CARD ACTIONS
-
   cardActions: {
     flexDirection: "row",
     gap: 9,
@@ -1215,12 +1221,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  exportAction: {
+    width: "100%",
+  },
+
   disabledButton: {
     opacity: 0.5,
   },
 
   // EMPTY STATE
-
   state: {
     alignItems: "center",
     justifyContent: "center",
@@ -1259,7 +1268,6 @@ const styles = StyleSheet.create({
   },
 
   // ERROR DAN FEEDBACK
-
   errorBanner: {
     padding: 13,
     borderRadius: 11,
@@ -1288,7 +1296,6 @@ const styles = StyleSheet.create({
   },
 
   // MODAL
-
   overlay: {
     flex: 1,
     justifyContent: "center",

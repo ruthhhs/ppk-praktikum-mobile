@@ -503,6 +503,23 @@ export default function DetailKelasScreen({
           </View>
         </View>
 
+        <Pressable
+        style={styles.jadwalButton}
+        onPress={() =>
+            router.push({
+            pathname: "/aslab/jadwal-kelas",
+            params: {
+                kelasId,
+                kelasNama,
+            },
+            })
+        }
+        >
+        <Text style={styles.jadwalButtonText}>
+            Kelola Jadwal Kelas
+        </Text>
+        </Pressable>
+
         {/* TAB */}
         <View style={styles.tabContainer}>
           <Pressable
@@ -1024,7 +1041,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
-  },
+    },
+ jadwalButton: {
+    backgroundColor: "#6B3F35",
+    padding: 13,
+    borderRadius: 10,
+    alignItems: "center",
+    marginVertical: 12,
+    },
+ jadwalButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 14,
+    },
 
   backText: {
     fontSize: 30,
