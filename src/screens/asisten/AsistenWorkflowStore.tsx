@@ -31,6 +31,7 @@ import {
   bukaSesiDanNonaktifkanJadwal,
   tutupSesiDanNonaktifkanJadwal,
 } from "../../services/firebase/sesiJadwal";
+import { kirimNotifikasi } from "../../services/backend";
 
 export type SesiAsisten = {
   id: string;
@@ -117,7 +118,7 @@ type AsistenWorkflowStoreValue = {
     id: string,
     keputusan: "diterima" | "ditolak",
   ) => Promise<Result>;
-    jadwalSiap: JadwalSiap[];
+  jadwalSiap: JadwalSiap[];
   bukaSesiDariJadwal: (
     jadwalId: string,
     kode: string,
@@ -551,14 +552,17 @@ export function AsistenWorkflowStoreProvider({
     return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [pengajuanMap]);
 
-  function requireAssistant(): Result | null {
+  function requireAsisten(): Result | null {
     return currentUser?.role === "asisten"
       ? null
-      : { success: false, message: "Aksi ini hanya tersedia untuk Asisten." };
+      : {
+          success: false,
+          message: "Aksi ini hanya tersedia untuk Asisten.",
+        };
   }
 
   async function simpanSesi(draft: DraftSesi, id?: string): Promise<Result> {
-    const authError = requireAssistant();
+    const authError = requireAsisten();
     if (authError) return authError;
 
     if (!draft.praktikum.trim() || !draft.kelas.trim() || !draft.lab.trim()) {
@@ -631,7 +635,7 @@ export function AsistenWorkflowStoreProvider({
 
   // "Hapus" = arsipkan (aktif:false). Rules melarang delete pada sesi dan kodePresensi.
   async function hapusSesi(id: string): Promise<Result> {
-    const authError = requireAssistant();
+    const authError = requireAsisten();
     if (authError) return authError;
 
     const item = sesi.find((entry) => entry.id === id);
@@ -680,7 +684,7 @@ export function AsistenWorkflowStoreProvider({
     kode: string,
     catatan?: string,
   ): Promise<Result> {
-    const authError = requireAssistant();
+    const authError = requireAsisten();
     if (authError) return authError;
 
     if (!/^\d{4}$/.test(kode)) {
@@ -707,6 +711,13 @@ export function AsistenWorkflowStoreProvider({
         catatan: catatan?.trim() || item.catatan || "",
       });
 
+      // Perubahan sesi di Firestore adalah transaksi utama.
+      // Kegagalan notifikasi tidak boleh membuat operasi sesi dianggap gagal.
+      try {
+        await kirimNotifikasi("sesi_dibuka", id);
+      } catch (notificationError) {
+        console.warn("Sesi berhasil dibuka, tetapi notifikasi gagal dikirim:", notificationError);
+      }
       setKodePresensiMap((prev) => ({ ...prev, [id]: kode.trim() }));
 
       return { success: true, message: "Sesi berhasil dibuka." };
@@ -719,7 +730,7 @@ export function AsistenWorkflowStoreProvider({
   }
 
   async function tutup(id: string): Promise<Result> {
-    const authError = requireAssistant();
+    const authError = requireAsisten();
     if (authError) return authError;
 
     const item = sesi.find((entry) => entry.id === id);
@@ -750,7 +761,7 @@ export function AsistenWorkflowStoreProvider({
     kode: string,
     catatan?: string,
   ): Promise<Result> {
-    const authError = requireAssistant();
+    const authError = requireAsisten();
     if (authError) return authError;
 
     if (!/^\d{4}$/.test(kode)) {
@@ -811,6 +822,12 @@ export function AsistenWorkflowStoreProvider({
         kode: kode.trim(),
         catatan: catatanBersih,
       });
+      // Kegagalan notifikasi tidak membatalkan sesi yang sudah tersimpan.
+      try {
+        await kirimNotifikasi("sesi_dibuka", sesiId);
+      } catch (notificationError) {
+        console.warn("Sesi berhasil dibuka, tetapi notifikasi gagal dikirim:", notificationError);
+      }
       setKodePresensiMap((prev) => ({ ...prev, [sesiId]: kode.trim() }));
 
       return { success: true, message: "Sesi berhasil dibuka." };
@@ -826,7 +843,10 @@ export function AsistenWorkflowStoreProvider({
     id: string,
     keputusan: "diterima" | "ditolak",
   ): Promise<Result> {
-    if (!currentUser || currentUser.role !== "asisten") {
+    if (
+      !currentUser ||
+      currentUser.role !== "asisten"
+    ) {
       return {
         success: false,
         message: "Aksi ini hanya tersedia untuk Asisten.",
