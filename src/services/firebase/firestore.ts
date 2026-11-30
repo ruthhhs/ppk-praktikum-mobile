@@ -416,3 +416,34 @@ export function tandaiNotifikasiDibaca(
     { dibaca: true },
   );
 }
+
+/**
+ * Membuat pasangan dokumen jadwal dan sesi secara atomik per batch.
+ * Setiap item menghasilkan 2 operasi tulis (maksimal 200 item per batch).
+ */
+export async function buatJadwalDanSesiMassalAtomik(
+  items: {
+    jadwal: JadwalDoc;
+    sesi: Omit<SesiDoc, "jadwalId">;
+  }[],
+): Promise<void> {
+  const UKURAN_BATCH = 200;
+
+  for (let i = 0; i < items.length; i += UKURAN_BATCH) {
+    const batch = writeBatch(rnDb);
+    const slice = items.slice(i, i + UKURAN_BATCH);
+
+    for (const item of slice) {
+      const jadwalRef = doc(firestoreRefs.jadwal());
+      const sesiRef = doc(firestoreRefs.sesi());
+
+      batch.set(jadwalRef, item.jadwal);
+      batch.set(sesiRef, {
+        ...item.sesi,
+        jadwalId: jadwalRef.id,
+      });
+    }
+
+    await batch.commit();
+  }
+}

@@ -52,10 +52,6 @@ service cloud.firestore {
         && get(userPath(request.auth.uid)).data.role == 'praktikan';
     }
 
-    function assistantOwnsClass(kelasId) {
-      return asprakOwnsClass(kelasId);
-    }
-
     function isAslab() {
       return signedIn()
         && get(userPath(request.auth.uid)).data.role == 'aslab';
@@ -63,7 +59,7 @@ service cloud.firestore {
 
     function isAsprak() {
       return signedIn()
-        && get(userPath(request.auth.uid)).data.role == 'asprak';
+        && get(userPath(request.auth.uid)).data.role in ['asprak', 'asisten'];
     }
 
     function aslabOwnsPraktikum(praktikumId) {
@@ -241,14 +237,18 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if signedIn()
+      // get: boleh baca dokumen sendiri, atau Aslab baca asprak/asisten/praktikan
+      allow get: if signedIn()
         && (
           request.auth.uid == userId
           || (
             isAslab()
-            && resource.data.role in ['asprak', 'praktikan']
+            && resource.data.role in ['asprak', 'asisten', 'praktikan']
           )
         );
+
+      // list: Aslab boleh query collection users (mis. where role in [asprak, asisten])
+      allow list: if isAslab();
 
       allow create: if signedIn()
         && request.auth.uid == userId
@@ -288,10 +288,22 @@ service cloud.firestore {
     }
 
     match /praktikum/{praktikumId} {
-      allow read: if aslabOwnsPraktikum(praktikumId)
+      // get: gunakan fungsi aslabOwnsPraktikum (baca doc via get())
+      allow get: if aslabOwnsPraktikum(praktikumId)
         || (
           isPraktikan()
           && resource.data.praktikanUids is list
+          && request.auth.uid in resource.data.praktikanUids
+        );
+
+      // list: Aslab query collection (mis. where aslabUids array-contains uid)
+      // Hindari cek `is list` di list rule agar static query analyzer tidak menolak
+      allow list: if (
+          isAslab()
+          && request.auth.uid in resource.data.aslabUids
+        )
+        || (
+          isPraktikan()
           && request.auth.uid in resource.data.praktikanUids
         );
 
@@ -343,9 +355,20 @@ service cloud.firestore {
     }
 
     match /kelas/{kelasId} {
-      allow read: if aslabOwnsClass(kelasId)
+      allow get: if aslabOwnsClass(kelasId)
         || asprakOwnsClass(kelasId)
         || praktikanTerkaitKelas(kelasId);
+
+      // list: gunakan resource.data agar query where('praktikumId', '==', ...) dll valid
+      allow list: if aslabOwnsPraktikum(resource.data.praktikumId)
+        || (
+          isAsprak()
+          && request.auth.uid in resource.data.asistenUids
+        )
+        || (
+          isPraktikan()
+          && request.auth.uid in resource.data.praktikanUids
+        );
 
       allow create: if isAslab()
         && request.resource.data.keys().hasAll([
@@ -540,7 +563,7 @@ service cloud.firestore {
 
       match /pengajuanIzin/{uid} {
         allow read: if (isPraktikan() && request.auth.uid == uid)
-          || assistantOwnsClass(get(sessionPath(sesiId)).data.kelasId);
+          || asprakOwnsClass(get(sessionPath(sesiId)).data.kelasId);
 
         allow create: if isPraktikan()
           && request.auth.uid == uid
@@ -564,7 +587,7 @@ service cloud.firestore {
           && !exists(attendancePath(sesiId, uid))
           && !exists(leavePath(sesiId, uid));
 
-        allow update: if assistantOwnsClass(get(sessionPath(sesiId)).data.kelasId)
+        allow update: if asprakOwnsClass(get(sessionPath(sesiId)).data.kelasId)
           && resource.data.status == 'menunggu'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status', 'reviewedBy', 'reviewedAt'
@@ -582,9 +605,9 @@ service cloud.firestore {
     }
 
     match /kodePresensi/{sesiId} {
-      allow read: if assistantOwnsClass(get(sessionPath(sesiId)).data.kelasId);
+      allow read: if asprakOwnsClass(get(sessionPath(sesiId)).data.kelasId);
 
-      allow create, update: if assistantOwnsClass(get(sessionPath(sesiId)).data.kelasId)
+      allow create, update: if asprakOwnsClass(get(sessionPath(sesiId)).data.kelasId)
         && get(sessionPath(sesiId)).data.status in ['belum_dibuka', 'dibuka']
         && get(sessionPath(sesiId)).data.get('aktif', true) != false
         && request.resource.data.keys().hasAll(['kode', 'updatedAt'])

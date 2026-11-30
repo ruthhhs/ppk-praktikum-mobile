@@ -6,19 +6,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { SesiStatus } from "../../data/types";
-import { useAuth } from "../../hooks/useAuth";
-import {
-  addDocument,
-  firestoreRefs,
-  listenCollection,
-  listenDocument,
-  readCollection,
-  readDocument,
-  serverTimestamp,
-  setDocument,
-  updateDocument,
-} from "../../services/firebase/firestore";
 import type {
   JadwalDoc,
   KelasDoc,
@@ -27,11 +14,23 @@ import type {
   PraktikumDoc,
   SesiDoc,
 } from "../../data/firestoreType";
-import {
-  bukaSesiDanNonaktifkanJadwal,
-  tutupSesiDanNonaktifkanJadwal,
-} from "../../services/firebase/sesiJadwal";
+import type { SesiStatus } from "../../data/types";
+import { useAuth } from "../../hooks/useAuth";
 import { kirimNotifikasi } from "../../services/backend";
+import {
+  addDocument,
+  firestoreRefs,
+  listenCollection,
+  listenDocument,
+  readCollection,
+  readDocument,
+  serverTimestamp,
+  updateDocument
+} from "../../services/firebase/firestore";
+import {
+  bukaSesiDenganKode,
+  tutupSesi,
+} from "../../services/firebase/sesiJadwal";
 
 export type SesiAsisten = {
   id: string;
@@ -232,7 +231,9 @@ export function AsistenWorkflowStoreProvider({
     const unsubscribers: (() => void)[] = [];
 
     const onError = (err: unknown) => {
-      setError(`Gagal memuat data dari Firestore (${getFirestoreErrorCode(err)})`);
+      setError(
+        `Gagal memuat data dari Firestore (${getFirestoreErrorCode(err)})`,
+      );
       setLoading(false);
     };
 
@@ -287,7 +288,9 @@ export function AsistenWorkflowStoreProvider({
       listenCollection(
         firestoreRefs.peserta(kelasId),
         (participants: (PesertaDoc & { id: string })[]) => {
-          const activeCount = participants.filter((p) => p.aktif !== false).length;
+          const activeCount = participants.filter(
+            (p) => p.aktif !== false,
+          ).length;
           setPesertaCountMap((prev) => ({
             ...prev,
             [kelasId]: activeCount,
@@ -342,7 +345,8 @@ export function AsistenWorkflowStoreProvider({
                 nim?: string;
                 praktikanId?: string;
               };
-              const praktikanId = rawData.userId || rawData.praktikanId || doc.id;
+              const praktikanId =
+                rawData.userId || rawData.praktikanId || doc.id;
               let nama = rawData.nama;
               let nim = rawData.nim;
 
@@ -463,10 +467,7 @@ export function AsistenWorkflowStoreProvider({
       const praktikum = praktikumList.find((p) => p.id === praktikumId);
 
       const resolvedPraktikum =
-        item.praktikum ||
-        item.namaPraktikum ||
-        praktikum?.nama ||
-        "Praktikum";
+        item.praktikum || item.namaPraktikum || praktikum?.nama || "Praktikum";
       const resolvedPertemuanKe =
         typeof item.pertemuanKe === "number"
           ? item.pertemuanKe
@@ -513,11 +514,12 @@ export function AsistenWorkflowStoreProvider({
     kodePresensiMap,
   ]);
 
- 
   // Jadwal aktif milik kelas saya yang belum dipakai sesi dibuka/ditutup.
   const jadwalSiap = useMemo<JadwalSiap[]>(() => {
     const dipakai = new Set(
-      sesi.filter((s) => s.jadwalId && s.status !== "belum_dibuka").map((s) => s.jadwalId),
+      sesi
+        .filter((s) => s.jadwalId && s.status !== "belum_dibuka")
+        .map((s) => s.jadwalId),
     );
     return jadwalList
       .filter((j) => j.aktif && !dipakai.has(j.id))
@@ -700,13 +702,8 @@ export function AsistenWorkflowStoreProvider({
     }
 
     try {
-      // jadwalId hanya dipakai bila dokumennya memang ada (data lama bisa kosong).
-      const jadwalId = jadwalList.some((j) => j.id === item.jadwalId)
-        ? item.jadwalId
-        : undefined;
-      await bukaSesiDanNonaktifkanJadwal({
+      await bukaSesiDenganKode({
         sesiId: id,
-        jadwalId,
         kode: kode.trim(),
         catatan: catatan?.trim() || item.catatan || "",
       });
@@ -716,7 +713,10 @@ export function AsistenWorkflowStoreProvider({
       try {
         await kirimNotifikasi("sesi_dibuka", id);
       } catch (notificationError) {
-        console.warn("Sesi berhasil dibuka, tetapi notifikasi gagal dikirim:", notificationError);
+        console.warn(
+          "Sesi berhasil dibuka, tetapi notifikasi gagal dikirim:",
+          notificationError,
+        );
       }
       setKodePresensiMap((prev) => ({ ...prev, [id]: kode.trim() }));
 
@@ -742,10 +742,7 @@ export function AsistenWorkflowStoreProvider({
     }
 
     try {
-      const jadwalId = jadwalList.some((j) => j.id === item.jadwalId)
-        ? item.jadwalId
-        : undefined;
-      await tutupSesiDanNonaktifkanJadwal({ sesiId: id, jadwalId });
+      await tutupSesi({ sesiId: id });
 
       return { success: true, message: "Sesi berhasil ditutup." };
     } catch (error) {
@@ -770,7 +767,10 @@ export function AsistenWorkflowStoreProvider({
 
     const jadwal = jadwalList.find((j) => j.id === jadwalId);
     if (!jadwal || !jadwal.aktif) {
-      return { success: false, message: "Jadwal tidak aktif atau tidak ditemukan." };
+      return {
+        success: false,
+        message: "Jadwal tidak aktif atau tidak ditemukan.",
+      };
     }
     const kelas = kelasSaya.find((k) => k.id === jadwal.kelasId);
     if (!kelas) {
@@ -785,7 +785,8 @@ export function AsistenWorkflowStoreProvider({
     if (sesiAda && sesiAda.status !== "belum_dibuka") {
       return {
         success: false,
-        message: "Jadwal ini sudah dipakai untuk sesi yang dibuka atau ditutup.",
+        message:
+          "Jadwal ini sudah dipakai untuk sesi yang dibuka atau ditutup.",
       };
     }
 
@@ -816,9 +817,8 @@ export function AsistenWorkflowStoreProvider({
           closedAt: null,
         }));
 
-      await bukaSesiDanNonaktifkanJadwal({
+      await bukaSesiDenganKode({
         sesiId,
-        jadwalId,
         kode: kode.trim(),
         catatan: catatanBersih,
       });
@@ -826,7 +826,10 @@ export function AsistenWorkflowStoreProvider({
       try {
         await kirimNotifikasi("sesi_dibuka", sesiId);
       } catch (notificationError) {
-        console.warn("Sesi berhasil dibuka, tetapi notifikasi gagal dikirim:", notificationError);
+        console.warn(
+          "Sesi berhasil dibuka, tetapi notifikasi gagal dikirim:",
+          notificationError,
+        );
       }
       setKodePresensiMap((prev) => ({ ...prev, [sesiId]: kode.trim() }));
 
@@ -843,10 +846,7 @@ export function AsistenWorkflowStoreProvider({
     id: string,
     keputusan: "diterima" | "ditolak",
   ): Promise<Result> {
-    if (
-      !currentUser ||
-      currentUser.role !== "asisten"
-    ) {
+    if (!currentUser || currentUser.role !== "asisten") {
       return {
         success: false,
         message: "Aksi ini hanya tersedia untuk Asisten.",
