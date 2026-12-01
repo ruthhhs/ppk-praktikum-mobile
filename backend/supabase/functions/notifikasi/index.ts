@@ -11,6 +11,7 @@ import {
 
 type JenisNotifikasi =
   | "sesi_dibuka"
+  | "sesi_ditutup"
   | "jadwal_berubah"
   | "izin_diterima"
   | "izin_ditolak";
@@ -56,12 +57,18 @@ async function buatKonteks(
   let isi = "";
   let penerimaUids: string[] = [];
 
-  if (jenis === "sesi_dibuka") {
+  if (jenis === "sesi_dibuka" || jenis === "sesi_ditutup") {
     const sesi = await ambilDok(`sesi/${refId}`);
     if (!sesi) throw new BackendError(404, "Sesi tidak ditemukan.");
 
-    if (sesi.status !== "dibuka") {
-      throw new BackendError(409, "Sesi tidak sedang dibuka.");
+    const statusYangDiharapkan = jenis === "sesi_dibuka" ? "dibuka" : "ditutup";
+    if (sesi.status !== statusYangDiharapkan) {
+      throw new BackendError(
+        409,
+        jenis === "sesi_dibuka"
+          ? "Sesi tidak sedang dibuka."
+          : "Sesi belum ditutup.",
+      );
     }
 
     sesiId = refId;
@@ -71,10 +78,17 @@ async function buatKonteks(
     const jadwal = jadwalId ? await ambilDok(`jadwal/${jadwalId}`) : null;
     pertemuanKe = angka(jadwal?.pertemuanKe);
 
-    judul = "Sesi praktikum dibuka";
-    isi = pertemuanKe
-      ? `Sesi pertemuan ${pertemuanKe} sudah dibuka. Silakan lakukan presensi.`
-      : "Sesi praktikum sudah dibuka. Silakan lakukan presensi.";
+    if (jenis === "sesi_dibuka") {
+      judul = "Sesi praktikum dibuka";
+      isi = pertemuanKe
+        ? `Sesi pertemuan ${pertemuanKe} sudah dibuka. Silakan lakukan presensi.`
+        : "Sesi praktikum sudah dibuka. Silakan lakukan presensi.";
+    } else {
+      judul = "Sesi praktikum ditutup";
+      isi = pertemuanKe
+        ? `Sesi pertemuan ${pertemuanKe} sudah ditutup.`
+        : "Sesi praktikum sudah ditutup.";
+    }
   } else if (jenis === "jadwal_berubah") {
     const jadwal = await ambilDok(`jadwal/${refId}`);
     if (!jadwal) throw new BackendError(404, "Jadwal tidak ditemukan.");
@@ -214,6 +228,7 @@ export default {
     const refId = teks(body.refId).trim();
     const jenisDiizinkan: JenisNotifikasi[] = [
       "sesi_dibuka",
+      "sesi_ditutup",
       "jadwal_berubah",
       "izin_diterima",
       "izin_ditolak",
