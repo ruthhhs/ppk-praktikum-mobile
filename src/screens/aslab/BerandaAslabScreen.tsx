@@ -13,7 +13,9 @@ import { useAuth } from "../../hooks/useAuth";
 import { HeaderBeranda } from '@/components/beranda/HeaderBeranda';
 import { firestoreRefs, listenCollection } from '@/services/firebase/firestore';
 
-import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
+import { colors } from "../../constants/theme";
+import { firestoreRefs, listenCollection } from "../../services/firebase/firestore";
+import { globalStyles } from "../../styles/global";
 
 import {
   pantauDashboardAslab,
@@ -23,7 +25,7 @@ import {
 } from "../../services/aslab/dashboardService";
 
 const WARNA = {
-  ...BASE_WARNA,
+  ...colors,
   soft: "#F5F8F6",
 };
 
@@ -372,6 +374,15 @@ export default function BerandaAslabScreen() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [statusNotifikasi, setStatusNotifikasi] = useState({
+    uid: "",
+    jumlah: 0,
+    galat: "",
+  });
+  const jumlahBelumDibaca =
+    statusNotifikasi.uid === user?.uid ? statusNotifikasi.jumlah : 0;
+  const galatNotifikasi =
+    statusNotifikasi.uid === user?.uid ? statusNotifikasi.galat : "";
 
   useEffect(() => {
     if (!profile?.uid) return undefined;
@@ -420,6 +431,28 @@ export default function BerandaAslabScreen() {
       unsubscribe();
     };
   }, [periode, user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+
+    return listenCollection(
+      firestoreRefs.notifikasi(user.uid),
+      (notifikasi) => {
+        setStatusNotifikasi({
+          uid: user.uid,
+          jumlah: notifikasi.filter((item) => !item.dibaca).length,
+          galat: "",
+        });
+      },
+      (listenerError) => {
+        setStatusNotifikasi({
+          uid: user.uid,
+          jumlah: 0,
+          galat: `Badge notifikasi gagal dimuat (${listenerError.message}).`,
+        });
+      },
+    );
+  }, [user?.uid]);
 
   // =====================================
   // FILTER PERIODE
@@ -662,33 +695,10 @@ const styles = StyleSheet.create({
   },
 
   page: {
-    padding: 24,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 28,
     gap: 24,
-  },
-
-  // HEADING
-
-  heading: {
-    gap: 5,
-  },
-
-  eyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.5,
-    fontWeight: "700",
-    color: WARNA.textMuted,
-  },
-
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: WARNA.text,
-  },
-
-  subtitle: {
-    fontSize: 14,
-    color: WARNA.textMuted,
   },
 
   // LOADING
@@ -1094,5 +1104,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: WARNA.primary,
     fontWeight: "600",
+  },
+
+  notificationError: {
+    color: WARNA.primary,
+    fontSize: 12,
+    lineHeight: 18,
   },
 });

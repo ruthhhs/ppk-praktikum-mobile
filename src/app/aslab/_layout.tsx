@@ -66,6 +66,7 @@ export default function AslabLayout() {
       <Tabs.Screen name="detail-praktikum" options={{ href: null }} />
       <Tabs.Screen name="detail-asprak" options={{ href: null }} />
       <Tabs.Screen name="jadwal-kelas" options={{ href: null }} />
+      <Tabs.Screen name="export-csv" options={{ href: null }} />
       <Tabs.Screen name="peta" options={{ href: null }} />
     </Tabs>
   );
