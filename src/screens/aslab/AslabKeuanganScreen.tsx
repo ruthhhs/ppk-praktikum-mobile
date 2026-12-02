@@ -9,13 +9,16 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
+import AslabScreenHeader from '@/components/aslab/AslabScreenHeader';
 import { AuthContext } from '@/context/Auth.Context';
 import {
   ambilDataKeuanganAslab,
   type DataKeuanganAslab,
   type TagihanKeuanganAslab,
 } from '@/services/aslab/keuanganService';
+import { pantauNotifikasi } from '@/services/firebase/firestore';
 import { globalStyles, WARNA as BASE_WARNA } from '@/styles/global';
 
 const WARNA = {
@@ -171,6 +174,7 @@ export default function AslabKeuanganScreen() {
   const [data, setData] = useState<DataKeuanganAslab>(DATA_AWAL);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [jumlahBelumDibaca, setJumlahBelumDibaca] = useState(0);
 
   const [filter, setFilter] = useState<'semua' | 'belum_dibayar' | 'lunas'>(
     'semua',
@@ -201,6 +205,22 @@ export default function AslabKeuanganScreen() {
     muatData();
   }, [muatData]);
 
+  useEffect(() => {
+    if (!uid) return undefined;
+
+    return pantauNotifikasi(
+      uid,
+      (notifikasi) => {
+        setJumlahBelumDibaca(
+          notifikasi.filter((item) => !item.dibaca).length,
+        );
+      },
+      (listenerError) => {
+        console.error('[ERROR BADGE NOTIFIKASI ASLAB]', listenerError);
+      },
+    );
+  }, [uid]);
+
   const daftarTagihan = data.daftarTagihan.filter((item) => {
     if (filter === 'semua') return true;
     return item.status === filter;
@@ -209,10 +229,21 @@ export default function AslabKeuanganScreen() {
   if (loading) {
     return (
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={WARNA.primary} />
-          <Text style={styles.loadingText}>Memuat data keuangan...</Text>
-        </View>
+        <ScrollView
+          contentContainerStyle={styles.page}
+          showsVerticalScrollIndicator={false}
+        >
+          <AslabScreenHeader
+            title="Keuangan"
+            subtitle="Ringkasan tagihan dan informasi pembayaran denda praktikum."
+            jumlahBelumDibaca={jumlahBelumDibaca}
+            onPressNotifikasi={() => router.push('/aslab/notifikasi')}
+          />
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={WARNA.primary} />
+            <Text style={styles.loadingText}>Memuat data keuangan...</Text>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -223,13 +254,12 @@ export default function AslabKeuanganScreen() {
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>SISTEM INFORMASI PRAKTIKUM</Text>
-          <Text style={styles.title}>Keuangan</Text>
-          <Text style={styles.subtitle}>
-            Ringkasan tagihan dan informasi pembayaran denda praktikum.
-          </Text>
-        </View>
+        <AslabScreenHeader
+          title="Keuangan"
+          subtitle="Ringkasan tagihan dan informasi pembayaran denda praktikum."
+          jumlahBelumDibaca={jumlahBelumDibaca}
+          onPressNotifikasi={() => router.push('/aslab/notifikasi')}
+        />
 
         {!!error && (
           <View style={styles.errorCard}>
@@ -342,28 +372,10 @@ const styles = StyleSheet.create({
     backgroundColor: WARNA.bg,
   },
   page: {
-    padding: 24,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 28,
     gap: 24,
-  },
-  heading: {
-    gap: 5,
-  },
-  eyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.5,
-    fontWeight: '700',
-    color: WARNA.textMuted,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: WARNA.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: WARNA.textMuted,
   },
   section: {
     gap: 14,
