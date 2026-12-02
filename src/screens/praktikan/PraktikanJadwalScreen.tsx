@@ -13,9 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import PengajuanIzinFormModal, {
   type HasilSubmitIzinModal,
 } from '@/components/izin/PengajuanIzinFormModal';
-import { HeaderNotifikasi } from '@/components/notifikasi/HeaderNotifikasi';
+import { HeaderBeranda } from '@/components/beranda/HeaderBeranda';
 import {
-  ambilNamaDepan,
   ambilNamaPraktikum,
   formatJamPresensi,
   formatRentangJam,
@@ -267,22 +266,6 @@ export default function PraktikanJadwalScreen() {
     return sesi.some((item) => item.status === filterLain);
   }, [filterAktif, sesi]);
 
-  const labelKelasAktif = useMemo(() => {
-    const unikSesi = Array.from(new Set(sesi.map((item) => item.kelas))).sort();
-    if (unikSesi.length > 0) {
-      return `Kelas ${unikSesi.join(', ')}`;
-    }
-    const namaKelasPendek = daftarKelasPraktikan.filter(
-      (k) => !k.startsWith('kelas-') && k.length <= 16,
-    );
-    if (namaKelasPendek.length > 0) {
-      return `Kelas ${Array.from(new Set(namaKelasPendek)).join(', ')}`;
-    }
-    return daftarKelasPraktikan.length > 0
-      ? 'Kelas Praktikan'
-      : 'Belum terdaftar di kelas';
-  }, [daftarKelasPraktikan, sesi]);
-
   const bukaDetailSesi = (sesiId: string) => {
     router.push({
       pathname: '/praktikan/detail-sesi',
@@ -363,19 +346,13 @@ export default function PraktikanJadwalScreen() {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.headerContainer}>
-            <View style={styles.topHeaderRow}>
-              <View style={styles.titleBlock}>
-                <Text style={styles.screenTitle}>Beranda</Text>
-                <Text style={styles.greetingText} numberOfLines={2}>
-                  Halo, {ambilNamaDepan(currentUser.nama || 'Praktikan')} ·{' '}
-                  {labelKelasAktif}
-                </Text>
-              </View>
-              <HeaderNotifikasi
-                jumlahBelumDibaca={jumlahNotifBelumDibaca}
-                onPress={bukaNotifikasi}
-              />
-            </View>
+            <HeaderBeranda
+              nama={currentUser.nama || 'Praktikan'}
+              role="praktikan"
+              nim={currentUser.nim}
+              jumlahBelumDibaca={jumlahNotifBelumDibaca}
+              onPressNotifikasi={bukaNotifikasi}
+            />
 
             {error ? (
               <View style={styles.errorBanner} accessibilityRole="alert">
@@ -639,28 +616,6 @@ const styles = StyleSheet.create({
   headerContainer: {
     gap: 14,
     marginBottom: 2,
-  },
-  topHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  titleBlock: {
-    flex: 1,
-    gap: 4,
-  },
-  screenTitle: {
-    color: colors.text,
-    fontSize: 26,
-    fontWeight: '800',
-    lineHeight: 32,
-  },
-  greetingText: {
-    color: colors.textMuted,
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
   },
   errorBanner: {
     backgroundColor: colors.surface,

@@ -3,6 +3,7 @@ import { validateEmail, validateNama, validateNim, validatePassword } from '@/da
 import { pesanErrorAuth, registerUser } from '@/services/firebase/auth';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -72,13 +73,12 @@ export default function RegisterScreen() {
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           <View style={styles.heading}>
-            {/* <Image
-              source={require('../../../assets/images/logo-sip.png')}
+            <Image
+              source={require('../../../assets/LOGO-SIP.png')}
               style={styles.logoImage}
               resizeMode="contain"
               accessibilityLabel="Logo SIP!"
-            /> */}
-            <Text style={styles.logo}>SIP!</Text>
+            />
             <Text style={styles.subtitle}>Sistem Informasi Praktikum</Text>
           </View>
 
@@ -226,14 +226,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.four,
   },
-  logo: {
-    color: colors.bg,
-    fontSize: 42,
-    fontWeight: '800',
-  },
   logoImage: {
-    width: 120,
-    height: 120,
+    width: 260,
+    height: 100,
     marginBottom: Spacing.two,
   },
   subtitle: {
