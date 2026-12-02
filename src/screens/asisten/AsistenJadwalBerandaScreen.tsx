@@ -16,7 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { colors } from "../../constants/theme";
 import { useAuth } from "../../hooks/useAuth";
-import { HeaderNotifikasi } from "../../components/notifikasi/HeaderNotifikasi";
+import { HeaderBeranda } from "@/components/beranda/HeaderBeranda";
 import {
   firestoreRefs,
   listenCollection,
@@ -483,33 +483,12 @@ export default function AsistenJadwalBerandaScreen() {
 
   const header = (
     <View>
-      {/* BRAND SIP! */}
-
-      <View style={styles.brandRow}>
-        <View style={styles.brandMark}>
-          <Text style={styles.brandMarkText}>SIP!</Text>
-        </View>
-
-        <Text style={styles.brandName}>
-          Sistem Informasi Praktikum
-        </Text>
-      </View>
-
-      {/* HEADING */}
-
-      <View style={styles.titleBlock}>
-        <View style={styles.titleRow}>
-          <Text style={styles.screenTitle}>Beranda</Text>
-          <HeaderNotifikasi
-            jumlahBelumDibaca={jumlahBelumDibaca}
-            onPress={() => router.push("/asisten/notifikasi")}
-          />
-        </View>
-
-        <Text style={styles.screenSubtitle}>
-          Pantau sesi dan kehadiran praktikan.
-        </Text>
-      </View>
+      <HeaderBeranda
+        nama={profile?.nama ?? 'Asisten'}
+        role="asprak"
+        jumlahBelumDibaca={jumlahBelumDibaca}
+        onPressNotifikasi={() => router.push("/asisten/notifikasi")}
+      />
 
       {/* FEEDBACK */}
 

@@ -1,61 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Button from '../components/ui/Button';
 import { HeaderNotifikasi } from '@/components/notifikasi/HeaderNotifikasi';
-import { colors, palette, Spacing } from '../constants/theme';
+import { ROLE_THEME, toRoleKey } from '@/constants/roleTheme';
+import { colors, Spacing } from '../constants/theme';
 import { useAuth } from '../hooks/useAuth';
 import { logoutUser, pesanErrorAuth } from '../services/firebase/auth';
-
-type RoleKey = 'aslab' | 'asprak' | 'praktikan';
-
-const ROLE_THEME: Record<
-  RoleKey,
-  {
-    label: string;
-    headerBg: string;
-    headerText: string;
-    chipBg: string;
-    chipText: string;
-  }
-> = {
-  aslab: {
-    label: 'Asisten Laboratorium',
-    headerBg: palette.teal[30],
-    headerText: colors.bg,
-    chipBg: palette.teal[70],
-    chipText: palette.teal[30],
-  },
-  asprak: {
-    label: 'Asisten Praktikum',
-    headerBg: palette.pink[40],
-    headerText: colors.bg,
-    chipBg: palette.pink[80],
-    chipText: palette.pink[30],
-  },
-  praktikan: {
-    label: 'Praktikan',
-    headerBg: palette.teal[80],
-    headerText: palette.teal[30],
-    chipBg: palette.teal[95],
-    chipText: palette.teal[30],
-  },
-};
 
 const NOTIF_ROUTE = {
   aslab: '/aslab/notifikasi',
   asprak: '/asisten/notifikasi',
   praktikan: '/praktikan/notifikasi',
 } as const;
-
-function toRoleKey(role?: string): RoleKey {
-  if (role === 'aslab') return 'aslab';
-  if (role === 'asprak' || role === 'asisten') return 'asprak'; // 'asisten' = akun lama
-  return 'praktikan';
-}
 
 function InfoRow({
   icon,
@@ -136,6 +97,12 @@ export default function ProfileScreen() {
           },
         ]}
       >
+        <Image
+          source={require('../../assets/LOGO-SIP.png')}
+          style={[styles.logo, { top: insets.top + Spacing.four }]}
+          contentFit="contain"
+          accessibilityLabel="Logo SIP!"
+        />
         <View style={[styles.notifSlot, { top: insets.top + Spacing.four }]}>
           <HeaderNotifikasi
             jumlahBelumDibaca={0}
@@ -203,7 +170,13 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
   },
-    notifSlot: {
+  logo: {
+    position: 'absolute',
+    left: Spacing.four,
+    width: 54,
+    height: 38,
+  },
+  notifSlot: {
     position: 'absolute',
     right: Spacing.four,
     width: 36,
@@ -212,7 +185,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-},
+  },
   title: {
     fontSize: 24,
     fontWeight: '900',

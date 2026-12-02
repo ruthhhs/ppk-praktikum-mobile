@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../hooks/useAuth";
-import AslabScreenHeader from "../../components/aslab/AslabScreenHeader";
+import { HeaderBeranda } from '@/components/beranda/HeaderBeranda';
+import { firestoreRefs, listenCollection } from '@/services/firebase/firestore';
 
 import { colors } from "../../constants/theme";
 import { firestoreRefs, listenCollection } from "../../services/firebase/firestore";
@@ -359,7 +360,10 @@ function KartuPembayaran({
 // =====================================
 
 export default function BerandaAslabScreen() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const [statusNotif, setStatusNotif] = useState({ uid: '', jumlah: 0 });
+  const jumlahNotifBelumDibaca =
+    statusNotif.uid === profile?.uid ? statusNotif.jumlah : 0;
   // =====================================
   // STATE UTAMA
   // =====================================
@@ -379,6 +383,20 @@ export default function BerandaAslabScreen() {
     statusNotifikasi.uid === user?.uid ? statusNotifikasi.jumlah : 0;
   const galatNotifikasi =
     statusNotifikasi.uid === user?.uid ? statusNotifikasi.galat : "";
+
+  useEffect(() => {
+    if (!profile?.uid) return undefined;
+
+    return listenCollection(
+      firestoreRefs.notifikasi(profile.uid),
+      (items) =>
+        setStatusNotif({
+          uid: profile.uid,
+          jumlah: items.filter((item) => !item.dibaca).length,
+        }),
+      () => setStatusNotif({ uid: profile.uid, jumlah: 0 }),
+    );
+  }, [profile?.uid]);
 
   // =====================================
   // LOAD DATA DASHBOARD
@@ -481,18 +499,12 @@ export default function BerandaAslabScreen() {
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        <AslabScreenHeader
-          title="Beranda"
-          subtitle="Pantau aktivitas laboratorium dan keuangan."
-          jumlahBelumDibaca={jumlahBelumDibaca}
-          onPressNotifikasi={() => router.push("/aslab/notifikasi")}
+        <HeaderBeranda
+          nama={profile?.nama ?? user?.displayName ?? 'Aslab'}
+          role="aslab"
+          jumlahBelumDibaca={jumlahNotifBelumDibaca}
+          onPressNotifikasi={() => router.push('/aslab/notifikasi' as Href)}
         />
-
-        {galatNotifikasi ? (
-          <Text accessibilityRole="alert" style={styles.notificationError}>
-            {galatNotifikasi}
-          </Text>
-        ) : null}
 
         {/* ERROR */}
 
