@@ -79,6 +79,10 @@ function tentukanTujuanNotifikasi(
     return `/asisten/detail-sesi?sesiId=${encodeURIComponent(sesiId)}` as Href;
   }
 
+  if (item.tipe === 'sesi_ditutup' && sesiId) {
+    return `/${peran}/detail-sesi?sesiId=${encodeURIComponent(sesiId)}` as Href;
+  }
+
   if (item.tipe === 'izin_diterima' || item.tipe === 'izin_ditolak') {
     if (peran === 'praktikan') {
       if (sesiId) {

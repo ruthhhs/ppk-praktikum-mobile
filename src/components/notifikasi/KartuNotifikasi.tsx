@@ -10,6 +10,7 @@ export interface KartuNotifikasiProps {
 
 const LABEL_TIPE: Record<TipeNotifikasi, string> = {
   sesi_dibuka: 'Sesi Dibuka',
+  sesi_ditutup: 'Sesi Ditutup',
   jadwal_berubah: 'Jadwal Berubah',
   izin_diterima: 'Izin Diterima',
   izin_ditolak: 'Izin Ditolak',
@@ -20,6 +21,7 @@ const LABEL_TIPE: Record<TipeNotifikasi, string> = {
 
 const IKON_TIPE: Record<TipeNotifikasi, keyof typeof Ionicons.glyphMap> = {
   sesi_dibuka: 'radio-button-on-outline',
+  sesi_ditutup: 'close-circle-outline',
   jadwal_berubah: 'calendar-outline',
   izin_diterima: 'checkmark-circle-outline',
   izin_ditolak: 'close-circle-outline',
