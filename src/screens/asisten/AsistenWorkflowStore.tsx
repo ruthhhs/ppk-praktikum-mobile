@@ -772,6 +772,9 @@ export function AsistenWorkflowStoreProvider({
     try {
       await tutupSesi({ sesiId: id });
 
+      // Kirim pemberitahuan setelah status sesi tersimpan di Firestore.
+      await kirimNotifikasi("sesi_ditutup", id);
+
       return { success: true, message: "Sesi berhasil ditutup." };
     } catch (error) {
       return {

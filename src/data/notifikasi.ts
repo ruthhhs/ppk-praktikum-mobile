@@ -2,6 +2,7 @@ import type { Ts } from './firestoreType';
 
 export type TipeNotifikasi =
   | 'sesi_dibuka'
+  | 'sesi_ditutup'
   | 'jadwal_berubah'
   | 'izin_diterima'
   | 'izin_ditolak'
