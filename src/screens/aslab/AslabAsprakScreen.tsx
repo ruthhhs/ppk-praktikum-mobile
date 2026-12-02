@@ -12,11 +12,15 @@ import { router } from 'expo-router';
 
 import { AuthContext } from '@/context/Auth.Context';
 import type { UserProfile } from '@/data/types';
+import AslabScreenHeader from '@/components/aslab/AslabScreenHeader';
 import {
   ambilDaftarAsprak,
   ambilKelasAsprak,
 } from '@/services/aslab/asprakService';
-import type { WithId } from '@/services/firebase/firestore';
+import {
+  pantauNotifikasi,
+  type WithId,
+} from '@/services/firebase/firestore';
 import { globalStyles, WARNA as BASE_WARNA } from '@/styles/global';
 
 const WARNA = {
@@ -36,6 +40,7 @@ export default function AslabAsprakScreen() {
   const [daftarAsprak, setDaftarAsprak] = useState<DataAsprak[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [jumlahBelumDibaca, setJumlahBelumDibaca] = useState(0);
 
   const muatData = useCallback(async () => {
     if (!uid) {
@@ -74,6 +79,22 @@ export default function AslabAsprakScreen() {
     muatData();
   }, [muatData]);
 
+  useEffect(() => {
+    if (!uid) return undefined;
+
+    return pantauNotifikasi(
+      uid,
+      (notifikasi) => {
+        setJumlahBelumDibaca(
+          notifikasi.filter((item) => !item.dibaca).length,
+        );
+      },
+      (listenerError) => {
+        console.error('[ERROR BADGE NOTIFIKASI ASLAB]', listenerError);
+      },
+    );
+  }, [uid]);
+
   function bukaDetail(item: DataAsprak) {
     router.push({
       pathname: '/aslab/detail-asprak',
@@ -87,10 +108,21 @@ export default function AslabAsprakScreen() {
   if (loading) {
     return (
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={WARNA.primary} />
-          <Text style={styles.loadingText}>Memuat daftar Asprak...</Text>
-        </View>
+        <ScrollView
+          contentContainerStyle={styles.page}
+          showsVerticalScrollIndicator={false}
+        >
+          <AslabScreenHeader
+            title="Asprak"
+            subtitle="Lihat akun Asprak dan atur penugasannya pada kelas praktikum."
+            jumlahBelumDibaca={jumlahBelumDibaca}
+            onPressNotifikasi={() => router.push('/aslab/notifikasi')}
+          />
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={WARNA.primary} />
+            <Text style={styles.loadingText}>Memuat daftar Asprak...</Text>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -101,13 +133,12 @@ export default function AslabAsprakScreen() {
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>SISTEM INFORMASI PRAKTIKUM</Text>
-          <Text style={styles.title}>Kelola Asprak</Text>
-          <Text style={styles.subtitle}>
-            Lihat akun Asprak dan atur penugasannya pada kelas praktikum.
-          </Text>
-        </View>
+        <AslabScreenHeader
+          title="Asprak"
+          subtitle="Lihat akun Asprak dan atur penugasannya pada kelas praktikum."
+          jumlahBelumDibaca={jumlahBelumDibaca}
+          onPressNotifikasi={() => router.push('/aslab/notifikasi')}
+        />
 
         <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>Total Asprak Terdaftar</Text>
@@ -185,28 +216,10 @@ const styles = StyleSheet.create({
     backgroundColor: WARNA.bg,
   },
   page: {
-    padding: 24,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 28,
     gap: 24,
-  },
-  heading: {
-    gap: 5,
-  },
-  eyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.5,
-    fontWeight: '700',
-    color: WARNA.textMuted,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: WARNA.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: WARNA.textMuted,
   },
   summaryCard: {
     backgroundColor: WARNA.surface,

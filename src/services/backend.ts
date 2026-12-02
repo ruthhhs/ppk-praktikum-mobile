@@ -11,8 +11,12 @@ type HasilBuatTransaksi = {
 async function panggil<T>(
   path: string,
   body: Record<string, unknown>,
-): Promise<T | null> {
-  if (!BASE) return null;
+): Promise<T> {
+  if (!BASE) {
+    throw new Error(
+      'Backend Supabase belum dikonfigurasi (EXPO_PUBLIC_BACKEND_URL).',
+    );
+  }
 
   const user = rnAuth.currentUser;
   if (!user) {
@@ -57,6 +61,6 @@ export async function hitungDenda(sesiId: string): Promise<void> {
 
 export function buatTransaksi(
   tagihanId: string,
-): Promise<HasilBuatTransaksi | null> {
+): Promise<HasilBuatTransaksi> {
   return panggil<HasilBuatTransaksi>('buat-transaksi', { tagihanId });
 }
