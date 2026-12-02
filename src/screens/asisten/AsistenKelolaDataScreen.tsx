@@ -444,7 +444,7 @@ export default function AsistenKelolaDataScreen() {
       });
 
       // 2. Panggil Supabase Edge Function untuk notifikasi.
-      await kirimNotifikasi("jadwal_diubah", editingJadwal.id);
+      await kirimNotifikasi("jadwal_berubah", editingJadwal.id);
 
       // 3. Tutup modal setelah proses selesai.
       setEditingJadwal(null);
