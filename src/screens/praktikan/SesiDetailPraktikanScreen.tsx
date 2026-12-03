@@ -34,6 +34,7 @@ import {
 } from '@/components/praktikan/praktikanStore';
 import { StatusBadgeSesi } from '@/components/sesi';
 import InfoModal from '@/components/ui/InfoModal';
+import HeaderPages from '@/components/ui/HeaderPages';
 import { colors } from '@/constants/theme';
 
 export type { Praktikum, Presensi, Role, Sesi, SesiStatus, User };
@@ -165,20 +166,7 @@ export default function SesiDetailPraktikanScreen() {
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Beranda"
-            onPress={kembaliKeBeranda}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>Detail Sesi</Text>
-        </View>
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -206,20 +194,7 @@ export default function SesiDetailPraktikanScreen() {
   if (isLoading && !sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Beranda"
-            onPress={kembaliKeBeranda}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>Detail Sesi</Text>
-        </View>
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -237,20 +212,7 @@ export default function SesiDetailPraktikanScreen() {
   if (!sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Beranda"
-            onPress={kembaliKeBeranda}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>Detail Sesi</Text>
-        </View>
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -326,20 +288,7 @@ export default function SesiDetailPraktikanScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <View style={styles.headerRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali ke Beranda"
-          onPress={kembaliKeBeranda}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.backButtonText}>Kembali</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>Detail Sesi</Text>
-      </View>
+      <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
 
       <ScrollView
         style={styles.scrollArea}

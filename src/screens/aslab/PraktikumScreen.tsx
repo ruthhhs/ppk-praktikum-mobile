@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import HeaderPages from "../../components/ui/HeaderPages";
 import { query, where } from "@react-native-firebase/firestore";
 
 import {
@@ -407,6 +408,11 @@ export default function PraktikumScreen() {
   // STATUS OPERASI
   const [busy, setBusy] = useState(false);
 
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/aslab/beranda');
+  }
+
   // LISTEN FIRESTORE
   useEffect(() => {
     if (role !== "aslab" || !uid) {
@@ -677,28 +683,7 @@ export default function PraktikumScreen() {
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        {/* HEADER */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && globalStyles.buttonPressed,
-          ]}
-        >
-          <Text style={styles.backArrow}>‹</Text>
-          <Text style={styles.backText}>Kembali</Text>
-        </Pressable>
-
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>AREA ASLAB</Text>
-
-          <Text style={styles.title}>Kelola Praktikum</Text>
-
-          <Text style={styles.subtitle}>
-            Kelola data praktikum, grace period, dan nominal denda.
-          </Text>
-        </View>
+        <HeaderPages title="Kelola Praktikum" onBackPress={kembali} />
 
         {/* ERROR */}
         {!!error && (
@@ -976,33 +961,10 @@ const styles = StyleSheet.create({
   },
 
   page: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     paddingBottom: 40,
     gap: 18,
-  },
-
-  // HEADER
-  backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-  },
-
-  backArrow: {
-    color: WARNA.primary,
-    fontSize: 28,
-    lineHeight: 30,
-  },
-
-  backText: {
-    color: WARNA.text,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-
-  heading: {
-    gap: 5,
   },
 
   eyebrow: {
@@ -1010,18 +972,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.4,
-  },
-
-  title: {
-    color: WARNA.text,
-    fontSize: 27,
-    fontWeight: "800",
-  },
-
-  subtitle: {
-    color: WARNA.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
   },
 
   // SECTION

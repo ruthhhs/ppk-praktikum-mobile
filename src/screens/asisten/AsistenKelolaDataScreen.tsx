@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import HeaderPages from '@/components/ui/HeaderPages';
 import { colors } from "../../constants/theme";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
 import type {
@@ -456,24 +457,17 @@ export default function AsistenKelolaDataScreen() {
     }
   }
 
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/asisten/beranda');
+  }
+
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          onPress={() => router.back()}
-          style={styles.back}
-        >
-          <Text style={styles.backArrow}>‹</Text>
-          <Text style={styles.backText}>Kembali</Text>
-        </Pressable>
-
-        <Text style={styles.eyebrow}>AREA ASPRAK</Text>
-        <Text style={styles.title}>Kelola</Text>
-        <Text style={styles.subtitle}>
-          Lihat kelas yang kamu ampu, daftar praktikan, dan jadwal praktikum.
-        </Text>
+        <View style={styles.pageHeader}>
+          <HeaderPages title="Kelola" onBackPress={kembali} />
+        </View>
 
         {error ? (
           <Text accessibilityRole="alert" style={styles.errorBanner}>
@@ -1149,33 +1143,13 @@ function EmptyState({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 20, paddingBottom: 40 },
-  back: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    marginBottom: 18,
-  },
-  backArrow: { color: colors.primary, fontSize: 28 },
-  backText: { color: colors.text, fontWeight: "700" },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
+  pageHeader: { marginBottom: 18 },
   eyebrow: {
     color: colors.primary,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: "800",
-    marginTop: 6,
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 5,
-    marginBottom: 18,
   },
   errorBanner: {
     color: colors.bg,

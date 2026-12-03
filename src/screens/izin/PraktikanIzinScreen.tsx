@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import HeaderPages from '@/components/ui/HeaderPages';
 import {
   ambilNamaPraktikum,
   formatRentangJam,
@@ -57,6 +58,10 @@ export default function PraktikanIzinScreen() {
   } = usePraktikanStore();
 
   const [filterStatus, setFilterStatus] = useState<FilterStatusIzin>('semua');
+  const kembaliKeBeranda = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/praktikan/beranda');
+  };
 
   const ringkasanIzin = useMemo(() => {
     let menunggu = 0;
@@ -114,6 +119,7 @@ export default function PraktikanIzinScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <HeaderPages title="Riwayat Izin" onBackPress={kembaliKeBeranda} />
       <ScrollView
         style={styles.scrollArea}
         contentContainerStyle={styles.scrollContent}
@@ -121,7 +127,6 @@ export default function PraktikanIzinScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerSection}>
-          <Text style={styles.screenTitle}>Riwayat Izin</Text>
           <Text style={styles.screenSubtitle}>
             Pantau status pengajuan izin dan hasil
             pemeriksaan Asprak. Pengajuan baru dilakukan dari sesi aktif di Beranda.

@@ -27,6 +27,7 @@ import {
   type User,
 } from '@/components/praktikan/praktikanStore';
 import InfoModal from '@/components/ui/InfoModal';
+import HeaderPages from '@/components/ui/HeaderPages';
 import { colors } from '@/constants/theme';
 import type { KategoriFinalIzin } from '@/data/firestoreType';
 import type {
@@ -634,6 +635,11 @@ export default function RiwayatKehadiranScreen() {
     });
   };
 
+  const kembaliKeBeranda = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/praktikan/beranda' as Href);
+  };
+
   const handleBayarTagihan = async (tagihan: Tagihan) => {
     if (sedangMembuatTransaksiId) return;
 
@@ -687,6 +693,7 @@ export default function RiwayatKehadiranScreen() {
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <HeaderPages title="Riwayat Kehadiran" onBackPress={kembaliKeBeranda} />
         <View style={styles.stateWrapper}>
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Akun Belum Masuk</Text>
@@ -713,7 +720,6 @@ export default function RiwayatKehadiranScreen() {
   const headerKonten = (
     <View style={styles.headerContainer}>
       <View style={styles.titleSection}>
-        <Text style={styles.screenTitle}>Riwayat</Text>
         <Text style={styles.studentIdentity}>
           {currentUser.nama || 'Praktikan'}
           {currentUser.nim ? ` · NIM ${currentUser.nim}` : ''}
@@ -800,6 +806,7 @@ export default function RiwayatKehadiranScreen() {
   if (segmenAktif === 'pembayaran') {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <HeaderPages title="Riwayat Kehadiran" onBackPress={kembaliKeBeranda} />
         <ScrollView
           style={styles.flex}
           contentContainerStyle={styles.listContainer}
@@ -1065,6 +1072,7 @@ export default function RiwayatKehadiranScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <HeaderPages title="Riwayat Kehadiran" onBackPress={kembaliKeBeranda} />
       <FlatList
         data={loadingStore ? [] : daftarKehadiranTampil}
         keyExtractor={(item) => item.sesi.id}

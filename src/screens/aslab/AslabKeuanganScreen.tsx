@@ -10,15 +10,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-
-import AslabScreenHeader from '@/components/aslab/AslabScreenHeader';
+import HeaderPages from '@/components/ui/HeaderPages';
 import { AuthContext } from '@/context/Auth.Context';
 import {
   ambilDataKeuanganAslab,
   type DataKeuanganAslab,
   type TagihanKeuanganAslab,
 } from '@/services/aslab/keuanganService';
-import { pantauNotifikasi } from '@/services/firebase/firestore';
 import { globalStyles, WARNA as BASE_WARNA } from '@/styles/global';
 
 const WARNA = {
@@ -174,7 +172,11 @@ export default function AslabKeuanganScreen() {
   const [data, setData] = useState<DataKeuanganAslab>(DATA_AWAL);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [jumlahBelumDibaca, setJumlahBelumDibaca] = useState(0);
+
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/aslab/beranda');
+  }
 
   const [filter, setFilter] = useState<'semua' | 'belum_dibayar' | 'lunas'>(
     'semua',
@@ -205,22 +207,6 @@ export default function AslabKeuanganScreen() {
     muatData();
   }, [muatData]);
 
-  useEffect(() => {
-    if (!uid) return undefined;
-
-    return pantauNotifikasi(
-      uid,
-      (notifikasi) => {
-        setJumlahBelumDibaca(
-          notifikasi.filter((item) => !item.dibaca).length,
-        );
-      },
-      (listenerError) => {
-        console.error('[ERROR BADGE NOTIFIKASI ASLAB]', listenerError);
-      },
-    );
-  }, [uid]);
-
   const daftarTagihan = data.daftarTagihan.filter((item) => {
     if (filter === 'semua') return true;
     return item.status === filter;
@@ -233,12 +219,7 @@ export default function AslabKeuanganScreen() {
           contentContainerStyle={styles.page}
           showsVerticalScrollIndicator={false}
         >
-          <AslabScreenHeader
-            title="Keuangan"
-            subtitle="Ringkasan tagihan dan informasi pembayaran denda praktikum."
-            jumlahBelumDibaca={jumlahBelumDibaca}
-            onPressNotifikasi={() => router.push('/aslab/notifikasi')}
-          />
+          <HeaderPages title="Kelola Keuangan" onBackPress={kembali} />
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={WARNA.primary} />
             <Text style={styles.loadingText}>Memuat data keuangan...</Text>
@@ -254,12 +235,7 @@ export default function AslabKeuanganScreen() {
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        <AslabScreenHeader
-          title="Keuangan"
-          subtitle="Ringkasan tagihan dan informasi pembayaran denda praktikum."
-          jumlahBelumDibaca={jumlahBelumDibaca}
-          onPressNotifikasi={() => router.push('/aslab/notifikasi')}
-        />
+        <HeaderPages title="Kelola Keuangan" onBackPress={kembali} />
 
         {!!error && (
           <View style={styles.errorCard}>

@@ -12,15 +12,12 @@ import { router } from 'expo-router';
 
 import { AuthContext } from '@/context/Auth.Context';
 import type { UserProfile } from '@/data/types';
-import AslabScreenHeader from '@/components/aslab/AslabScreenHeader';
+import HeaderPages from '@/components/ui/HeaderPages';
 import {
   ambilDaftarAsprak,
   ambilKelasAsprak,
 } from '@/services/aslab/asprakService';
-import {
-  pantauNotifikasi,
-  type WithId,
-} from '@/services/firebase/firestore';
+import type { WithId } from '@/services/firebase/firestore';
 import { globalStyles, WARNA as BASE_WARNA } from '@/styles/global';
 
 const WARNA = {
@@ -40,7 +37,11 @@ export default function AslabAsprakScreen() {
   const [daftarAsprak, setDaftarAsprak] = useState<DataAsprak[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [jumlahBelumDibaca, setJumlahBelumDibaca] = useState(0);
+
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/aslab/beranda');
+  }
 
   const muatData = useCallback(async () => {
     if (!uid) {
@@ -79,22 +80,6 @@ export default function AslabAsprakScreen() {
     muatData();
   }, [muatData]);
 
-  useEffect(() => {
-    if (!uid) return undefined;
-
-    return pantauNotifikasi(
-      uid,
-      (notifikasi) => {
-        setJumlahBelumDibaca(
-          notifikasi.filter((item) => !item.dibaca).length,
-        );
-      },
-      (listenerError) => {
-        console.error('[ERROR BADGE NOTIFIKASI ASLAB]', listenerError);
-      },
-    );
-  }, [uid]);
-
   function bukaDetail(item: DataAsprak) {
     router.push({
       pathname: '/aslab/detail-asprak',
@@ -112,12 +97,7 @@ export default function AslabAsprakScreen() {
           contentContainerStyle={styles.page}
           showsVerticalScrollIndicator={false}
         >
-          <AslabScreenHeader
-            title="Asprak"
-            subtitle="Lihat akun Asprak dan atur penugasannya pada kelas praktikum."
-            jumlahBelumDibaca={jumlahBelumDibaca}
-            onPressNotifikasi={() => router.push('/aslab/notifikasi')}
-          />
+          <HeaderPages title="Kelola Asprak" onBackPress={kembali} />
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={WARNA.primary} />
             <Text style={styles.loadingText}>Memuat daftar Asprak...</Text>
@@ -133,12 +113,7 @@ export default function AslabAsprakScreen() {
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        <AslabScreenHeader
-          title="Asprak"
-          subtitle="Lihat akun Asprak dan atur penugasannya pada kelas praktikum."
-          jumlahBelumDibaca={jumlahBelumDibaca}
-          onPressNotifikasi={() => router.push('/aslab/notifikasi')}
-        />
+        <HeaderPages title="Kelola Asprak" onBackPress={kembali} />
 
         <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>Total Asprak Terdaftar</Text>

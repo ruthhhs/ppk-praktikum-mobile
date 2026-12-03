@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import HeaderPages from '@/components/ui/HeaderPages';
 import SesiCard from "../../components/sesi/SesiCard";
 import { colors as WARNA } from "../../constants/theme";
 import { useRekapPresensiAsprak } from "./useRekapPresensiAsprak";
@@ -121,6 +122,21 @@ export default function AsistenRekapSesiScreen() {
   const [menutup, setMenutup] = useState(false);
   const [feedback, setFeedback] = useState("");
 
+  function kembaliKeDetail() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    if (activeSessionId) {
+      router.replace({
+        pathname: '/asisten/detail-sesi',
+        params: { sesiId: activeSessionId },
+      });
+      return;
+    }
+    router.replace('/asisten/beranda');
+  }
+
   async function tutupSesi() {
     if (!session || menutup || offline || session.status !== "dibuka") return;
     setMenutup(true);
@@ -137,28 +153,15 @@ export default function AsistenRekapSesiScreen() {
     }
   }
 
-  const tombolKembali = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Kembali"
-      onPress={() => router.back()}
-      style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-    >
-      <Text style={styles.backArrow}>‹</Text>
-      <Text style={styles.backLabel}>Kembali</Text>
-    </Pressable>
-  );
-
   // Loading, error, atau sesi tidak ditemukan
   if (status !== "ready" || !session) {
     return (
       <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
         <View style={styles.page}>
-          {tombolKembali}
-          <View style={styles.heading}>
-            <Text style={styles.eyebrow}>PRESENSI PRAKTIKUM</Text>
-            <Text style={styles.title}>Rekap Kehadiran</Text>
-          </View>
+          <HeaderPages
+            title="Rekap Kehadiran"
+            onBackPress={kembaliKeDetail}
+          />
 
           <View style={styles.emptyState}>
             {status === "loading" ? (
@@ -207,12 +210,10 @@ export default function AsistenRekapSesiScreen() {
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <View style={styles.page}>
-        {tombolKembali}
-
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>PRESENSI PRAKTIKUM</Text>
-          <Text style={styles.title}>Rekap Kehadiran</Text>
-        </View>
+        <HeaderPages
+          title="Rekap Kehadiran"
+          onBackPress={kembaliKeDetail}
+        />
 
         {offline && (
           <View style={styles.offlineBanner}>
@@ -407,6 +408,8 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 8,
+    paddingBottom: 24,
+    gap: 16,
   },
   backButton: {
     alignSelf: "flex-start",

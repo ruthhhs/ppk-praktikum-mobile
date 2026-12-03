@@ -14,7 +14,6 @@ import { HeaderBeranda } from '@/components/beranda/HeaderBeranda';
 import { firestoreRefs, listenCollection } from '@/services/firebase/firestore';
 
 import { colors } from "../../constants/theme";
-import { firestoreRefs, listenCollection } from "../../services/firebase/firestore";
 import { globalStyles } from "../../styles/global";
 
 import {
