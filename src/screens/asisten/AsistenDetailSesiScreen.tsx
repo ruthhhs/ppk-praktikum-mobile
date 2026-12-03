@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import HeaderPages from '@/components/ui/HeaderPages';
 import QrSesiCard from "../../components/qr/QrSesiCard";
 import { globalStyles, WARNA as BASE_WARNA } from "../../styles/global";
 import {
@@ -242,30 +243,19 @@ export default function AsistenDetailSesiScreen() {
     });
   }
 
-  const tombolKembali = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Kembali"
-      onPress={() => router.back()}
-      style={({ pressed }) => [
-        styles.backButton,
-        pressed && globalStyles.buttonPressed,
-      ]}
-    >
-      <Text style={styles.backArrow}>‹</Text>
-      <Text style={styles.backLabel}>Kembali</Text>
-    </Pressable>
-  );
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/asisten/beranda');
+  }
 
   if (!sesi) {
     return (
       <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
         <View style={styles.page}>
-          {tombolKembali}
-          <View style={styles.heading}>
-            <Text style={styles.eyebrow}>PENGELOLAAN SESI</Text>
-            <Text style={styles.title}>Detail Sesi</Text>
-          </View>
+          <HeaderPages
+            title="Detail Sesi"
+            onBackPress={kembali}
+          />
           <View style={styles.emptyContainer}>
             {storeLoading ? (
               <>
@@ -279,7 +269,7 @@ export default function AsistenDetailSesiScreen() {
                   Sesi ini mungkin sudah dihapus atau belum tersedia di Cloud Firestore.
                 </Text>
                 <View style={{ marginTop: 16 }}>
-                  <Tombol label="Kembali ke Jadwal" onPress={() => router.back()} />
+                  <Tombol label="Kembali ke Jadwal" onPress={kembali} />
                 </View>
               </>
             )}
@@ -298,15 +288,10 @@ export default function AsistenDetailSesiScreen() {
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        {tombolKembali}
-
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>PENGELOLAAN SESI</Text>
-          <Text style={styles.title}>Detail Sesi</Text>
-          <Text style={styles.subtitle}>
-            Informasi dan kehadiran praktikum.
-          </Text>
-        </View>
+        <HeaderPages
+          title="Detail Sesi"
+          onBackPress={kembali}
+        />
 
         {!!errorKode && !formTerbuka && (
           <View style={styles.errorNotice}>
@@ -557,7 +542,8 @@ const styles = StyleSheet.create({
     backgroundColor: WARNA.bg,
   },
   page: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 8,
     paddingBottom: 40,
     gap: 16,
   },

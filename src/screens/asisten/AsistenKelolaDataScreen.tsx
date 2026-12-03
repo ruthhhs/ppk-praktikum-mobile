@@ -13,6 +13,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import HeaderPages from '@/components/ui/HeaderPages';
+import FilterChips from '@/components/ui/FilterChips';
 import { colors } from "../../constants/theme";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
 import type {
@@ -52,6 +54,10 @@ type PesertaData = {
 };
 
 type Tab = "kelas" | "jadwal";
+const OPSI_TAB = [
+  { id: 'kelas', label: 'Kelas Diampu' },
+  { id: 'jadwal', label: 'Jadwal' },
+] as const;
 
 type JadwalDraft = {
   tanggal: string;
@@ -456,24 +462,17 @@ export default function AsistenKelolaDataScreen() {
     }
   }
 
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/asisten/beranda');
+  }
+
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          onPress={() => router.back()}
-          style={styles.back}
-        >
-          <Text style={styles.backArrow}>‹</Text>
-          <Text style={styles.backText}>Kembali</Text>
-        </Pressable>
-
-        <Text style={styles.eyebrow}>AREA ASPRAK</Text>
-        <Text style={styles.title}>Kelola</Text>
-        <Text style={styles.subtitle}>
-          Lihat kelas yang kamu ampu, daftar praktikan, dan jadwal praktikum.
-        </Text>
+        <View style={styles.pageHeader}>
+          <HeaderPages title="Kelola" onBackPress={kembali} />
+        </View>
 
         {error ? (
           <Text accessibilityRole="alert" style={styles.errorBanner}>
@@ -488,43 +487,14 @@ export default function AsistenKelolaDataScreen() {
         ) : null}
 
         <View style={styles.tabs}>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === "kelas" }}
-            onPress={() => {
-              setTab("kelas");
+          <FilterChips
+            options={OPSI_TAB}
+            selected={tab}
+            onSelect={(nilai) => {
+              setTab(nilai);
               setSearch("");
             }}
-            style={[styles.tab, tab === "kelas" && styles.tabSelected]}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tab === "kelas" && styles.tabTextSelected,
-              ]}
-            >
-              Kelas Diampu
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === "jadwal" }}
-            onPress={() => {
-              setTab("jadwal");
-              setSearch("");
-            }}
-            style={[styles.tab, tab === "jadwal" && styles.tabSelected]}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tab === "jadwal" && styles.tabTextSelected,
-              ]}
-            >
-              Jadwal
-            </Text>
-          </Pressable>
+          />
         </View>
 
         <View style={styles.sectionHeader}>
@@ -1149,33 +1119,13 @@ function EmptyState({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 20, paddingBottom: 40 },
-  back: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    marginBottom: 18,
-  },
-  backArrow: { color: colors.primary, fontSize: 28 },
-  backText: { color: colors.text, fontWeight: "700" },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
+  pageHeader: { marginBottom: 18 },
   eyebrow: {
     color: colors.primary,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 28,
-    fontWeight: "800",
-    marginTop: 6,
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 5,
-    marginBottom: 18,
   },
   errorBanner: {
     color: colors.bg,
@@ -1193,7 +1143,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginBottom: 10,
   },
-  tabs: { flexDirection: "row", gap: 8, marginBottom: 18 },
+  tabs: { marginBottom: 18 },
   tab: {
     flex: 1,
     alignItems: "center",

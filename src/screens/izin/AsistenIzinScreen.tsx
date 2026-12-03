@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router } from 'expo-router';
 import { useMemo, useState } from "react";
 import {
     Modal,
@@ -10,6 +10,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../../constants/theme";
+import HeaderPages from '@/components/ui/HeaderPages';
+import FilterChips, { type FilterChipOption } from '@/components/ui/FilterChips';
 import {
     useAsistenWorkflowStore,
     type PengajuanIzin,
@@ -19,10 +21,13 @@ import KartuIzin from '../../components/izin/KartuIzin';
 type Filter = "menunggu" | "diputuskan";
 type Decision = "diterima" | "ditolak";
 
-const filterLabels: Record<Filter, string> = {
-  menunggu: "Menunggu",
-  diputuskan: "Diputuskan",
-};
+const opsiFilter = (pendingCount: number): FilterChipOption<Filter>[] => [
+  {
+    id: 'menunggu',
+    label: pendingCount > 0 ? `Menunggu (${pendingCount > 99 ? '99+' : pendingCount})` : 'Menunggu',
+  },
+  { id: 'diputuskan', label: 'Diputuskan' },
+];
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString("id-ID", {
@@ -33,36 +38,6 @@ function formatDate(value: string) {
     minute: "2-digit",
     timeZone: "Asia/Jakarta",
   });
-}
-
-function Status({ status }: { status: PengajuanIzin["status"] }) {
-  const label =
-    status === "menunggu"
-      ? "Menunggu"
-      : status === "diterima"
-        ? "Diterima"
-        : "Ditolak";
-  return (
-    <View
-      style={[
-        styles.status,
-        status === "diterima"
-          ? styles.statusAccepted
-          : status === "ditolak"
-            ? styles.statusRejected
-            : styles.statusWaiting,
-      ]}
-    >
-      <Text
-        style={[
-          styles.statusText,
-          status === "ditolak" && styles.statusTextLight,
-        ]}
-      >
-        {label}
-      </Text>
-    </View>
-  );
 }
 
 export default function AsistenIzinScreen() {
@@ -98,28 +73,19 @@ export default function AsistenIzinScreen() {
     (item) => item.status === "menunggu",
   ).length;
 
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/asisten/beranda');
+  }
+
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          onPress={() => router.back()}
-          style={styles.backButton}
-        >
-          <Text style={styles.backArrow}>‹</Text>
-          <Text style={styles.backText}>Kembali</Text>
-        </Pressable>
-        <View style={styles.titleRow}>
-          <View style={styles.titleCopy}>
-            <Text style={styles.title}>Pengajuan Izin</Text>
-            <Text style={styles.subtitle}>
-              Setujui atau tolak pengajuan izin praktikan.
-            </Text>
-          </View>
-          {/* <View style={styles.countBubble}>
-            <Text style={styles.countText}>{pendingCount}</Text>
-          </View> */}
+        <View style={styles.pageHeader}>
+          <HeaderPages
+            title="Pengajuan Izin"
+            onBackPress={kembali}
+          />
         </View>
 
         {feedback ? (
@@ -129,55 +95,11 @@ export default function AsistenIzinScreen() {
         ) : null}
 
         <View style={styles.filters}>
-          {(Object.keys(filterLabels) as Filter[]).map((value) => {
-            const active = filter === value;
-            const tampilkanBadge = value === 'menunggu' && pendingCount > 0;
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="tab"
-                accessibilityLabel={
-                  tampilkanBadge
-                    ? `${filterLabels[value]}, ${pendingCount} pengajuan`
-                    : filterLabels[value]
-                }
-                accessibilityState={{ selected: active }}
-                onPress={() => setFilter(value)}
-                style={[
-                  styles.filterButton,
-                  active && styles.filterButtonActive,
-                ]}
-              >
-                <View style={styles.filterContent}>
-                  <Text
-                    style={[
-                      styles.filterText,
-                      active && styles.filterTextActive,
-                    ]}
-                  >
-                    {filterLabels[value]}
-                  </Text>
-                  {tampilkanBadge ? (
-                    <View
-                      style={[
-                        styles.filterBadge,
-                        active && styles.filterBadgeActive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.filterBadgeText,
-                          active && styles.filterBadgeTextActive,
-                        ]}
-                      >
-                        {pendingCount > 99 ? '99+' : pendingCount}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })}
+          <FilterChips
+            options={opsiFilter(pendingCount)}
+            selected={filter}
+            onSelect={setFilter}
+          />
         </View>
 
         {filtered.length ? (
@@ -280,41 +202,13 @@ export default function AsistenIzinScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 34 },
-  backButton: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    marginBottom: 17,
-  },
-  backArrow: { color: colors.primary, fontSize: 28, lineHeight: 30 },
-  backText: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 34 },
+  pageHeader: { marginBottom: 17 },
   eyebrow: {
     color: colors.primary,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 6,
-    marginBottom: 19,
-  },
-  titleCopy: { flex: 1 },
-  title: {
-    color: colors.text,
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: "800",
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 4,
   },
   countBubble: {
     width: 42,
@@ -334,7 +228,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: 12,
   },
-  filters: { flexDirection: "row", gap: 8, marginBottom: 14 },
+  filters: { marginBottom: 14 },
   filterButton: {
     flex: 1,
     minHeight: 38,

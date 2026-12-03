@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import HeaderPages from '@/components/ui/HeaderPages';
 import BannerKondisiPresensi, {
   BannerJaringanOffline,
   type JenisKondisiLokasiPresensi,
@@ -628,20 +629,7 @@ export default function PresensiPraktikanScreen() {
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali"
-            onPress={kembaliKeDetail}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>Presensi Praktikum</Text>
-        </View>
+        <HeaderPages title="Presensi Praktikum" onBackPress={kembaliKeDetail} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -670,20 +658,7 @@ export default function PresensiPraktikanScreen() {
   if (isLoading && !sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali"
-            onPress={kembaliKeDetail}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>Presensi Praktikum</Text>
-        </View>
+        <HeaderPages title="Presensi Praktikum" onBackPress={kembaliKeDetail} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -702,20 +677,7 @@ export default function PresensiPraktikanScreen() {
   if (!sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali"
-            onPress={kembaliKeDetail}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>Presensi Praktikum</Text>
-        </View>
+        <HeaderPages title="Presensi Praktikum" onBackPress={kembaliKeDetail} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -810,20 +772,7 @@ export default function PresensiPraktikanScreen() {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke detail sesi"
-            onPress={kembaliKeDetail}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.backButtonText}>Kembali</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>Presensi Praktikum</Text>
-        </View>
+        <HeaderPages title="Presensi Praktikum" onBackPress={kembaliKeDetail} />
 
         <ScrollView
           style={styles.scrollArea}

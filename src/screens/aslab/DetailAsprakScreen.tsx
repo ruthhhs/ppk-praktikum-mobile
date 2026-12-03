@@ -12,6 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
+import HeaderPages from '@/components/ui/HeaderPages';
+
 import { AuthContext } from '@/context/Auth.Context';
 import type { KelasDoc } from '@/data/firestoreType';
 import type { UserProfile } from '@/data/types';
@@ -99,6 +101,10 @@ export default function DetailAsprakScreen({
     );
   }
 
+  function kembaliKeDaftarAsprak() {
+    router.navigate('/aslab/asprak');
+  }
+
   async function handleSimpan() {
     if (!aslabUid) {
       Alert.alert('Gagal', 'Akun Aslab tidak ditemukan.');
@@ -115,7 +121,7 @@ export default function DetailAsprakScreen({
       );
 
       Alert.alert('Berhasil', 'Penugasan Asprak berhasil diperbarui.');
-      router.back();
+      kembaliKeDaftarAsprak();
     } catch (err) {
       console.error('[ERROR SIMPAN PENUGASAN]', err);
       Alert.alert(
@@ -132,9 +138,15 @@ export default function DetailAsprakScreen({
   if (loading) {
     return (
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={WARNA.primary} />
-          <Text style={styles.loadingText}>Memuat detail Asprak...</Text>
+        <View style={styles.loadingScreen}>
+          <HeaderPages
+            title="Detail Asprak"
+            onBackPress={kembaliKeDaftarAsprak}
+          />
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={WARNA.primary} />
+            <Text style={styles.loadingText}>Memuat detail Asprak...</Text>
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -146,17 +158,10 @@ export default function DetailAsprakScreen({
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backText}>‹ Kembali</Text>
-        </Pressable>
-
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>PENGELOLAAN ASPRAK</Text>
-          <Text style={styles.title}>Detail Asprak</Text>
-          <Text style={styles.subtitle}>
-            Atur kelas praktikum yang menjadi tanggung jawab Asprak.
-          </Text>
-        </View>
+        <HeaderPages
+          title="Detail Asprak"
+          onBackPress={kembaliKeDaftarAsprak}
+        />
 
         <View style={styles.profileCard}>
           <View style={styles.avatar}>
@@ -270,37 +275,16 @@ const styles = StyleSheet.create({
     backgroundColor: WARNA.bg,
   },
   page: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     paddingBottom: 40,
     gap: 22,
   },
-  backButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: 5,
-  },
-  backText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: WARNA.primary,
-  },
-  heading: {
-    gap: 5,
-  },
-  eyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.5,
-    fontWeight: '700',
-    color: WARNA.textMuted,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: WARNA.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: WARNA.textMuted,
+  loadingScreen: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    gap: 22,
   },
   profileCard: {
     flexDirection: 'row',

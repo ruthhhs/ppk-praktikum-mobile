@@ -1,3 +1,4 @@
+import { query, where } from "@react-native-firebase/firestore";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -11,12 +12,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { query, where } from "@react-native-firebase/firestore";
+import FilterChips from "../../components/ui/FilterChips";
+import HeaderPages from "../../components/ui/HeaderPages";
 
-import {
-  globalStyles,
-  WARNA as BASE_WARNA,
-} from "../../styles/global";
+import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 
 import type { PraktikumDoc } from "../../data/firestoreType";
 import { useAuth } from "../../hooks/useAuth";
@@ -39,11 +38,7 @@ const WARNA = {
 
 type PraktikumData = Pick<
   PraktikumDoc,
-  | "nama"
-  | "deskripsi"
-  | "aktif"
-  | "graceMenit"
-  | "dendaNominal"
+  "nama" | "deskripsi" | "aktif" | "graceMenit" | "dendaNominal"
 > & {
   id: string;
 };
@@ -146,9 +141,7 @@ function Tombol({
         pressed && !disabled && globalStyles.buttonPressed,
       ]}
     >
-      <Text style={[globalStyles.buttonText, textStyle]}>
-        {label}
-      </Text>
+      <Text style={[globalStyles.buttonText, textStyle]}>{label}</Text>
     </Pressable>
   );
 }
@@ -186,52 +179,7 @@ function Field({
         style={styles.input}
       />
 
-      {helper ? (
-        <Text style={styles.helper}>{helper}</Text>
-      ) : null}
-    </View>
-  );
-}
-
-// --------------------------------------------------
-// COMPONENT: FILTER CHIPS
-// --------------------------------------------------
-
-function FilterChips({
-  selected,
-  onSelect,
-}: {
-  selected: FilterStatus;
-  onSelect: (value: FilterStatus) => void;
-}) {
-  return (
-    <View style={styles.filterContainer}>
-      {FILTERS.map((filter) => {
-        const aktif = selected === filter.id;
-
-        return (
-          <Pressable
-            key={filter.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: aktif }}
-            onPress={() => onSelect(filter.id)}
-            style={({ pressed }) => [
-              styles.filterButton,
-              aktif && styles.filterButtonActive,
-              pressed && globalStyles.buttonPressed,
-            ]}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                aktif && styles.filterTextActive,
-              ]}
-            >
-              {filter.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {helper ? <Text style={styles.helper}>{helper}</Text> : null}
     </View>
   );
 }
@@ -240,17 +188,10 @@ function FilterChips({
 // COMPONENT: STATUS BADGE
 // --------------------------------------------------
 
-function StatusBadge({
-  aktif,
-}: {
-  aktif: boolean;
-}) {
+function StatusBadge({ aktif }: { aktif: boolean }) {
   return (
     <View
-      style={[
-        styles.badge,
-        aktif ? styles.badgeActive : styles.badgeInactive,
-      ]}
+      style={[styles.badge, aktif ? styles.badgeActive : styles.badgeInactive]}
     >
       <Text
         style={[
@@ -298,9 +239,7 @@ function RecordCard({
       <View style={styles.infoContainer}>
         <View style={styles.infoItem}>
           <Text style={styles.infoLabel}>GRACE PERIOD</Text>
-          <Text style={styles.infoValue}>
-            {item.graceMenit ?? 0} menit
-          </Text>
+          <Text style={styles.infoValue}>{item.graceMenit ?? 0} menit</Text>
         </View>
 
         <View style={styles.infoItem}>
@@ -314,11 +253,7 @@ function RecordCard({
       {/* TOMBOL AKSI */}
       <View style={styles.cardActions}>
         <View style={styles.actionButton}>
-          <Tombol
-            label="Ubah"
-            variant="outline"
-            onPress={onEdit}
-          />
+          <Tombol label="Ubah" variant="outline" onPress={onEdit} />
         </View>
 
         <View style={styles.actionButton}>
@@ -332,20 +267,12 @@ function RecordCard({
 
       {/* TOMBOL KELOLA KELAS */}
       <View style={styles.exportAction}>
-        <Tombol
-          label="Kelola Kelas"
-          variant="primary"
-          onPress={onDetail}
-        />
+        <Tombol label="Kelola Kelas" variant="primary" onPress={onDetail} />
       </View>
 
       {/* TOMBOL KELOLA CSV */}
       <View style={styles.exportAction}>
-        <Tombol
-          label="Kelola CSV"
-          variant="outline"
-          onPress={onManageCsv}
-        />
+        <Tombol label="Kelola CSV" variant="outline" onPress={onManageCsv} />
       </View>
     </View>
   );
@@ -368,9 +295,7 @@ function EmptyState({
 
       <Text style={styles.emptyTitle}>{title}</Text>
 
-      <Text style={styles.emptyDescription}>
-        {description}
-      </Text>
+      <Text style={styles.emptyDescription}>{description}</Text>
     </View>
   );
 }
@@ -400,12 +325,18 @@ export default function PraktikumScreen() {
   const [formError, setFormError] = useState("");
 
   // KONFIRMASI AKTIF/NONAKTIF
-  const [pendingAction, setPendingAction] =
-    useState<PendingAction | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
+    null,
+  );
   const [confirmError, setConfirmError] = useState("");
 
   // STATUS OPERASI
   const [busy, setBusy] = useState(false);
+
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/aslab/beranda");
+  }
 
   // LISTEN FIRESTORE
   useEffect(() => {
@@ -454,10 +385,9 @@ export default function PraktikumScreen() {
     const keyword = search.trim().toLocaleLowerCase("id-ID");
 
     return praktikum.filter((item) => {
-      const cocokSearch =
-        `${item.nama} ${item.deskripsi}`
-          .toLocaleLowerCase("id-ID")
-          .includes(keyword);
+      const cocokSearch = `${item.nama} ${item.deskripsi}`
+        .toLocaleLowerCase("id-ID")
+        .includes(keyword);
 
       const cocokFilter =
         filter === "semua" ||
@@ -556,9 +486,7 @@ export default function PraktikumScreen() {
         !Number.isInteger(graceMenit) ||
         graceMenit < 0
       ) {
-        throw new Error(
-          "Grace period harus berupa bilangan bulat minimal 0.",
-        );
+        throw new Error("Grace period harus berupa bilangan bulat minimal 0.");
       }
 
       if (
@@ -566,9 +494,7 @@ export default function PraktikumScreen() {
         !Number.isInteger(dendaNominal) ||
         dendaNominal < 0
       ) {
-        throw new Error(
-          "Nominal denda harus berupa bilangan bulat minimal 0.",
-        );
+        throw new Error("Nominal denda harus berupa bilangan bulat minimal 0.");
       }
 
       const value = {
@@ -580,10 +506,7 @@ export default function PraktikumScreen() {
       };
 
       if (editingId) {
-        await updateDocument(
-          firestoreRefs.praktikumDoc(editingId),
-          value,
-        );
+        await updateDocument(firestoreRefs.praktikumDoc(editingId), value);
       } else {
         await addDocument(firestoreRefs.praktikum(), {
           ...value,
@@ -598,9 +521,7 @@ export default function PraktikumScreen() {
       setFeedback("Data praktikum berhasil disimpan.");
     } catch (reason) {
       setFormError(
-        reason instanceof Error
-          ? reason.message
-          : errorMessage(reason),
+        reason instanceof Error ? reason.message : errorMessage(reason),
       );
     } finally {
       setBusy(false);
@@ -626,13 +547,10 @@ export default function PraktikumScreen() {
       setBusy(true);
       setConfirmError("");
 
-      await updateDocument(
-        firestoreRefs.praktikumDoc(pendingAction.id),
-        {
-          aktif,
-          updatedAt: serverTimestamp(),
-        },
-      );
+      await updateDocument(firestoreRefs.praktikumDoc(pendingAction.id), {
+        aktif,
+        updatedAt: serverTimestamp(),
+      });
 
       setFeedback(
         `Praktikum berhasil ${aktif ? "diaktifkan" : "dinonaktifkan"}.`,
@@ -650,14 +568,9 @@ export default function PraktikumScreen() {
   // RENDER: AKSES
   if (role !== "aslab") {
     return (
-      <SafeAreaView
-        edges={["top", "left", "right"]}
-        style={styles.safeArea}
-      >
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
         <View style={styles.state}>
-          <Text style={styles.emptyTitle}>
-            Akses tidak tersedia
-          </Text>
+          <Text style={styles.emptyTitle}>Akses tidak tersedia</Text>
 
           <Text style={styles.helper}>
             Halaman ini hanya dapat diakses oleh Aslab.
@@ -669,36 +582,12 @@ export default function PraktikumScreen() {
 
   // RENDER
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={styles.safeArea}
-    >
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        {/* HEADER */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && globalStyles.buttonPressed,
-          ]}
-        >
-          <Text style={styles.backArrow}>‹</Text>
-          <Text style={styles.backText}>Kembali</Text>
-        </Pressable>
-
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>AREA ASLAB</Text>
-
-          <Text style={styles.title}>Kelola Praktikum</Text>
-
-          <Text style={styles.subtitle}>
-            Kelola data praktikum, grace period, dan nominal denda.
-          </Text>
-        </View>
+        <HeaderPages title="Kelola Praktikum" onBackPress={kembali} />
 
         {/* ERROR */}
         {!!error && (
@@ -717,27 +606,21 @@ export default function PraktikumScreen() {
         {/* SUMMARY */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryCopy}>
-            <Text style={styles.summaryLabel}>
-              PRAKTIKUM AKTIF
-            </Text>
+            <Text style={styles.summaryLabel}>PRAKTIKUM AKTIF</Text>
 
             <Text style={styles.summaryDescription}>
               Jumlah praktikum yang sedang aktif
             </Text>
           </View>
 
-          <Text style={styles.summaryNumber}>
-            {activeCount}
-          </Text>
+          <Text style={styles.summaryNumber}>{activeCount}</Text>
         </View>
 
         {/* DAFTAR PRAKTIKUM */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>
-                Daftar Praktikum
-              </Text>
+              <Text style={styles.sectionTitle}>Daftar Praktikum</Text>
 
               <Text style={styles.helper}>
                 {filteredPraktikum.length} data ditemukan
@@ -752,9 +635,7 @@ export default function PraktikumScreen() {
                 pressed && globalStyles.buttonPressed,
               ]}
             >
-              <Text style={styles.addButtonText}>
-                + Tambah
-              </Text>
+              <Text style={styles.addButtonText}>+ Tambah</Text>
             </Pressable>
           </View>
 
@@ -770,6 +651,7 @@ export default function PraktikumScreen() {
 
           {/* FILTER */}
           <FilterChips
+            options={FILTERS}
             selected={filter}
             onSelect={setFilter}
           />
@@ -779,9 +661,7 @@ export default function PraktikumScreen() {
             <View style={styles.state}>
               <ActivityIndicator color={WARNA.primary} />
 
-              <Text style={styles.helper}>
-                Memuat data praktikum...
-              </Text>
+              <Text style={styles.helper}>Memuat data praktikum...</Text>
             </View>
           ) : filteredPraktikum.length > 0 ? (
             filteredPraktikum.map((item) => (
@@ -832,27 +712,21 @@ export default function PraktikumScreen() {
               <Field
                 label="Nama praktikum"
                 value={draft.nama}
-                onChangeText={(value) =>
-                  updateDraft("nama", value)
-                }
+                onChangeText={(value) => updateDraft("nama", value)}
                 placeholder="Contoh: Praktikum Struktur Data"
               />
 
               <Field
                 label="Deskripsi"
                 value={draft.deskripsi}
-                onChangeText={(value) =>
-                  updateDraft("deskripsi", value)
-                }
+                onChangeText={(value) => updateDraft("deskripsi", value)}
                 placeholder="Deskripsi praktikum"
               />
 
               <Field
                 label="Grace period (menit)"
                 value={draft.graceMenit}
-                onChangeText={(value) =>
-                  updateDraft("graceMenit", value)
-                }
+                onChangeText={(value) => updateDraft("graceMenit", value)}
                 placeholder="0"
                 keyboardType="numeric"
                 helper="Batas toleransi keterlambatan dalam menit."
@@ -861,18 +735,14 @@ export default function PraktikumScreen() {
               <Field
                 label="Nominal denda (Rp)"
                 value={draft.dendaNominal}
-                onChangeText={(value) =>
-                  updateDraft("dendaNominal", value)
-                }
+                onChangeText={(value) => updateDraft("dendaNominal", value)}
                 placeholder="0"
                 keyboardType="numeric"
                 helper="Masukkan 0 jika tidak ada denda."
               />
 
               {formError ? (
-                <Text style={styles.errorText}>
-                  {formError}
-                </Text>
+                <Text style={styles.errorText}>{formError}</Text>
               ) : null}
 
               <View style={styles.modalActions}>
@@ -924,9 +794,7 @@ export default function PraktikumScreen() {
             </Text>
 
             {confirmError ? (
-              <Text style={styles.errorText}>
-                {confirmError}
-              </Text>
+              <Text style={styles.errorText}>{confirmError}</Text>
             ) : null}
 
             <View style={styles.modalActions}>
@@ -949,9 +817,7 @@ export default function PraktikumScreen() {
                         : "Nonaktifkan"
                   }
                   variant={
-                    pendingAction?.mode === "aktifkan"
-                      ? "primary"
-                      : "danger"
+                    pendingAction?.mode === "aktifkan" ? "primary" : "danger"
                   }
                   disabled={busy}
                   onPress={confirmToggle}
@@ -976,33 +842,10 @@ const styles = StyleSheet.create({
   },
 
   page: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     paddingBottom: 40,
     gap: 18,
-  },
-
-  // HEADER
-  backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-  },
-
-  backArrow: {
-    color: WARNA.primary,
-    fontSize: 28,
-    lineHeight: 30,
-  },
-
-  backText: {
-    color: WARNA.text,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-
-  heading: {
-    gap: 5,
   },
 
   eyebrow: {
@@ -1010,18 +853,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.4,
-  },
-
-  title: {
-    color: WARNA.text,
-    fontSize: 27,
-    fontWeight: "800",
-  },
-
-  subtitle: {
-    color: WARNA.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
   },
 
   // SECTION
@@ -1112,38 +943,6 @@ const styles = StyleSheet.create({
     color: WARNA.text,
     fontSize: 13,
     backgroundColor: WARNA.bg,
-  },
-
-  // FILTER
-  filterContainer: {
-    flexDirection: "row",
-    padding: 5,
-    borderRadius: 12,
-    backgroundColor: WARNA.soft,
-    gap: 5,
-  },
-
-  filterButton: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 10,
-    borderRadius: 9,
-  },
-
-  filterButtonActive: {
-    backgroundColor: WARNA.primary,
-  },
-
-  filterText: {
-    color: WARNA.textMuted,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-
-  filterTextActive: {
-    color: WARNA.surface,
-    fontWeight: "800",
   },
 
   // CARD

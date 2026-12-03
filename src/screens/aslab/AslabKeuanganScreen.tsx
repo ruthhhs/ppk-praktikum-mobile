@@ -10,16 +10,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-
-import AslabScreenHeader from '@/components/aslab/AslabScreenHeader';
+import HeaderPages from '@/components/ui/HeaderPages';
+import FilterChips, { type FilterChipOption } from '@/components/ui/FilterChips';
 import { AuthContext } from '@/context/Auth.Context';
 import {
   ambilDataKeuanganAslab,
   type DataKeuanganAslab,
   type TagihanKeuanganAslab,
 } from '@/services/aslab/keuanganService';
-import { pantauNotifikasi } from '@/services/firebase/firestore';
-import { globalStyles, WARNA as BASE_WARNA } from '@/styles/global';
+import { WARNA as BASE_WARNA } from '@/styles/global';
 
 const WARNA = {
   ...BASE_WARNA,
@@ -37,6 +36,13 @@ const DATA_AWAL: DataKeuanganAslab = {
   },
   daftarTagihan: [],
 };
+
+type FilterTagihan = 'semua' | 'belum_dibayar' | 'lunas';
+const FILTER_TAGIHAN: FilterChipOption<FilterTagihan>[] = [
+  { id: 'semua', label: 'Semua' },
+  { id: 'belum_dibayar', label: 'Belum Dibayar' },
+  { id: 'lunas', label: 'Lunas' },
+];
 
 function formatRupiah(nominal: number) {
   return new Intl.NumberFormat('id-ID', {
@@ -174,11 +180,13 @@ export default function AslabKeuanganScreen() {
   const [data, setData] = useState<DataKeuanganAslab>(DATA_AWAL);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [jumlahBelumDibaca, setJumlahBelumDibaca] = useState(0);
 
-  const [filter, setFilter] = useState<'semua' | 'belum_dibayar' | 'lunas'>(
-    'semua',
-  );
+  function kembali() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/aslab/beranda');
+  }
+
+  const [filter, setFilter] = useState<FilterTagihan>('semua');
 
   const muatData = useCallback(async () => {
     if (!uid) {
@@ -205,22 +213,6 @@ export default function AslabKeuanganScreen() {
     muatData();
   }, [muatData]);
 
-  useEffect(() => {
-    if (!uid) return undefined;
-
-    return pantauNotifikasi(
-      uid,
-      (notifikasi) => {
-        setJumlahBelumDibaca(
-          notifikasi.filter((item) => !item.dibaca).length,
-        );
-      },
-      (listenerError) => {
-        console.error('[ERROR BADGE NOTIFIKASI ASLAB]', listenerError);
-      },
-    );
-  }, [uid]);
-
   const daftarTagihan = data.daftarTagihan.filter((item) => {
     if (filter === 'semua') return true;
     return item.status === filter;
@@ -233,12 +225,7 @@ export default function AslabKeuanganScreen() {
           contentContainerStyle={styles.page}
           showsVerticalScrollIndicator={false}
         >
-          <AslabScreenHeader
-            title="Keuangan"
-            subtitle="Ringkasan tagihan dan informasi pembayaran denda praktikum."
-            jumlahBelumDibaca={jumlahBelumDibaca}
-            onPressNotifikasi={() => router.push('/aslab/notifikasi')}
-          />
+          <HeaderPages title="Kelola Keuangan" onBackPress={kembali} />
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={WARNA.primary} />
             <Text style={styles.loadingText}>Memuat data keuangan...</Text>
@@ -254,12 +241,7 @@ export default function AslabKeuanganScreen() {
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        <AslabScreenHeader
-          title="Keuangan"
-          subtitle="Ringkasan tagihan dan informasi pembayaran denda praktikum."
-          jumlahBelumDibaca={jumlahBelumDibaca}
-          onPressNotifikasi={() => router.push('/aslab/notifikasi')}
-        />
+        <HeaderPages title="Kelola Keuangan" onBackPress={kembali} />
 
         {!!error && (
           <View style={styles.errorCard}>
@@ -302,40 +284,11 @@ export default function AslabKeuanganScreen() {
             </Text>
           </View>
 
-          <View style={styles.filterContainer}>
-            {[
-              { label: 'Semua', value: 'semua' },
-              { label: 'Belum Dibayar', value: 'belum_dibayar' },
-              { label: 'Lunas', value: 'lunas' },
-            ].map((item) => {
-              const aktif = filter === item.value;
-
-              return (
-                <Pressable
-                  key={item.value}
-                  onPress={() =>
-                    setFilter(
-                      item.value as 'semua' | 'belum_dibayar' | 'lunas',
-                    )
-                  }
-                  style={({ pressed }) => [
-                    styles.filterButton,
-                    aktif && styles.filterButtonActive,
-                    pressed && globalStyles.buttonPressed,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.filterText,
-                      aktif && styles.filterTextActive,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <FilterChips
+            options={FILTER_TAGIHAN}
+            selected={filter}
+            onSelect={setFilter}
+          />
 
           {daftarTagihan.length === 0 ? (
             <View style={styles.emptyContainer}>
