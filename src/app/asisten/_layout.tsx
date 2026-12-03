@@ -47,6 +47,7 @@ export default function AsistenLayout() {
         <Tabs.Screen
           name="peta"
           options={{
+            href: null,
             title: 'Peta',
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="map-outline" size={size} color={color} />
