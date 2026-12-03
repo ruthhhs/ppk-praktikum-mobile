@@ -86,6 +86,15 @@ export async function ambilDetailKelas(
 }
 
 /**
+ * Mengambil seluruh keanggotaan peserta pada suatu kelas.
+ */
+export async function ambilPesertaKelas(
+  kelasId: string,
+): Promise<WithId<PesertaDoc>[]> {
+  return readCollection(firestoreRefs.peserta(kelasId));
+}
+
+/**
  * Menambahkan beberapa praktikan sekaligus.
  * Menggunakan helper tambahPeserta yang sudah tersedia.
  */
@@ -98,6 +107,7 @@ export async function tambahBanyakPraktikan(
       kelasId,
       user.uid,
       user.nama,
+      user.nim,
     );
   }
 }

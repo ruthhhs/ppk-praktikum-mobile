@@ -273,13 +273,13 @@ function RecordCard({
   onDetail,
   onEdit,
   onToggle,
-  onExport,
+  onManageCsv,
 }: {
   item: PraktikumData;
   onDetail: () => void;
   onEdit: () => void;
   onToggle: () => void;
-  onExport: () => void;
+  onManageCsv: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -339,12 +339,12 @@ function RecordCard({
         />
       </View>
 
-      {/* TOMBOL EKSPOR CSV */}
+      {/* TOMBOL KELOLA CSV */}
       <View style={styles.exportAction}>
         <Tombol
-          label="Ekspor Data CSV"
+          label="Kelola CSV"
           variant="outline"
-          onPress={onExport}
+          onPress={onManageCsv}
         />
       </View>
     </View>
@@ -519,10 +519,10 @@ export default function PraktikumScreen() {
     });
   }
 
-  // NAVIGASI EKSPOR CSV
-  function handleExport(item: PraktikumData) {
+  // NAVIGASI KELOLA CSV
+  function handleManageCsv(item: PraktikumData) {
     router.push({
-      pathname: "/aslab/export-csv",
+      pathname: "/aslab/kelola-csv",
       params: {
         praktikumId: item.id,
         praktikumNama: item.nama,
@@ -791,7 +791,7 @@ export default function PraktikumScreen() {
                 onDetail={() => handleDetail(item)}
                 onEdit={() => openForm(item.id)}
                 onToggle={() => prepareToggle(item)}
-                onExport={() => handleExport(item)}
+                onManageCsv={() => handleManageCsv(item)}
               />
             ))
           ) : (

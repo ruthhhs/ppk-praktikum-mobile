@@ -273,12 +273,14 @@ export async function tambahPeserta(
   kelasId: string,
   uid: string,
   nama = "",
+  nim?: string,
 ): Promise<void> {
   const batch = writeBatch(rnDb);
 
   batch.set(firestoreRefs.pesertaDoc(kelasId, uid), {
     uid,
     nama,
+    ...(nim ? { nim } : {}),
     aktif: true,
     joinedAt: serverTimestamp(),
   });
