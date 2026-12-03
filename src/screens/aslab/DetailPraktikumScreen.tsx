@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import type { KelasDoc, WithId } from "../../data/firestoreType";
+import type { LaboratoriumDoc } from "../../data/lokasi";
 import type { UserProfile } from "../../data/types";
 
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
@@ -26,6 +27,7 @@ import {
   ubahKelas,
   ubahStatusKelas,
 } from "../../services/aslab/kelasService";
+import { pantauLaboratorium } from "../../services/firebase/firestore";
 
 import {
   globalStyles,
@@ -59,6 +61,8 @@ export default function DetailPraktikumScreen({
 
   const [kelasList, setKelasList] = useState<WithId<KelasDoc>[]>([]);
   const [daftarAsprak, setDaftarAsprak] = useState<WithId<UserProfile>[]>([]);
+  const [daftarLaboratorium, setDaftarLaboratorium] =
+    useState<WithId<LaboratoriumDoc>[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -124,9 +128,18 @@ export default function DetailPraktikumScreen({
       },
     );
 
+    const unsubscribeLaboratorium = pantauLaboratorium(
+      setDaftarLaboratorium,
+      (err) => {
+        console.error("[ERROR LABORATORIUM]", err);
+        setError(err.message || "Gagal mengambil data laboratorium.");
+      },
+    );
+
     return () => {
       unsubscribeKelas();
       unsubscribeAsprak();
+      unsubscribeLaboratorium();
     };
   }, [praktikumId]);
 
@@ -154,6 +167,23 @@ export default function DetailPraktikumScreen({
   const jumlahNonaktif = kelasList.filter(
     (kelas) => !kelas.aktif,
   ).length;
+
+  const laboratoriumTersedia = useMemo(() => {
+    const pilihan = new Map<string, { id: string; nama: string; deskripsi?: string }>(
+      LABORATORIUM_TETAP.map((lab) => [
+        lab.id,
+        { id: lab.id, nama: lab.nama, deskripsi: lab.deskripsi },
+      ]),
+    );
+
+    daftarLaboratorium
+      .filter((lab) => (
+        lab.aktif && (!lab.praktikumId || lab.praktikumId === praktikumId)
+      ))
+      .forEach((lab) => pilihan.set(lab.id, lab));
+
+    return Array.from(pilihan.values());
+  }, [daftarLaboratorium, praktikumId]);
 
   const asprakTersaring = useMemo(() => {
     const keyword = pencarianAsprak.trim().toLowerCase();
@@ -317,7 +347,7 @@ export default function DetailPraktikumScreen({
   function getNamaLab(id?: string) {
     if (!id) return "Laboratorium belum dipilih";
 
-    const lab = LABORATORIUM_TETAP.find(
+    const lab = laboratoriumTersedia.find(
       (item) => item.id === id,
     );
 
@@ -702,7 +732,7 @@ export default function DetailPraktikumScreen({
                 Pilih laboratorium untuk kelas ini.
               </Text>
 
-              {LABORATORIUM_TETAP.map((lab) => {
+              {laboratoriumTersedia.map((lab) => {
                 const selected = labId === lab.id;
 
                 return (
@@ -1021,7 +1051,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontSize: 14,
   },
-
   // SEARCH
   searchContainer: {
     flexDirection: "row",

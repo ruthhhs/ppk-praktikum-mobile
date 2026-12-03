@@ -1213,7 +1213,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 2,
   },
-
   primaryButtonText: {
     color: WARNA.surface,
     fontSize: 13,
