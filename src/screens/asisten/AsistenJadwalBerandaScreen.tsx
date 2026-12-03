@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../../constants/theme";
 import { useAuth } from "../../hooks/useAuth";
 import { HeaderBeranda } from "@/components/beranda/HeaderBeranda";
+import FilterChips from '@/components/ui/FilterChips';
 import {
   firestoreRefs,
   listenCollection,
@@ -25,7 +26,6 @@ import {
 import {
   SesiCard,
   SesiAktifCard,
-  SesiFilterChips,
   type DataSesi,
   type FilterSesi,
 } from "../../components/sesi";
@@ -81,6 +81,10 @@ const TEKS_KOSONG: Record<FilterSesi, string> = {
   ditutup:
     "Belum ada sesi yang ditutup.",
 };
+const OPSI_FILTER_SESI = [
+  { id: 'belum_dibuka', label: 'Belum dibuka' },
+  { id: 'ditutup', label: 'Ditutup' },
+] as const;
 
 // --------------------------------------------------
 // HELPER
@@ -558,9 +562,10 @@ export default function AsistenJadwalBerandaScreen() {
       {/* FILTER PM1 */}
 
       <View style={styles.filterContainer}>
-        <SesiFilterChips
-          nilai={filter}
-          onChange={setFilter}
+        <FilterChips
+          options={OPSI_FILTER_SESI}
+          selected={filter}
+          onSelect={setFilter}
         />
       </View>
     </View>

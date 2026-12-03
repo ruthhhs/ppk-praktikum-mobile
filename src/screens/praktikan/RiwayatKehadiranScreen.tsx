@@ -28,6 +28,7 @@ import {
 } from '@/components/praktikan/praktikanStore';
 import InfoModal from '@/components/ui/InfoModal';
 import HeaderPages from '@/components/ui/HeaderPages';
+import FilterChips from '@/components/ui/FilterChips';
 import { colors } from '@/constants/theme';
 import type { KategoriFinalIzin } from '@/data/firestoreType';
 import type {
@@ -177,57 +178,6 @@ function cariJudulTagihan(
     judul: prakCocok?.nama ?? 'Praktikum',
     subJudul: `Sesi ${tagihan.sesiId}`,
   };
-}
-
-function SegmenChip({
-  label,
-  badgeCount,
-  selected,
-  onPress,
-}: {
-  label: string;
-  badgeCount?: number;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.segmenChip,
-        selected && styles.segmenChipSelected,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text
-        style={[
-          styles.segmenChipText,
-          selected && styles.segmenChipTextSelected,
-        ]}
-      >
-        {label}
-      </Text>
-      {typeof badgeCount === 'number' && badgeCount > 0 ? (
-        <View
-          style={[
-            styles.segmenCountPill,
-            selected && styles.segmenCountPillSelected,
-          ]}
-        >
-          <Text
-            style={[
-              styles.segmenCountText,
-              selected && styles.segmenCountTextSelected,
-            ]}
-          >
-            {badgeCount}
-          </Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
 }
 
 function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
@@ -734,23 +684,17 @@ export default function RiwayatKehadiranScreen() {
         />
       ) : null}
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.segmenRow}
-      >
-        {OPSI_SEGMEN.map((opsi) => (
-          <SegmenChip
-            key={opsi.key}
-            label={opsi.label}
-            badgeCount={
-              opsi.key === 'pembayaran' ? tagihanMenunggu.length : undefined
-            }
-            selected={segmenAktif === opsi.key}
-            onPress={() => pilihSegmen(opsi.key)}
-          />
-        ))}
-      </ScrollView>
+      <FilterChips
+        options={OPSI_SEGMEN.map((opsi) => ({
+          id: opsi.key,
+          label:
+            opsi.key === 'pembayaran' && tagihanMenunggu.length > 0
+              ? `${opsi.label} (${tagihanMenunggu.length > 99 ? '99+' : tagihanMenunggu.length})`
+              : opsi.label,
+        }))}
+        selected={segmenAktif}
+        onSelect={pilihSegmen}
+      />
 
       {segmenAktif !== 'pembayaran' ? (
         <View style={styles.summaryCard}>

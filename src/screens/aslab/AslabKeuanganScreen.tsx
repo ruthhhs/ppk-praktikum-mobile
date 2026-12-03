@@ -11,13 +11,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import HeaderPages from '@/components/ui/HeaderPages';
+import FilterChips, { type FilterChipOption } from '@/components/ui/FilterChips';
 import { AuthContext } from '@/context/Auth.Context';
 import {
   ambilDataKeuanganAslab,
   type DataKeuanganAslab,
   type TagihanKeuanganAslab,
 } from '@/services/aslab/keuanganService';
-import { globalStyles, WARNA as BASE_WARNA } from '@/styles/global';
+import { WARNA as BASE_WARNA } from '@/styles/global';
 
 const WARNA = {
   ...BASE_WARNA,
@@ -35,6 +36,13 @@ const DATA_AWAL: DataKeuanganAslab = {
   },
   daftarTagihan: [],
 };
+
+type FilterTagihan = 'semua' | 'belum_dibayar' | 'lunas';
+const FILTER_TAGIHAN: FilterChipOption<FilterTagihan>[] = [
+  { id: 'semua', label: 'Semua' },
+  { id: 'belum_dibayar', label: 'Belum Dibayar' },
+  { id: 'lunas', label: 'Lunas' },
+];
 
 function formatRupiah(nominal: number) {
   return new Intl.NumberFormat('id-ID', {
@@ -178,9 +186,7 @@ export default function AslabKeuanganScreen() {
     else router.replace('/aslab/beranda');
   }
 
-  const [filter, setFilter] = useState<'semua' | 'belum_dibayar' | 'lunas'>(
-    'semua',
-  );
+  const [filter, setFilter] = useState<FilterTagihan>('semua');
 
   const muatData = useCallback(async () => {
     if (!uid) {
@@ -278,40 +284,11 @@ export default function AslabKeuanganScreen() {
             </Text>
           </View>
 
-          <View style={styles.filterContainer}>
-            {[
-              { label: 'Semua', value: 'semua' },
-              { label: 'Belum Dibayar', value: 'belum_dibayar' },
-              { label: 'Lunas', value: 'lunas' },
-            ].map((item) => {
-              const aktif = filter === item.value;
-
-              return (
-                <Pressable
-                  key={item.value}
-                  onPress={() =>
-                    setFilter(
-                      item.value as 'semua' | 'belum_dibayar' | 'lunas',
-                    )
-                  }
-                  style={({ pressed }) => [
-                    styles.filterButton,
-                    aktif && styles.filterButtonActive,
-                    pressed && globalStyles.buttonPressed,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.filterText,
-                      aktif && styles.filterTextActive,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <FilterChips
+            options={FILTER_TAGIHAN}
+            selected={filter}
+            onSelect={setFilter}
+          />
 
           {daftarTagihan.length === 0 ? (
             <View style={styles.emptyContainer}>

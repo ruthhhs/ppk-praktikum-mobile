@@ -9,6 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import HeaderPages from '@/components/ui/HeaderPages';
+import FilterChips, { type FilterChipOption } from '@/components/ui/FilterChips';
 import {
   ambilNamaPraktikum,
   formatRentangJam,
@@ -22,6 +23,12 @@ import {
 } from '../../components/praktikan/praktikanStore';
 
 type FilterStatusIzin = 'semua' | StatusIzinPraktikan;
+const OPSI_FILTER_IZIN: FilterChipOption<FilterStatusIzin>[] = [
+  { id: 'semua', label: 'Semua' },
+  { id: 'menunggu', label: 'Menunggu' },
+  { id: 'diterima', label: 'Diterima' },
+  { id: 'ditolak', label: 'Ditolak' },
+];
 
 function StatusIzinBadge({ status }: { status: StatusIzinPraktikan }) {
   return (
@@ -179,44 +186,11 @@ export default function PraktikanIzinScreen() {
             </View>
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterChipRow}
-          >
-            {(
-              [
-                { id: 'semua', label: 'Semua' },
-                { id: 'menunggu', label: 'Menunggu' },
-                { id: 'diterima', label: 'Diterima' },
-                { id: 'ditolak', label: 'Ditolak' },
-              ] as const
-            ).map((chip) => {
-              const aktif = filterStatus === chip.id;
-              return (
-                <Pressable
-                  key={chip.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: aktif }}
-                  onPress={() => setFilterStatus(chip.id)}
-                  style={({ pressed }) => [
-                    styles.filterChip,
-                    aktif && styles.filterChipActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      aktif && styles.filterChipTextActive,
-                    ]}
-                  >
-                    {chip.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <FilterChips
+            options={OPSI_FILTER_IZIN}
+            selected={filterStatus}
+            onSelect={setFilterStatus}
+          />
         </View>
 
         {daftarIzinTampil.length === 0 ? (

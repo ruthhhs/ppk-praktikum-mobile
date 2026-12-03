@@ -14,6 +14,7 @@ import PengajuanIzinFormModal, {
   type HasilSubmitIzinModal,
 } from '@/components/izin/PengajuanIzinFormModal';
 import { HeaderBeranda } from '@/components/beranda/HeaderBeranda';
+import FilterChips from '@/components/ui/FilterChips';
 import {
   ambilNamaPraktikum,
   formatJamPresensi,
@@ -32,7 +33,6 @@ import {
 import {
   SesiAktifCard,
   SesiCard,
-  SesiFilterChips,
   type FilterSesi,
 } from '@/components/sesi';
 import InfoModal from '@/components/ui/InfoModal';
@@ -47,6 +47,10 @@ import { pantauNotifikasi } from '@/services/firebase/firestore';
 export type { Praktikum, Presensi, Role, Sesi, SesiStatus, User };
 
 const isFirestoreAktif = isFirebaseConfigured || isNativeFirebaseConfigured;
+const OPSI_FILTER_SESI = [
+  { id: 'belum_dibuka', label: 'Belum dibuka' },
+  { id: 'ditutup', label: 'Ditutup' },
+] as const;
 
 function formatRupiah(nominal: number): string {
   try {
@@ -511,7 +515,11 @@ export default function PraktikanJadwalScreen() {
               </Text>
             </View>
 
-            <SesiFilterChips nilai={filterAktif} onChange={setFilterAktif} />
+            <FilterChips
+              options={OPSI_FILTER_SESI}
+              selected={filterAktif}
+              onSelect={setFilterAktif}
+            />
           </View>
         }
         renderItem={({ item }) => {

@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import HeaderPages from '@/components/ui/HeaderPages';
+import FilterChips from '@/components/ui/FilterChips';
 import { colors } from "../../constants/theme";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
 import type {
@@ -53,6 +54,10 @@ type PesertaData = {
 };
 
 type Tab = "kelas" | "jadwal";
+const OPSI_TAB = [
+  { id: 'kelas', label: 'Kelas Diampu' },
+  { id: 'jadwal', label: 'Jadwal' },
+] as const;
 
 type JadwalDraft = {
   tanggal: string;
@@ -482,43 +487,14 @@ export default function AsistenKelolaDataScreen() {
         ) : null}
 
         <View style={styles.tabs}>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === "kelas" }}
-            onPress={() => {
-              setTab("kelas");
+          <FilterChips
+            options={OPSI_TAB}
+            selected={tab}
+            onSelect={(nilai) => {
+              setTab(nilai);
               setSearch("");
             }}
-            style={[styles.tab, tab === "kelas" && styles.tabSelected]}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tab === "kelas" && styles.tabTextSelected,
-              ]}
-            >
-              Kelas Diampu
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === "jadwal" }}
-            onPress={() => {
-              setTab("jadwal");
-              setSearch("");
-            }}
-            style={[styles.tab, tab === "jadwal" && styles.tabSelected]}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tab === "jadwal" && styles.tabTextSelected,
-              ]}
-            >
-              Jadwal
-            </Text>
-          </Pressable>
+          />
         </View>
 
         <View style={styles.sectionHeader}>
@@ -1167,7 +1143,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginBottom: 10,
   },
-  tabs: { flexDirection: "row", gap: 8, marginBottom: 18 },
+  tabs: { marginBottom: 18 },
   tab: {
     flex: 1,
     alignItems: "center",
