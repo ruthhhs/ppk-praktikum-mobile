@@ -19,6 +19,7 @@ import BannerKondisiPresensi, {
   BannerJaringanOffline,
   type JenisKondisiLokasiPresensi,
 } from '@/components/praktikan/BannerKondisiPresensi';
+import PetaPratinjauPresensi from '@/components/peta/PetaPratinjauPresensi';
 import {
   PresensiInfoModal,
   PresensiSuccessModal,
@@ -902,6 +903,9 @@ export default function PresensiPraktikanScreen() {
                 </Text>
               </View>
             </View>
+
+            <Text style={styles.sectionSub}>Pratinjau posisi perangkat</Text>
+            <PetaPratinjauPresensi koordinat={koordinat} />
 
             <BannerKondisiPresensi
               jenis={evaluasiLokasi.jenis}

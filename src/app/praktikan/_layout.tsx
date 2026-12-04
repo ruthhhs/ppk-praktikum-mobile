@@ -43,15 +43,6 @@ export default function PraktikanLayout() {
         }}
       />
       <Tabs.Screen
-        name="peta"
-        options={{
-          title: 'Peta',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="map-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="profil"
         options={{
           title: 'Profil',
@@ -65,6 +56,7 @@ export default function PraktikanLayout() {
       <Tabs.Screen name="notifikasi" options={{ href: null }} />
       <Tabs.Screen name="detail-sesi" options={{ href: null }} />
       <Tabs.Screen name="presensi/[sesiId]" options={{ href: null }} />
+      <Tabs.Screen name="peta" options={{ href: null }} />
     </Tabs>
   );
 }
