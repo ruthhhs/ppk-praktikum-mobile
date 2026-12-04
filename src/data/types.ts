@@ -39,7 +39,11 @@ export type Sesi = {
   tanggal: string;
   jamMulai: string;
   jamSelesai: string;
+  mulaiAt?: Timestamp | null;
+  selesaiAt?: Timestamp | null;
+  dibukaPada?: Timestamp | null;
   status: SesiStatus;
+  terlewat?: boolean;
   kodePresensi?: string;
   catatan?: string;
 };

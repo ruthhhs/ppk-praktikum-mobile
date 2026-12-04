@@ -42,6 +42,7 @@ import type {
   PresensiDoc,
   SesiDoc,
   TagihanDoc,
+  KunciSesiAsprakDoc,
 } from '@/data/firestoreType';
 import type { UserProfile } from "@/data/types";
 import { rnDb } from "./index";
@@ -102,6 +103,12 @@ export const firestoreRefs = {
 
   kodePresensi: (sesiId: string) =>
     documentReference<KodePresensiDoc>("kodePresensi", sesiId),
+
+  kunciSesiAsprak: (asprakUid: string) =>
+    documentReference<KunciSesiAsprakDoc>(
+      "kunciSesiAsprak",
+      asprakUid,
+    ),
 
   presensi: (sesiId: string) =>
     collectionReference<PresensiDoc>("sesi", sesiId, "presensi"),

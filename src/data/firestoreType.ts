@@ -66,15 +66,25 @@ export interface SesiDoc {
   jadwalId: string;
   kelasId: string;
   status: SesiStatus;
+  terlewat?: boolean;
   catatan: string;
   openedAt: Ts;
   closedAt: Ts;
+  mulaiAt?: Ts;
+  selesaiAt?: Ts;
+  dibukaPada?: Ts;
 }
 
 // kodePresensi/{sesiId}
 export interface KodePresensiDoc {
   kode: string; // 4 digit
   updatedAt: Ts;
+}
+
+// Dokumen kunci sesi aktif milik satu Asprak.
+export interface KunciSesiAsprakDoc {
+  sesiId: string;
+  dibukaPada: Ts;
 }
 
 // sesi/{sesiId}/presensi/{uid}
