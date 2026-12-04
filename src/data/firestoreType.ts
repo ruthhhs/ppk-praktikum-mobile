@@ -57,6 +57,8 @@ export interface JadwalDoc {
   tanggal: string; // YYYY-MM-DD (Asia/Jakarta)
   jamMulai: string; // HH:mm
   jamSelesai: string; // HH:mm
+  mulaiAt?: Ts;
+  selesaiAt?: Ts;
   lokasi: string;
   aktif: boolean;
 }
