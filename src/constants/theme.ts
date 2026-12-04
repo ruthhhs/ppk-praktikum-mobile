@@ -88,7 +88,7 @@ export const palette = {
     80: "#A2CED4",
     90: "#BDEAF0",
     95: "#CBF9FF",
-    100: "#f1f8f9",
+    100: "#f0fdff",
   },
 } as const;
 
