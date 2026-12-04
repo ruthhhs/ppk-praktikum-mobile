@@ -17,6 +17,7 @@ const baseColors = {
   accent: "#35C1C2",
   border: "rgba(23, 69, 74, 0.15)",
   scrim: "rgba(23, 69, 74, 0.5)",
+  soft: "#F5F8F6"
 } as const;
 
 export const colors = {
@@ -73,8 +74,8 @@ export const palette = {
     70: "#9FB541",
     80: "#BAD15A",
     90: "#D5EE73", // highlight
-    95: "#E3FC7F",
-    100: "#FFFFFF",
+    95: "#eeffa9",
+    100: "#f9ffe3",
   },
   teal: {
     0: "#000000",
@@ -88,7 +89,7 @@ export const palette = {
     80: "#A2CED4",
     90: "#BDEAF0",
     95: "#CBF9FF",
-    100: "#f1f8f9",
+    100: "#f0fdff",
   },
 } as const;
 

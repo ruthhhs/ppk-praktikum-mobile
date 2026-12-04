@@ -9,16 +9,17 @@ import {
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { colors } from "../../constants/theme";
+import { colors, palette } from "../../constants/theme";
 import HeaderPages from '@/components/ui/HeaderPages';
 import FilterChips, { type FilterChipOption } from '@/components/ui/FilterChips';
+import DetailIzinModal from '@/components/izin/DetailIzinModal';
 import {
     useAsistenWorkflowStore,
     type PengajuanIzin,
 } from "../asisten/AsistenWorkflowStore";
 import KartuIzin from '../../components/izin/KartuIzin';
 
-type Filter = "menunggu" | "diputuskan";
+type Filter = PengajuanIzin['status'];
 type Decision = "diterima" | "ditolak";
 
 const opsiFilter = (pendingCount: number): FilterChipOption<Filter>[] => [
@@ -26,8 +27,15 @@ const opsiFilter = (pendingCount: number): FilterChipOption<Filter>[] => [
     id: 'menunggu',
     label: pendingCount > 0 ? `Menunggu (${pendingCount > 99 ? '99+' : pendingCount})` : 'Menunggu',
   },
-  { id: 'diputuskan', label: 'Diputuskan' },
+  { id: 'diterima', label: 'Disetujui' },
+  { id: 'ditolak', label: 'Ditolak' },
 ];
+
+const TEKS_KOSONG: Record<Filter, string> = {
+  menunggu: 'Tidak ada pengajuan menunggu',
+  diterima: 'Tidak ada pengajuan disetujui',
+  ditolak: 'Tidak ada pengajuan ditolak',
+};
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString("id-ID", {
@@ -47,17 +55,13 @@ export default function AsistenIzinScreen() {
     item: PengajuanIzin;
     decision: Decision;
   } | null>(null);
+  const [selectedDetail, setSelectedDetail] = useState<PengajuanIzin | null>(null);
   const [feedback, setFeedback] = useState("");
 
   const filtered = useMemo(
     () =>
       pengajuan
-        .filter(
-          (item) =>
-            (filter === "menunggu"
-              ? item.status === "menunggu"
-              : item.status !== "menunggu"),
-        )
+        .filter((item) => item.status === filter)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [filter, pengajuan],
   );
@@ -67,6 +71,12 @@ export default function AsistenIzinScreen() {
     const result = await putuskanIzin(selected.item.id, selected.decision);
     setSelected(null);
     setFeedback(result.message);
+  }
+
+  function batalKonfirmasi() {
+    const item = selected?.item;
+    setSelected(null);
+    if (item) setSelectedDetail(item);
   }
 
   const pendingCount = pengajuan.filter(
@@ -116,39 +126,70 @@ export default function AsistenIzinScreen() {
                     : 'Sesi tidak ditemukan'
                 }
                 status={item.status}
-                sentimen={
-                  item.statusKlasifikasi === 'berhasil' ? item.kategoriAI : undefined
-                }
-                alasan={item.alasan}
-                diajukanPada={formatDate(item.createdAt)}
-                diputuskanPada={
-                  item.reviewedAt ? formatDate(item.reviewedAt) : undefined
-                }
-                onTolak={() => setSelected({ item, decision: 'ditolak' })}
-                onTerima={() => setSelected({ item, decision: 'diterima' })}
+                onPress={() => setSelectedDetail(item)}
               />
             );
           })
         ) : (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyMark}>—</Text>
-            <Text style={styles.emptyTitle}>
-              {filter === "menunggu"
-                ? "Tidak ada pengajuan menunggu"
-                : "Belum ada pengajuan"}
-            </Text>
             <Text style={styles.emptyText}>
-              Pengajuan izin akan muncul di sini.
+              {TEKS_KOSONG[filter]}
             </Text>
           </View>
         )}
       </ScrollView>
 
+      <DetailIzinModal
+        visible={Boolean(selectedDetail)}
+        onClose={() => setSelectedDetail(null)}
+        nama={selectedDetail?.nama}
+        nim={selectedDetail?.nim}
+        judulSesi={
+          selectedDetail
+            ? (() => {
+                const session = sesi.find((entry) => entry.id === selectedDetail.sesiId);
+                return session
+                  ? `${session.praktikum} ${session.kelas} - Pertemuan ${session.pertemuanKe}`
+                  : 'Sesi tidak ditemukan';
+              })()
+            : ''
+        }
+        status={selectedDetail?.status ?? 'menunggu'}
+        sentimen={
+          selectedDetail?.statusKlasifikasi === 'berhasil'
+            ? selectedDetail.kategoriAI
+            : undefined
+        }
+        alasan={selectedDetail?.alasan ?? ''}
+        diajukanPada={selectedDetail ? formatDate(selectedDetail.createdAt) : ''}
+        diputuskanPada={
+          selectedDetail?.reviewedAt
+            ? formatDate(selectedDetail.reviewedAt)
+            : undefined
+        }
+        onTolak={
+          selectedDetail
+            ? () => {
+                setSelected({ item: selectedDetail, decision: 'ditolak' });
+                setSelectedDetail(null);
+              }
+            : undefined
+        }
+        onTerima={
+          selectedDetail
+            ? () => {
+                setSelected({ item: selectedDetail, decision: 'diterima' });
+                setSelectedDetail(null);
+              }
+            : undefined
+        }
+      />
+
       <Modal
         visible={!!selected}
         transparent
         animationType="fade"
-        onRequestClose={() => setSelected(null)}
+        onRequestClose={batalKonfirmasi}
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.confirmCard}>
@@ -165,7 +206,7 @@ export default function AsistenIzinScreen() {
             <View style={styles.modalActions}>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setSelected(null)}
+                onPress={batalKonfirmasi}
                 style={[styles.modalButton, styles.cancelButton]}
               >
                 <Text style={styles.cancelText}>Kembali</Text>
@@ -371,14 +412,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 30,
     borderRadius: 14,
-    backgroundColor: colors.surface,
-  },
-  emptyMark: { color: colors.primary, fontSize: 26, fontWeight: "800" },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: "800",
-    marginTop: 7,
+    backgroundColor: palette.teal[100],
   },
   emptyText: {
     color: colors.textMuted,
@@ -386,6 +420,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     textAlign: "center",
     marginTop: 5,
+    fontStyle: "italic",
   },
   modalBackdrop: {
     flex: 1,

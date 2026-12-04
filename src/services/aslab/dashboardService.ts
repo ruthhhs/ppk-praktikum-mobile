@@ -14,7 +14,7 @@ import type {
   WithId,
 } from "@/data/firestoreType";
 
-import type { SesiStatus } from "@/data/types";
+import type { SesiStatus, UserProfile } from "@/data/types";
 
 import {
   listenCollection,
@@ -105,6 +105,7 @@ function dalamPeriode(tanggal: string, periode: PeriodeDashboard): boolean {
 function buatDashboard(
   praktikum: WithId<PraktikumDoc>[],
   kelas: WithId<KelasDoc>[],
+  asprak: WithId<UserProfile>[],
   jadwal: WithId<JadwalDoc>[],
   sesi: WithId<SesiDoc>[],
   tagihan: WithId<TagihanDoc>[],
@@ -113,11 +114,9 @@ function buatDashboard(
   const praktikumAktif = praktikum.filter((item) => item.aktif);
   const kelasAktif = kelas.filter((item) => item.aktif);
 
-  const asprakUids = new Set<string>();
   const praktikanUids = new Set<string>();
 
   kelasAktif.forEach((item) => {
-    item.asistenUids?.forEach((uid) => asprakUids.add(uid));
     item.praktikanUids?.forEach((uid) => praktikanUids.add(uid));
   });
 
@@ -204,7 +203,7 @@ function buatDashboard(
   return {
     jumlahPraktikum: praktikumAktif.length,
     jumlahKelas: kelasAktif.length,
-    jumlahAsprak: asprakUids.size,
+    jumlahAsprak: asprak.length,
     jumlahPraktikan: praktikanUids.size,
 
     jadwalBerlangsung: jadwalDashboard.filter(
@@ -270,6 +269,8 @@ export function pantauDashboardAslab(
 ): () => void {
   let praktikum: WithId<PraktikumDoc>[] = [];
   let kelas: WithId<KelasDoc>[] = [];
+  let asprak: WithId<UserProfile>[] = [];
+  let asprakLoaded = false;
   let jadwal: WithId<JadwalDoc>[] = [];
   let sesi: WithId<SesiDoc>[] = [];
   let tagihan: WithId<TagihanDoc>[] = [];
@@ -279,8 +280,28 @@ export function pantauDashboardAslab(
   let berhentiJadwalSesi: (() => void)[] = [];
 
   const emit = () => {
-    onValue(buatDashboard(praktikum, kelas, jadwal, sesi, tagihan, periode));
+    if (!asprakLoaded) return;
+
+    onValue(
+      buatDashboard(praktikum, kelas, asprak, jadwal, sesi, tagihan, periode),
+    );
   };
+
+  const unsubscribeAsprak = listenCollection<UserProfile>(
+    query(
+      collection(rnDb, "users") as CollectionReference<
+        UserProfile,
+        UserProfile
+      >,
+      where("role", "in", ["asprak", "asisten"]),
+    ),
+    (data) => {
+      asprak = data;
+      asprakLoaded = true;
+      emit();
+    },
+    onError,
+  );
 
   const stopJadwalSesi = () => {
     berhentiJadwalSesi.forEach((stop) => stop());
@@ -380,6 +401,7 @@ export function pantauDashboardAslab(
 
   return () => {
     unsubscribePraktikum();
+    unsubscribeAsprak();
     stopKelasTagihan();
     praktikumIdsAktif = "";
   };

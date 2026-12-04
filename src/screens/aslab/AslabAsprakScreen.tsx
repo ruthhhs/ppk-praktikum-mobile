@@ -19,6 +19,7 @@ import {
 } from '@/services/aslab/asprakService';
 import type { WithId } from '@/services/firebase/firestore';
 import { globalStyles, WARNA as BASE_WARNA } from '@/styles/global';
+import { palette } from '@/constants/theme';
 
 const WARNA = {
   ...BASE_WARNA,
@@ -115,13 +116,6 @@ export default function AslabAsprakScreen() {
       >
         <HeaderPages title="Kelola Asprak" onBackPress={kembali} />
 
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryLabel}>Total Asprak Terdaftar</Text>
-          <Text style={styles.summaryNumber}>{daftarAsprak.length}</Text>
-          <Text style={styles.summaryDescription}>
-            Akun Asprak yang tersedia di sistem
-          </Text>
-        </View>
 
         {!!error && (
           <View style={styles.errorCard}>
@@ -171,10 +165,9 @@ export default function AslabAsprakScreen() {
                     NIM: {item.akun.nim || '-'}
                   </Text>
                   <Text style={styles.asprakClass}>
-                    {item.jumlahKelas} kelas ditugaskan
+                    Mengampu {item.jumlahKelas} kelas
                   </Text>
                 </View>
-
                 <Text style={styles.arrow}>›</Text>
               </Pressable>
             ))
@@ -195,28 +188,6 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 28,
     gap: 24,
-  },
-  summaryCard: {
-    backgroundColor: WARNA.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    padding: 18,
-    gap: 5,
-  },
-  summaryLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: WARNA.textMuted,
-  },
-  summaryNumber: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: WARNA.primary,
-  },
-  summaryDescription: {
-    fontSize: 11,
-    color: WARNA.textMuted,
   },
   section: {
     gap: 14,
@@ -248,15 +219,15 @@ const styles = StyleSheet.create({
   avatar: {
     width: 46,
     height: 46,
-    borderRadius: 14,
+    borderRadius: 100,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: WARNA.surface,
+    backgroundColor: palette.pink[95],
   },
   avatarText: {
     fontSize: 19,
     fontWeight: '800',
-    color: WARNA.primary,
+    color: palette.pink[40],
   },
   asprakInfo: {
     flex: 1,
@@ -274,7 +245,7 @@ const styles = StyleSheet.create({
   asprakClass: {
     fontSize: 11,
     fontWeight: '600',
-    color: WARNA.primary,
+    color: palette.green[70],
   },
   arrow: {
     fontSize: 28,
