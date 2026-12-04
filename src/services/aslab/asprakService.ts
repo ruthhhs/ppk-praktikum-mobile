@@ -1,20 +1,17 @@
-import { query, where } from '@react-native-firebase/firestore';
+import { query, where } from "@react-native-firebase/firestore";
 
-import type {
-  KelasDoc,
-  PraktikumDoc,
-} from '@/data/firestoreType';
-import type { UserProfile } from '@/data/types';
+import type { KelasDoc, PraktikumDoc } from "@/data/firestoreType";
+import type { UserProfile } from "@/data/types";
 
 import {
   firestoreRefs,
   readCollection,
   readDocument,
-  updateDocument,
   serverTimestamp,
-} from '@/services/firebase/firestore';
+  updateDocument,
+} from "@/services/firebase/firestore";
 
-import type { WithId } from '@/services/firebase/firestore';
+import type { WithId } from "@/services/firebase/firestore";
 
 /**
  * Mengambil seluruh akun Asprak.
@@ -22,10 +19,7 @@ import type { WithId } from '@/services/firebase/firestore';
  */
 export async function ambilDaftarAsprak(): Promise<WithId<UserProfile>[]> {
   return readCollection(
-    query(
-      firestoreRefs.users(),
-      where('role', 'in', ['asprak', 'asisten']),
-    ),
+    query(firestoreRefs.users(), where("role", "in", ["asprak", "asisten"])),
   );
 }
 
@@ -38,7 +32,7 @@ export async function ambilPraktikumAslab(
   return readCollection(
     query(
       firestoreRefs.praktikum(),
-      where('aslabUids', 'array-contains', aslabUid),
+      where("aslabUids", "array-contains", aslabUid),
     ),
   );
 }
@@ -49,22 +43,33 @@ export async function ambilPraktikumAslab(
 export async function ambilKelasKelolaanAslab(
   aslabUid: string,
 ): Promise<WithId<KelasDoc>[]> {
+  const dataKelolaan = await ambilPraktikumDanKelasKelolaanAslab(aslabUid);
+
+  return dataKelolaan.kelas;
+}
+
+/** Mengambil praktikum dan kelas dalam lingkup Aslab dengan satu query praktikum. */
+export async function ambilPraktikumDanKelasKelolaanAslab(
+  aslabUid: string,
+): Promise<{
+  praktikum: WithId<PraktikumDoc>[];
+  kelas: WithId<KelasDoc>[];
+}> {
   const daftarPraktikum = await ambilPraktikumAslab(aslabUid);
 
-  if (daftarPraktikum.length === 0) return [];
+  if (daftarPraktikum.length === 0) {
+    return { praktikum: daftarPraktikum, kelas: [] };
+  }
 
   const hasil = await Promise.all(
     daftarPraktikum.map((praktikum) =>
       readCollection(
-        query(
-          firestoreRefs.kelas(),
-          where('praktikumId', '==', praktikum.id),
-        ),
+        query(firestoreRefs.kelas(), where("praktikumId", "==", praktikum.id)),
       ),
     ),
   );
 
-  return hasil.flat();
+  return { praktikum: daftarPraktikum, kelas: hasil.flat() };
 }
 
 /**
@@ -106,9 +111,7 @@ export async function simpanPenugasanAsprak(
 ): Promise<void> {
   const daftarKelas = await ambilKelasKelolaanAslab(aslabUid);
 
-  const idKelasKelolaan = new Set(
-    daftarKelas.map((kelas) => kelas.id),
-  );
+  const idKelasKelolaan = new Set(daftarKelas.map((kelas) => kelas.id));
 
   // Mencegah penugasan ke kelas di luar kewenangan Aslab.
   const adaKelasDiLuarLingkup = kelasIdsTerpilih.some(
@@ -117,7 +120,7 @@ export async function simpanPenugasanAsprak(
 
   if (adaKelasDiLuarLingkup) {
     throw new Error(
-      'Terdapat kelas yang tidak termasuk dalam praktikum yang Anda kelola.',
+      "Terdapat kelas yang tidak termasuk dalam praktikum yang Anda kelola.",
     );
   }
 
