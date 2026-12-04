@@ -146,6 +146,7 @@ service cloud.firestore {
       return (
         resource.data.status == 'belum_dibuka'
         && resource.data.get('aktif', true) != false
+        && resource.data.get('terlewat', false) == false
         && kelasDanPraktikumAktif(resource.data.kelasId)
         && sesiDalamJendelaBuka(resource.data)
         && !exists(asprakLockPath(request.auth.uid))

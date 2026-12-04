@@ -4,6 +4,7 @@ import {getMessaging} from "firebase-admin/messaging";
 import {logger} from "firebase-functions";
 import {setGlobalOptions} from "firebase-functions/v2";
 import {onDocumentUpdated} from "firebase-functions/v2/firestore";
+import {autoTutupSesi} from "./autoTutupSesi.js";
 
 initializeApp();
 
@@ -14,6 +15,8 @@ setGlobalOptions({
   maxInstances: 10,
   region: "asia-southeast2",
 });
+
+export {autoTutupSesi};
 
 type TipeNotifikasi =
   | "sesi_dibuka"
