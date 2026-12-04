@@ -82,6 +82,31 @@ service cloud.firestore {
         && request.auth.uid in kelas.asistenUids;
     }
 
+      function kelasDanPraktikumAktif(kelasId) {
+      let kelas = get(classPath(kelasId)).data;
+      let praktikum = get(praktikumPath(kelas.praktikumId)).data;
+      return kelas.get('aktif', false) == true
+        && praktikum.get('aktif', false) == true;
+    }
+
+      function sesiDalamJendelaBuka(sesi) {
+      let mulaiAt = sesi.get('mulaiAt', null);
+      let selesaiAt = sesi.get('selesaiAt', null);
+      return mulaiAt is timestamp
+        && selesaiAt is timestamp
+        && request.time >= mulaiAt - duration.value(15, 'm')
+        && request.time < selesaiAt;
+    }
+
+      function jadwalBelumDimulai(jadwal) {
+      let mulaiAt = jadwal.get('mulaiAt', null);
+      let selesaiAt = jadwal.get('selesaiAt', null);
+      return mulaiAt is timestamp
+        && selesaiAt is timestamp
+        && request.time < mulaiAt
+        && mulaiAt < selesaiAt;
+    }
+
     function activeParticipant(kelasId, uid) {
       let kelas = get(classPath(kelasId)).data;
       let peserta = get(participantPath(kelasId, uid)).data;
@@ -109,16 +134,23 @@ service cloud.firestore {
     function sessionStateUnchanged() {
       return request.resource.data.status == resource.data.status
         && request.resource.data.get('openedAt', null) == resource.data.get('openedAt', null)
-        && request.resource.data.get('closedAt', null) == resource.data.get('closedAt', null);
+        && request.resource.data.get('closedAt', null) == resource.data.get('closedAt', null)
+        && request.resource.data.get('dibukaPada', null) == resource.data.get('dibukaPada', null);
     }
 
     function validSessionStateTransition() {
       return (
         resource.data.status == 'belum_dibuka'
         && resource.data.get('aktif', true) != false
+        && kelasDanPraktikumAktif(resource.data.kelasId)
+        && sesiDalamJendelaBuka(resource.data)
         && request.resource.data.status == 'dibuka'
         && request.resource.data.openedAt == request.time
+        && request.resource.data.dibukaPada == request.time
         && request.resource.data.get('closedAt', null) == resource.data.get('closedAt', null)
+        && request.resource.data.get('mulaiAt', null) == resource.data.get('mulaiAt', null)
+        && request.resource.data.get('selesaiAt', null) == resource.data.get('selesaiAt', null)
+        && request.resource.data.get('terlewat', false) == resource.data.get('terlewat', false)
         && request.resource.data.get('aktif', true) == resource.data.get('aktif', true)
       ) || (
         resource.data.status == 'dibuka'
@@ -126,6 +158,10 @@ service cloud.firestore {
         && request.resource.data.status == 'ditutup'
         && request.resource.data.closedAt == request.time
         && request.resource.data.get('openedAt', null) == resource.data.get('openedAt', null)
+        && request.resource.data.get('dibukaPada', null) == resource.data.get('dibukaPada', null)
+        && request.resource.data.get('mulaiAt', null) == resource.data.get('mulaiAt', null)
+        && request.resource.data.get('selesaiAt', null) == resource.data.get('selesaiAt', null)
+        && request.resource.data.get('terlewat', false) == resource.data.get('terlewat', false)
         && request.resource.data.get('aktif', true) == resource.data.get('aktif', true)
       );
     }
@@ -203,6 +239,8 @@ service cloud.firestore {
       return isPraktikan()
         && request.auth.uid == uid
         && sesi.status == 'dibuka'
+        && sesi.get('selesaiAt', null) is timestamp
+        && request.time < sesi.get('selesaiAt', request.time)
         && kelas.get('aktif', true) != false
         && peserta.get('aktif', false) == true
         && peserta.get('uid', '') == uid
@@ -452,7 +490,8 @@ service cloud.firestore {
         ])
         && request.resource.data.keys().hasOnly([
           'kelasId', 'pertemuanKe', 'tanggal',
-          'jamMulai', 'jamSelesai', 'lokasi', 'aktif'
+          'jamMulai', 'jamSelesai', 'lokasi', 'aktif',
+          'mulaiAt', 'selesaiAt'
         ])
         && request.resource.data.pertemuanKe is int
         && request.resource.data.pertemuanKe >= 1
@@ -460,14 +499,27 @@ service cloud.firestore {
         && request.resource.data.jamMulai is string
         && request.resource.data.jamSelesai is string
         && request.resource.data.lokasi is string
-        && request.resource.data.aktif is bool;
+        && request.resource.data.aktif is bool
+        && (
+          (
+            !('mulaiAt' in request.resource.data)
+            && !('selesaiAt' in request.resource.data)
+          )
+          || (
+            request.resource.data.get('mulaiAt', null) is timestamp
+            && request.resource.data.get('selesaiAt', null) is timestamp
+            && request.resource.data.mulaiAt < request.resource.data.selesaiAt
+          )
+        );
 
       allow update: if (
           aslabOwnsClass(resource.data.kelasId)
           && request.resource.data.kelasId == resource.data.kelasId
+          && jadwalBelumDimulai(resource.data)
+          && jadwalBelumDimulai(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'pertemuanKe', 'tanggal', 'jamMulai',
-            'jamSelesai', 'lokasi', 'aktif'
+            'jamSelesai', 'lokasi', 'aktif', 'mulaiAt', 'selesaiAt'
           ])
           && request.resource.data.pertemuanKe is int
           && request.resource.data.pertemuanKe >= 1
@@ -480,8 +532,11 @@ service cloud.firestore {
         || (
           asprakOwnsClass(resource.data.kelasId)
           && request.resource.data.kelasId == resource.data.kelasId
+          && jadwalBelumDimulai(resource.data)
+          && jadwalBelumDimulai(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'tanggal', 'jamMulai', 'jamSelesai', 'lokasi'
+            'tanggal', 'jamMulai', 'jamSelesai', 'lokasi',
+            'mulaiAt', 'selesaiAt'
           ])
           && request.resource.data.tanggal is string
           && request.resource.data.jamMulai is string
@@ -508,20 +563,34 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'jadwalId', 'kelasId', 'praktikumId', 'praktikum',
           'pertemuanKe', 'kelas', 'lab', 'lokasi', 'tanggal',
-          'jamMulai', 'jamSelesai', 'status', 'catatan',
-          'openedAt', 'closedAt', 'aktif'
+          'jamMulai', 'jamSelesai', 'mulaiAt', 'selesaiAt',
+          'status', 'catatan', 'openedAt', 'closedAt',
+          'dibukaPada', 'terlewat', 'aktif'
         ])
         && request.resource.data.status == 'belum_dibuka'
         && request.resource.data.catatan is string
         && request.resource.data.openedAt == null
         && request.resource.data.closedAt == null
-        && request.resource.data.get('aktif', true) == true;
+        && request.resource.data.get('dibukaPada', null) == null
+        && request.resource.data.get('terlewat', false) == false
+        && request.resource.data.get('aktif', true) == true
+        && (
+          (
+            !('mulaiAt' in request.resource.data)
+            && !('selesaiAt' in request.resource.data)
+          )
+          || (
+            request.resource.data.get('mulaiAt', null) is timestamp
+            && request.resource.data.get('selesaiAt', null) is timestamp
+            && request.resource.data.mulaiAt < request.resource.data.selesaiAt
+          )
+        );
 
       allow update: if (
         asprakOwnsClass(resource.data.kelasId)
         && request.resource.data.kelasId == resource.data.kelasId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'catatan', 'openedAt', 'closedAt'
+          'status', 'catatan', 'openedAt', 'closedAt', 'dibukaPada'
         ])
         && request.resource.data.catatan is string
         && (
