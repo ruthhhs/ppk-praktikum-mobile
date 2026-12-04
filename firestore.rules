@@ -42,6 +42,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/kodePresensi/$(sesiId);
     }
 
+    function asprakLockPath(asprakUid) {
+      return /databases/$(database)/documents/kunciSesiAsprak/$(asprakUid);
+    }
+
     function laboratoryPath(laboratoriumId) {
       return /databases/$(database)/documents/laboratorium/$(laboratoriumId);
     }
@@ -138,12 +142,16 @@ service cloud.firestore {
         && request.resource.data.get('dibukaPada', null) == resource.data.get('dibukaPada', null);
     }
 
-    function validSessionStateTransition() {
+    function validSessionStateTransition(sesiId) {
       return (
         resource.data.status == 'belum_dibuka'
         && resource.data.get('aktif', true) != false
         && kelasDanPraktikumAktif(resource.data.kelasId)
         && sesiDalamJendelaBuka(resource.data)
+        && !exists(asprakLockPath(request.auth.uid))
+        && existsAfter(asprakLockPath(request.auth.uid))
+        && getAfter(asprakLockPath(request.auth.uid)).data.sesiId == sesiId
+        && getAfter(asprakLockPath(request.auth.uid)).data.dibukaPada == request.time
         && request.resource.data.status == 'dibuka'
         && request.resource.data.openedAt == request.time
         && request.resource.data.dibukaPada == request.time
@@ -155,6 +163,11 @@ service cloud.firestore {
       ) || (
         resource.data.status == 'dibuka'
         && resource.data.get('aktif', true) != false
+        && (
+          !exists(asprakLockPath(request.auth.uid))
+          || get(asprakLockPath(request.auth.uid)).data.sesiId == sesiId
+        )
+        && !existsAfter(asprakLockPath(request.auth.uid))
         && request.resource.data.status == 'ditutup'
         && request.resource.data.closedAt == request.time
         && request.resource.data.get('openedAt', null) == resource.data.get('openedAt', null)
@@ -594,7 +607,7 @@ service cloud.firestore {
         ])
         && request.resource.data.catatan is string
         && (
-          validSessionStateTransition()
+          validSessionStateTransition(sesiId)
           || (
             sessionStateUnchanged()
             && resource.data.status != 'ditutup'
@@ -671,6 +684,39 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+    }
+
+    match /kunciSesiAsprak/{asprakUid} {
+      allow get: if isAsprak()
+        && request.auth.uid == asprakUid;
+
+      allow list: if false;
+
+      allow create: if isAsprak()
+        && request.auth.uid == asprakUid
+        && !exists(asprakLockPath(asprakUid))
+        && request.resource.data.keys().hasAll(['sesiId', 'dibukaPada'])
+        && request.resource.data.keys().hasOnly(['sesiId', 'dibukaPada'])
+        && request.resource.data.sesiId is string
+        && request.resource.data.sesiId.size() > 0
+        && request.resource.data.dibukaPada == request.time
+        && existsAfter(sessionPath(request.resource.data.sesiId))
+        && get(sessionPath(request.resource.data.sesiId)).data.status == 'belum_dibuka'
+        && asprakOwnsClass(
+          get(sessionPath(request.resource.data.sesiId)).data.kelasId
+        )
+        && getAfter(sessionPath(request.resource.data.sesiId)).data.status == 'dibuka'
+        && getAfter(sessionPath(request.resource.data.sesiId)).data.dibukaPada == request.time;
+
+      allow update: if false;
+
+      allow delete: if isAsprak()
+        && request.auth.uid == asprakUid
+        && resource.data.sesiId is string
+        && get(sessionPath(resource.data.sesiId)).data.status == 'dibuka'
+        && get(sessionPath(resource.data.sesiId)).data.dibukaPada == resource.data.dibukaPada
+        && getAfter(sessionPath(resource.data.sesiId)).data.status == 'ditutup'
+        && getAfter(sessionPath(resource.data.sesiId)).data.closedAt == request.time;
     }
 
     match /kodePresensi/{sesiId} {
