@@ -10,19 +10,27 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { query, where } from '@react-native-firebase/firestore';
 
 import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import { colors } from '@/constants/theme';
-import type { KelasDoc, WithId } from '@/data/firestoreType';
+import type { KelasDoc, PraktikumDoc, WithId } from '@/data/firestoreType';
+import { useAuth } from '@/hooks/useAuth';
 import { pantauKelasPraktikum } from '@/services/aslab/kelasService';
-
-type Props = {
-  praktikumId: string;
-  praktikumNama: string;
-};
+import { firestoreRefs, listenCollection } from '@/services/firebase/firestore';
 
 type JenisImporKelas = 'praktikan' | 'asprak';
+
+type PraktikumOption = Pick<PraktikumDoc, 'nama' | 'deskripsi' | 'aktif'> & {
+  id: string;
+};
+
+type HasilPraktikum = {
+  uid: string;
+  praktikum: PraktikumOption[];
+  error: string;
+};
 
 type HasilKelas = {
   praktikumId: string;
@@ -76,28 +84,44 @@ function AksiCsv({
   );
 }
 
-export default function KelolaCsvScreen({
-  praktikumId,
-  praktikumNama,
-}: Props) {
+export default function KelolaCsvScreen() {
+  const { user, role } = useAuth();
+  const uid = user?.uid;
+  const [hasilPraktikum, setHasilPraktikum] = useState<HasilPraktikum | null>(null);
   const [hasilKelas, setHasilKelas] = useState<HasilKelas | null>(null);
+  const [praktikumTerpilih, setPraktikumTerpilih] = useState<PraktikumOption | null>(null);
   const [pemilihKelas, setPemilihKelas] = useState<JenisImporKelas | null>(null);
 
   useEffect(() => {
-    if (!praktikumId) return undefined;
+    if (role !== 'aslab' || !uid) return undefined;
 
     let aktif = true;
-    const unsubscribe = pantauKelasPraktikum(
-      praktikumId,
-      (kelas) => {
+    const praktikumQuery = query(
+      firestoreRefs.praktikum(),
+      where('aslabUids', 'array-contains', uid),
+    );
+    const unsubscribe = listenCollection(
+      praktikumQuery,
+      (items) => {
         if (!aktif) return;
-        const urut = [...kelas].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
-        setHasilKelas({ praktikumId, kelas: urut, error: '' });
+        const praktikum = items
+          .map((item) => ({
+            id: item.id,
+            nama: item.nama,
+            deskripsi: item.deskripsi ?? '',
+            aktif: item.aktif,
+          }))
+          .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+        setHasilPraktikum({ uid, praktikum, error: '' });
       },
       (error) => {
-        console.error('[KELOLA CSV] Gagal memuat kelas praktikum:', error);
+        console.error('[KELOLA CSV] Gagal memuat praktikum Aslab:', error);
         if (aktif) {
-          setHasilKelas({ praktikumId, kelas: [], error: error.message });
+          setHasilPraktikum({
+            uid,
+            praktikum: [],
+            error: error.message,
+          });
         }
       },
     );
@@ -106,32 +130,73 @@ export default function KelolaCsvScreen({
       aktif = false;
       unsubscribe();
     };
-  }, [praktikumId]);
+  }, [role, uid]);
 
-  const kelasTersedia =
-    hasilKelas?.praktikumId === praktikumId ? hasilKelas.kelas : [];
+  useEffect(() => {
+    if (!praktikumTerpilih) return undefined;
+
+    let aktif = true;
+    const unsubscribe = pantauKelasPraktikum(
+      praktikumTerpilih.id,
+      (kelas) => {
+        if (!aktif) return;
+        const urut = [...kelas].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+        setHasilKelas({ praktikumId: praktikumTerpilih.id, kelas: urut, error: '' });
+      },
+      (error) => {
+        console.error('[KELOLA CSV] Gagal memuat kelas praktikum:', error);
+        if (aktif) {
+          setHasilKelas({ praktikumId: praktikumTerpilih.id, kelas: [], error: error.message });
+        }
+      },
+    );
+
+    return () => {
+      aktif = false;
+      unsubscribe();
+    };
+  }, [praktikumTerpilih]);
+
+  const praktikumSaatIni =
+    hasilPraktikum?.uid === uid ? hasilPraktikum : null;
+  const daftarPraktikum = praktikumSaatIni?.praktikum ?? [];
+  const memuatPraktikum =
+    role === 'aslab' && Boolean(uid) && hasilPraktikum?.uid !== uid;
+  const errorPraktikum =
+    role === 'aslab' && !uid
+      ? 'Sesi login tidak ditemukan. Silakan masuk kembali.'
+      : praktikumSaatIni?.error ?? '';
+  const kelasSaatIni =
+    hasilKelas?.praktikumId === praktikumTerpilih?.id ? hasilKelas : null;
+  const kelasTersedia = kelasSaatIni?.kelas ?? [];
   const sedangMemuatKelas =
-    Boolean(praktikumId) && hasilKelas?.praktikumId !== praktikumId;
-  const errorKelas =
-    hasilKelas?.praktikumId === praktikumId ? hasilKelas.error : '';
-  const errorKonteks = praktikumId ? '' : 'ID praktikum tidak ditemukan.';
+    Boolean(praktikumTerpilih) && hasilKelas?.praktikumId !== praktikumTerpilih?.id;
+  const errorKelas = kelasSaatIni?.error ?? '';
 
   function bukaImporLaboratorium() {
+    if (!praktikumTerpilih) return;
     router.push({
       pathname: '/aslab/bulk-lab',
-      params: { praktikumId, praktikumNama },
+      params: {
+        praktikumId: praktikumTerpilih.id,
+        praktikumNama: praktikumTerpilih.nama,
+      },
     } as Href);
   }
 
   function bukaEkspor() {
+    if (!praktikumTerpilih) return;
     router.push({
       pathname: '/aslab/export-csv',
-      params: { praktikumId, praktikumNama },
+      params: {
+        praktikumId: praktikumTerpilih.id,
+        praktikumNama: praktikumTerpilih.nama,
+      },
     } as Href);
   }
 
   function bukaImporKelas(kelas: WithId<KelasDoc>) {
-    if (!pemilihKelas) return;
+    if (!pemilihKelas || !praktikumTerpilih) return;
 
     const pathname =
       pemilihKelas === 'praktikan'
@@ -144,7 +209,7 @@ export default function KelolaCsvScreen({
       params: {
         kelasId: kelas.id,
         kelasNama: kelas.nama,
-        praktikumId,
+        praktikumId: praktikumTerpilih.id,
       },
     } as Href);
   }
@@ -157,62 +222,118 @@ export default function KelolaCsvScreen({
       >
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.back()}
+          onPress={() => {
+            if (praktikumTerpilih) setPraktikumTerpilih(null);
+            else router.back();
+          }}
           style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
         >
-          <Text style={styles.backText}>‹ Kembali</Text>
+          <Text style={styles.backText}>
+            {praktikumTerpilih ? '‹ Pilih praktikum lain' : '‹ Kembali'}
+          </Text>
         </Pressable>
 
         <View style={styles.heading}>
           <Text style={styles.eyebrow}>PENGELOLAAN DATA</Text>
           <Text style={styles.title}>Kelola CSV</Text>
           <Text style={styles.subtitle}>
-            {praktikumNama || 'Praktikum'} · pilih data yang ingin diimpor atau diekspor.
+            {praktikumTerpilih
+              ? `${praktikumTerpilih.nama} · ID praktikum dipakai otomatis untuk proses CSV.`
+              : 'Pilih praktikum untuk mengelola impor atau ekspor CSV.'}
           </Text>
         </View>
 
-        {errorKonteks ? (
+        {role !== 'aslab' ? (
           <View style={styles.errorCard}>
-            <Text style={styles.errorText}>{errorKonteks}</Text>
+            <Text style={styles.errorText}>Halaman ini hanya dapat diakses oleh Aslab.</Text>
           </View>
+        ) : !praktikumTerpilih ? (
+          memuatPraktikum ? (
+            <View style={styles.loading}>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={styles.helper}>Memuat daftar praktikum...</Text>
+            </View>
+          ) : errorPraktikum ? (
+            <View style={styles.errorCard}>
+              <Text style={styles.errorText}>{errorPraktikum}</Text>
+            </View>
+          ) : daftarPraktikum.length === 0 ? (
+            <EmptyState
+              title="Belum ada praktikum"
+              description="Praktikum yang Anda kelola akan muncul di sini untuk dipilih."
+            />
+          ) : (
+            <View style={styles.praktikumList}>
+              {daftarPraktikum.map((praktikum) => (
+                <Pressable
+                  key={praktikum.id}
+                  accessibilityRole="button"
+                  onPress={() => setPraktikumTerpilih(praktikum)}
+                  style={({ pressed }) => [
+                    styles.praktikumOption,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.praktikumCopy}>
+                    <Text style={styles.praktikumName}>{praktikum.nama}</Text>
+                    <Text style={styles.praktikumDescription}>
+                      {praktikum.deskripsi || 'Tanpa deskripsi'}
+                    </Text>
+                  </View>
+                  <View style={styles.praktikumMeta}>
+                    <Text
+                      style={[
+                        styles.praktikumStatus,
+                        praktikum.aktif
+                          ? styles.praktikumStatusActive
+                          : styles.praktikumStatusInactive,
+                      ]}
+                    >
+                      {praktikum.aktif ? 'Aktif' : 'Nonaktif'}
+                    </Text>
+                    <Text style={styles.classArrow}>›</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          )
         ) : null}
-        {errorKelas ? (
+
+        {praktikumTerpilih && errorKelas ? (
           <View style={styles.errorCard}>
             <Text style={styles.errorText}>{errorKelas}</Text>
           </View>
         ) : null}
 
-        <View style={styles.actions}>
-          <AksiCsv
-            judul="Laboratorium"
-            deskripsi="Tambahkan data laboratorium untuk praktikum ini."
-            label="Impor CSV"
-            onPress={bukaImporLaboratorium}
-            disabled={Boolean(errorKonteks)}
-          />
-          <AksiCsv
-            judul="Praktikan"
-            deskripsi="Pilih kelas tujuan untuk mengimpor daftar praktikan."
-            label="Pilih kelas"
-            onPress={() => setPemilihKelas('praktikan')}
-            disabled={Boolean(errorKonteks)}
-          />
-          <AksiCsv
-            judul="Asprak"
-            deskripsi="Pilih kelas tujuan untuk mengimpor penugasan Asprak."
-            label="Pilih kelas"
-            onPress={() => setPemilihKelas('asprak')}
-            disabled={Boolean(errorKonteks)}
-          />
-          <AksiCsv
-            judul="Ekspor data"
-            deskripsi="Unduh rekap kelas, praktikan, Asprak, dan jadwal."
-            label="Ekspor CSV"
-            onPress={bukaEkspor}
-            disabled={Boolean(errorKonteks)}
-            secondary
-          />
-        </View>
+        {praktikumTerpilih ? (
+          <View style={styles.actions}>
+            <AksiCsv
+              judul="Laboratorium"
+              deskripsi="Tambahkan data laboratorium untuk praktikum ini."
+              label="Impor CSV"
+              onPress={bukaImporLaboratorium}
+            />
+            <AksiCsv
+              judul="Praktikan"
+              deskripsi="Pilih kelas tujuan untuk mengimpor daftar praktikan."
+              label="Pilih kelas"
+              onPress={() => setPemilihKelas('praktikan')}
+            />
+            <AksiCsv
+              judul="Asprak"
+              deskripsi="Pilih kelas tujuan untuk mengimpor penugasan Asprak."
+              label="Pilih kelas"
+              onPress={() => setPemilihKelas('asprak')}
+            />
+            <AksiCsv
+              judul="Ekspor data"
+              deskripsi="Unduh rekap kelas, praktikan, Asprak, dan jadwal."
+              label="Ekspor CSV"
+              onPress={bukaEkspor}
+              secondary
+            />
+          </View>
+        ) : null}
       </ScrollView>
 
       <Modal
@@ -227,7 +348,7 @@ export default function KelolaCsvScreen({
               <View style={styles.modalCopy}>
                 <Text style={styles.modalTitle}>Pilih kelas</Text>
                 <Text style={styles.modalSubtitle}>
-                  {pemilihKelas === 'praktikan' ? 'Impor praktikan' : 'Impor Asprak'} · {praktikumNama}
+                  {pemilihKelas === 'praktikan' ? 'Impor praktikan' : 'Impor Asprak'} · {praktikumTerpilih?.nama}
                 </Text>
               </View>
               <Pressable
@@ -331,6 +452,57 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: 12,
+  },
+  praktikumList: {
+    gap: 10,
+  },
+  praktikumOption: {
+    minHeight: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    backgroundColor: colors.bg,
+    gap: 12,
+  },
+  praktikumCopy: {
+    flex: 1,
+    gap: 5,
+  },
+  praktikumName: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  praktikumDescription: {
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  praktikumMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  praktikumStatus: {
+    overflow: 'hidden',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 10,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  praktikumStatusActive: {
+    color: colors.text,
+    backgroundColor: colors.highlight,
+  },
+  praktikumStatusInactive: {
+    color: colors.textMuted,
+    backgroundColor: colors.surface,
   },
   actionCard: {
     gap: 9,
