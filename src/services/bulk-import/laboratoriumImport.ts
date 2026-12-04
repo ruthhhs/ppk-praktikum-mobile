@@ -10,12 +10,12 @@ export async function importLaboratorium(
   const radiusMeter = Number(row.values.radiusmeter);
 
   await tambahLaboratorium({
+    praktikumId,
     nama: row.values.nama.trim(),
     deskripsi: row.values.deskripsi?.trim() ?? '',
     lat: latitude,
     lng: longitude,
     radiusMeter,
-    aktif: true,
-    praktikumId,
+    aktif: true
   });
 }

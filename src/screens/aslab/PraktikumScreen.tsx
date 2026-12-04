@@ -214,13 +214,11 @@ function RecordCard({
   onDetail,
   onEdit,
   onToggle,
-  onManageCsv,
 }: {
   item: PraktikumData;
   onDetail: () => void;
   onEdit: () => void;
   onToggle: () => void;
-  onManageCsv: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -270,10 +268,6 @@ function RecordCard({
         <Tombol label="Kelola Kelas" variant="primary" onPress={onDetail} />
       </View>
 
-      {/* TOMBOL KELOLA CSV */}
-      <View style={styles.exportAction}>
-        <Tombol label="Kelola CSV" variant="outline" onPress={onManageCsv} />
-      </View>
     </View>
   );
 }
@@ -450,14 +444,8 @@ export default function PraktikumScreen() {
   }
 
   // NAVIGASI KELOLA CSV
-  function handleManageCsv(item: PraktikumData) {
-    router.push({
-      pathname: "/aslab/kelola-csv",
-      params: {
-        praktikumId: item.id,
-        praktikumNama: item.nama,
-      },
-    });
+  function handleManageCsv() {
+    router.push("/aslab/kelola-csv");
   }
 
   // SAVE PRAKTIKUM
@@ -616,6 +604,23 @@ export default function PraktikumScreen() {
           <Text style={styles.summaryNumber}>{activeCount}</Text>
         </View>
 
+        <Pressable
+          accessibilityRole="button"
+          onPress={handleManageCsv}
+          style={({ pressed }) => [
+            styles.csvManagementButton,
+            pressed && globalStyles.buttonPressed,
+          ]}
+        >
+          <View style={styles.csvManagementCopy}>
+            <Text style={styles.csvManagementTitle}>Kelola CSV</Text>
+            <Text style={styles.csvManagementDescription}>
+              Impor atau ekspor data setelah memilih praktikum.
+            </Text>
+          </View>
+          <Text style={styles.csvManagementArrow}>›</Text>
+        </Pressable>
+
         {/* DAFTAR PRAKTIKUM */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -671,7 +676,6 @@ export default function PraktikumScreen() {
                 onDetail={() => handleDetail(item)}
                 onEdit={() => openForm(item.id)}
                 onToggle={() => prepareToggle(item)}
-                onManageCsv={() => handleManageCsv(item)}
               />
             ))
           ) : (
@@ -917,6 +921,41 @@ const styles = StyleSheet.create({
     color: WARNA.primary,
     fontSize: 32,
     fontWeight: "800",
+  },
+
+  csvManagementButton: {
+    minHeight: 76,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderRadius: 16,
+    backgroundColor: WARNA.primary,
+    gap: 12,
+  },
+
+  csvManagementCopy: {
+    flex: 1,
+    gap: 4,
+  },
+
+  csvManagementTitle: {
+    color: WARNA.bg,
+    fontSize: 16,
+    fontWeight: "800",
+  },
+
+  csvManagementDescription: {
+    color: WARNA.bg,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+
+  csvManagementArrow: {
+    color: WARNA.bg,
+    fontSize: 28,
+    fontWeight: "600",
   },
 
   // ADD BUTTON
