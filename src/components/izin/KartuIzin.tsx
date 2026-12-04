@@ -29,9 +29,9 @@ const LABEL_STATUS: Record<StatusKartuIzin, string> = {
 };
 
 const GAYA_STATUS: Record<StatusKartuIzin, { bg: string; teks: string }> = {
-  menunggu: { bg: palette.teal[100], teks: colors.text },
-  diterima: { bg: colors.highlight, teks: colors.text },
-  ditolak: { bg: colors.primary, teks: colors.bg },
+  menunggu: { bg: palette.teal[100], teks: palette.teal[40] },
+  diterima: { bg: palette.green[95], teks: palette.green[40] },
+  ditolak: { bg: palette.pink[95], teks: palette.pink[40] },
 };
 
 export default function KartuIzin({

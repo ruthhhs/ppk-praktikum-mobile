@@ -17,9 +17,9 @@ const LABEL_STATUS: Record<StatusKartuIzin, string> = {
 };
 
 const WARNA_STATUS: Record<StatusKartuIzin, { bg: string; text: string }> = {
-  menunggu: { bg: palette.teal[100], text: colors.text },
-  diterima: { bg: colors.highlight, text: colors.text },
-  ditolak: { bg: colors.primary, text: colors.bg },
+  menunggu: { bg: palette.teal[100], text: palette.teal[40] },
+  diterima: { bg: palette.green[95], text: palette.green[40] },
+  ditolak: { bg: palette.pink[95], text: palette.pink[40] },
 };
 
 function BarisWaktu({ label, waktu }: { label: string; waktu: string }) {

@@ -73,8 +73,8 @@ export const palette = {
     70: "#9FB541",
     80: "#BAD15A",
     90: "#D5EE73", // highlight
-    95: "#E3FC7F",
-    100: "#FFFFFF",
+    95: "#eeffa9",
+    100: "#f9ffe3",
   },
   teal: {
     0: "#000000",

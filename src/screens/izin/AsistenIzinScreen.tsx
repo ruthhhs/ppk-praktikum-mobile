@@ -19,7 +19,7 @@ import {
 } from "../asisten/AsistenWorkflowStore";
 import KartuIzin from '../../components/izin/KartuIzin';
 
-type Filter = "menunggu" | "diputuskan";
+type Filter = PengajuanIzin['status'];
 type Decision = "diterima" | "ditolak";
 
 const opsiFilter = (pendingCount: number): FilterChipOption<Filter>[] => [
@@ -27,8 +27,15 @@ const opsiFilter = (pendingCount: number): FilterChipOption<Filter>[] => [
     id: 'menunggu',
     label: pendingCount > 0 ? `Menunggu (${pendingCount > 99 ? '99+' : pendingCount})` : 'Menunggu',
   },
-  { id: 'diputuskan', label: 'Diputuskan' },
+  { id: 'diterima', label: 'Disetujui' },
+  { id: 'ditolak', label: 'Ditolak' },
 ];
+
+const TEKS_KOSONG: Record<Filter, string> = {
+  menunggu: 'Tidak ada pengajuan menunggu',
+  diterima: 'Tidak ada pengajuan disetujui',
+  ditolak: 'Tidak ada pengajuan ditolak',
+};
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString("id-ID", {
@@ -54,12 +61,7 @@ export default function AsistenIzinScreen() {
   const filtered = useMemo(
     () =>
       pengajuan
-        .filter(
-          (item) =>
-            (filter === "menunggu"
-              ? item.status === "menunggu"
-              : item.status !== "menunggu"),
-        )
+        .filter((item) => item.status === filter)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [filter, pengajuan],
   );
@@ -131,9 +133,7 @@ export default function AsistenIzinScreen() {
         ) : (
           <View style={styles.emptyState}>
             <Text style={styles.emptyText}>
-              {filter === "menunggu"
-                ? "Tidak ada pengajuan menunggu"
-                : "Belum ada pengajuan"}
+              {TEKS_KOSONG[filter]}
             </Text>
           </View>
         )}
