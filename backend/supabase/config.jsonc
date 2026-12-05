@@ -508,6 +508,12 @@
       "import_map": "./functions/hitung-denda/deno.json",
       "entrypoint": "./functions/hitung-denda/index.ts"
     },
+    "cek-kode-presensi": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/cek-kode-presensi/deno.json",
+      "entrypoint": "./functions/cek-kode-presensi/index.ts"
+    },
     "buat-transaksi": {
       "enabled": true,
       "verify_jwt": false,

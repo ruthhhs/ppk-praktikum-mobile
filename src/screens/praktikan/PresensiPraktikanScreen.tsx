@@ -576,6 +576,7 @@ export default function PresensiPraktikanScreen() {
           hasil.reason === 'kode_kosong' ||
           hasil.reason === 'kode_format' ||
           hasil.reason === 'kode_salah' ||
+          hasil.reason === 'percobaan_dibatasi' ||
           hasil.reason === 'lokasi_tidak_tersedia' ||
           hasil.reason === 'sesi_tidak_ditemukan'
         ) {

@@ -42,6 +42,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/kodePresensi/$(sesiId);
     }
 
+    function attendanceCodeTicketPath(sesiId, uid) {
+      return /databases/$(database)/documents/sesi/$(sesiId)/kodeLolos/$(uid);
+    }
+
     function asprakLockPath(asprakUid) {
       return /databases/$(database)/documents/kunciSesiAsprak/$(asprakUid);
     }
@@ -260,6 +264,11 @@ service cloud.firestore {
         && peserta.get('uid', '') == uid
         && exists(attendanceCodePath(sesiId))
         && request.resource.data.kode == get(attendanceCodePath(sesiId)).data.kode
+        && exists(attendanceCodeTicketPath(sesiId, uid))
+        && get(attendanceCodeTicketPath(sesiId, uid)).data.sesiId == sesiId
+        && get(attendanceCodeTicketPath(sesiId, uid)).data.uid == uid
+        && get(attendanceCodeTicketPath(sesiId, uid)).data.berlakuSampai is timestamp
+        && request.time < get(attendanceCodeTicketPath(sesiId, uid)).data.berlakuSampai
         && laboratoriumId is string
         && laboratoriumId.size() > 0
         && laboratorium.aktif == true
@@ -684,6 +693,14 @@ service cloud.firestore {
           );
 
         allow delete: if false;
+      }
+
+      match /percobaanKode/{uid} {
+        allow read, write: if false;
+      }
+
+      match /kodeLolos/{uid} {
+        allow read, write: if false;
       }
     }
 
