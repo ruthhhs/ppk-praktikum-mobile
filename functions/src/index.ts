@@ -5,6 +5,10 @@ import {logger} from "firebase-functions";
 import {setGlobalOptions} from "firebase-functions/v2";
 import {onDocumentUpdated} from "firebase-functions/v2/firestore";
 import {autoTutupSesi} from "./autoTutupSesi.js";
+import {sinkronkanWaktuSesiJadwal} from "./sinkronkanWaktuSesiJadwal.js";
+import {
+  sinkronkanWaktuSesiSebelumBuka,
+} from "./sinkronkanWaktuSesiSebelumBuka.js";
 
 initializeApp();
 
@@ -16,7 +20,11 @@ setGlobalOptions({
   region: "asia-southeast2",
 });
 
-export {autoTutupSesi};
+export {
+  autoTutupSesi,
+  sinkronkanWaktuSesiJadwal,
+  sinkronkanWaktuSesiSebelumBuka,
+};
 
 type TipeNotifikasi =
   | "sesi_dibuka"

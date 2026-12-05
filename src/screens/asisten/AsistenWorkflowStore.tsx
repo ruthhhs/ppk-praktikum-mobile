@@ -3,10 +3,15 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { query, where } from "@react-native-firebase/firestore";
+import {
+  Timestamp,
+  query,
+  where,
+} from "@react-native-firebase/firestore";
 import type {
   JadwalDoc,
   KelasDoc,
@@ -29,9 +34,13 @@ import {
   updateDocument
 } from "../../services/firebase/firestore";
 import {
+  SesiDiLuarJadwalError,
+  SesiLainSedangDibukaError,
+  SesiTidakDapatDitutupError,
   bukaSesiDenganKode,
   tutupSesi,
 } from "../../services/firebase/sesiJadwal";
+import { rentangJadwalJakarta } from "../../services/validasi/sesi";
 
 export type SesiAsisten = {
   id: string;
@@ -164,6 +173,7 @@ export function AsistenWorkflowStoreProvider({
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const pembukaanSesiBerlangsungRef = useRef(false);
 
   // ---------------------------------------------------------------------
   // Turunan "milik saya".
@@ -591,6 +601,26 @@ export function AsistenWorkflowStoreProvider({
         };
   }
 
+  function periksaSesiLainDibuka(sesiId: string): Result | null {
+    if (pembukaanSesiBerlangsungRef.current) {
+        return {
+          success: false,
+          message: "Pembukaan sesi lain sedang diproses. Tunggu hingga selesai.",
+        };
+    }
+
+    const sesiDibuka = sesi.find(
+        (item) => item.id !== sesiId && item.status === "dibuka",
+    );
+
+    return sesiDibuka
+        ? {
+            success: false,
+            message: "Tutup sesi yang sedang dibuka sebelum membuka sesi lain.",
+          }
+        : null;
+  }
+
   async function simpanSesi(draft: DraftSesi, id?: string): Promise<Result> {
     const authError = requireAsprak();
     if (authError) return authError;
@@ -625,11 +655,38 @@ export function AsistenWorkflowStoreProvider({
     );
     const matchingJadwal = jadwalList.find(
       (j) =>
-        j.kelasId === matchingKelas.id && j.pertemuanKe === draft.pertemuanKe,
+        j.kelasId === matchingKelas.id &&
+        j.pertemuanKe === draft.pertemuanKe &&
+        j.aktif,
     );
+    if (!matchingJadwal) {
+      return {
+        success: false,
+        message: "Tidak ada jadwal aktif untuk pertemuan ini.",
+      };
+    }
+
+    if (
+      matchingJadwal.tanggal !== draft.tanggal.trim() ||
+      matchingJadwal.jamMulai !== draft.jamMulai.trim() ||
+      matchingJadwal.jamSelesai !== draft.jamSelesai.trim()
+    ) {
+      return {
+        success: false,
+        message: "Tanggal dan jam sesi harus sama dengan jadwal aktif.",
+      };
+    }
+
+    const rentangJadwal = rentangJadwalJakarta(matchingJadwal);
+    if (!rentangJadwal) {
+      return {
+        success: false,
+        message: "Tanggal atau rentang jam jadwal tidak valid.",
+      };
+    }
 
     const payload = {
-      jadwalId: matchingJadwal?.id || draft.jadwalId || "",
+      jadwalId: matchingJadwal.id,
       kelasId: matchingKelas.id,
       praktikumId: matchingPraktikum?.id || draft.praktikumId || "",
       praktikum: draft.praktikum.trim(),
@@ -640,6 +697,8 @@ export function AsistenWorkflowStoreProvider({
       jamMulai: draft.jamMulai.trim(),
       jamSelesai: draft.jamSelesai.trim(),
       catatan: draft.catatan?.trim() || "",
+      mulaiAt: Timestamp.fromDate(rentangJadwal.mulai),
+      selesaiAt: Timestamp.fromDate(rentangJadwal.selesai),
     };
 
     try {
@@ -717,6 +776,10 @@ export function AsistenWorkflowStoreProvider({
     const authError = requireAsprak();
     if (authError) return authError;
 
+    if (!currentUser?.id) {
+      return { success: false, message: "Identitas Asprak tidak ditemukan." };
+    }
+
     if (!/^\d{4}$/.test(kode)) {
       return { success: false, message: "Kode presensi harus tepat 4 digit." };
     }
@@ -729,9 +792,14 @@ export function AsistenWorkflowStoreProvider({
       };
     }
 
+    const sesiLainDibuka = periksaSesiLainDibuka(id);
+    if (sesiLainDibuka) return sesiLainDibuka;
+
+    pembukaanSesiBerlangsungRef.current = true;
     try {
       await bukaSesiDenganKode({
         sesiId: id,
+        asprakUid: currentUser.id,
         kode: kode.trim(),
         catatan: catatan?.trim() || item.catatan || "",
       });
@@ -752,14 +820,25 @@ export function AsistenWorkflowStoreProvider({
     } catch (error) {
       return {
         success: false,
-        message: `Sesi gagal dibuka (${getFirestoreErrorCode(error)}).`,
+        message:
+          error instanceof SesiLainSedangDibukaError
+            ? error.message
+            : error instanceof SesiDiLuarJadwalError
+              ? error.message
+            : `Sesi gagal dibuka (${getFirestoreErrorCode(error)}).`,
       };
+    } finally {
+      pembukaanSesiBerlangsungRef.current = false;
     }
   }
 
   async function tutup(id: string): Promise<Result> {
     const authError = requireAsprak();
     if (authError) return authError;
+
+    if (!currentUser?.id) {
+      return { success: false, message: "Identitas Asprak tidak ditemukan." };
+    }
 
     const item = sesi.find((entry) => entry.id === id);
     if (!item || item.status !== "dibuka") {
@@ -770,7 +849,7 @@ export function AsistenWorkflowStoreProvider({
     }
 
     try {
-      await tutupSesi({ sesiId: id });
+      await tutupSesi({ sesiId: id, asprakUid: currentUser.id });
 
       // Kirim pemberitahuan setelah status sesi tersimpan di Firestore.
       await kirimNotifikasi("sesi_ditutup", id);
@@ -779,7 +858,10 @@ export function AsistenWorkflowStoreProvider({
     } catch (error) {
       return {
         success: false,
-        message: `Sesi gagal ditutup (${getFirestoreErrorCode(error)}).`,
+        message:
+          error instanceof SesiTidakDapatDitutupError
+            ? error.message
+            : `Sesi gagal ditutup (${getFirestoreErrorCode(error)}).`,
       };
     }
   }
@@ -791,6 +873,10 @@ export function AsistenWorkflowStoreProvider({
   ): Promise<Result> {
     const authError = requireAsprak();
     if (authError) return authError;
+
+    if (!currentUser?.id) {
+      return { success: false, message: "Identitas Asprak tidak ditemukan." };
+    }
 
     if (!/^\d{4}$/.test(kode)) {
       return { success: false, message: "Kode presensi harus tepat 4 digit." };
@@ -821,6 +907,17 @@ export function AsistenWorkflowStoreProvider({
       };
     }
 
+    const sesiLainDibuka = periksaSesiLainDibuka(sesiAda?.id ?? "");
+    if (sesiLainDibuka) return sesiLainDibuka;
+
+    const rentangJadwal = rentangJadwalJakarta(jadwal);
+    if (!rentangJadwal) {
+      return {
+        success: false,
+        message: "Tanggal atau rentang jam jadwal tidak valid.",
+      };
+    }
+
     const catatanBersih = catatan?.trim() || "";
     const payload = {
       jadwalId,
@@ -833,9 +930,12 @@ export function AsistenWorkflowStoreProvider({
       tanggal: jadwal.tanggal,
       jamMulai: jadwal.jamMulai,
       jamSelesai: jadwal.jamSelesai,
+      mulaiAt: Timestamp.fromDate(rentangJadwal.mulai),
+      selesaiAt: Timestamp.fromDate(rentangJadwal.selesai),
       catatan: catatanBersih,
     };
 
+    pembukaanSesiBerlangsungRef.current = true;
     try {
       // Sesi belum_dibuka yang sudah ada dipakai ulang (mis. percobaan
       // sebelumnya putus di tengah), supaya tidak muncul sesi ganda.
@@ -850,6 +950,7 @@ export function AsistenWorkflowStoreProvider({
 
       await bukaSesiDenganKode({
         sesiId,
+        asprakUid: currentUser.id,
         kode: kode.trim(),
         catatan: catatanBersih,
       });
@@ -868,8 +969,15 @@ export function AsistenWorkflowStoreProvider({
     } catch (error) {
       return {
         success: false,
-        message: `Sesi gagal dibuka (${getFirestoreErrorCode(error)}).`,
+        message:
+          error instanceof SesiLainSedangDibukaError
+            ? error.message
+            : error instanceof SesiDiLuarJadwalError
+              ? error.message
+            : `Sesi gagal dibuka (${getFirestoreErrorCode(error)}).`,
       };
+    } finally {
+      pembukaanSesiBerlangsungRef.current = false;
     }
   }
 
