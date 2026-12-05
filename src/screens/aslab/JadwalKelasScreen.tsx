@@ -17,6 +17,11 @@ import {
   globalStyles,
   WARNA as BASE_WARNA,
 } from "../../styles/global";
+import {
+  JadwalDateTimeField,
+  JadwalDateTimePicker,
+  tanggalHariIniJakarta,
+} from "../../components/jadwal/JadwalDateTimePicker";
 
 import type { JadwalDoc } from "../../data/firestoreType";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
@@ -88,52 +93,6 @@ const EMPTY_GENERATE: GenerateDraft = {
   jamMulai: "08:00",
   jamSelesai: "10:00",
 };
-
-const NAMA_HARI = [
-  "Minggu",
-  "Senin",
-  "Selasa",
-  "Rabu",
-  "Kamis",
-  "Jumat",
-  "Sabtu",
-];
-
-const NAMA_BULAN = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
-];
-
-function dateKeYYYYMMDD(date: Date): string {
-  const tahun = date.getFullYear();
-  const bulan = String(date.getMonth() + 1).padStart(2, "0");
-  const hari = String(date.getDate()).padStart(2, "0");
-  return `${tahun}-${bulan}-${hari}`;
-}
-
-function formatTanggalIndonesia(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Pilih hari & tanggal";
-  const [tahun, bulan, hari] = value.split("-").map(Number);
-  const date = new Date(tahun, bulan - 1, hari);
-  if (
-    date.getFullYear() !== tahun ||
-    date.getMonth() !== bulan - 1 ||
-    date.getDate() !== hari
-  ) {
-    return "Pilih hari & tanggal";
-  }
-  return `${NAMA_HARI[date.getDay()]}, ${hari} ${NAMA_BULAN[bulan - 1]} ${tahun}`;
-}
 
 const EMPTY_EDIT: EditDraft = {
   tanggal: "",
@@ -446,23 +405,15 @@ export default function JadwalKelasScreen({
     useState<GenerateDraft>(EMPTY_GENERATE);
   const [generateError, setGenerateError] = useState("");
   const [lokasiKelas, setLokasiKelas] = useState("");
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
-
-  const calendarCells = useMemo(() => {
-    const year = calendarMonth.getFullYear();
-    const month = calendarMonth.getMonth();
-    const offset = new Date(year, month, 1).getDay();
-    const totalHari = new Date(year, month + 1, 0).getDate();
-
-    return [
-      ...Array.from({ length: offset }, () => null as number | null),
-      ...Array.from({ length: totalHari }, (_, index) => index + 1),
-    ];
-  }, [calendarMonth]);
+  const [pickerTarget, setPickerTarget] = useState<
+    | "generate-date"
+    | "generate-start"
+    | "generate-end"
+    | "edit-date"
+    | "edit-start"
+    | "edit-end"
+    | null
+  >(null);
 
   // MODAL EDIT
   const [editOpen, setEditOpen] = useState(false);
@@ -565,18 +516,39 @@ export default function JadwalKelasScreen({
     }));
   }
 
+  function confirmDateTimePicker(value: string) {
+    switch (pickerTarget) {
+      case "generate-date":
+        updateGenerateDraft("tanggalMulai", value);
+        break;
+      case "generate-start":
+        updateGenerateDraft("jamMulai", value);
+        break;
+      case "generate-end":
+        updateGenerateDraft("jamSelesai", value);
+        break;
+      case "edit-date":
+        updateEditDraft("tanggal", value);
+        break;
+      case "edit-start":
+        updateEditDraft("jamMulai", value);
+        break;
+      case "edit-end":
+        updateEditDraft("jamSelesai", value);
+        break;
+    }
+
+    setPickerTarget(null);
+  }
+
   // MODAL GENERATE
   function openGenerate() {
     setGenerateError("");
     setFeedback("");
-    const sekarang = new Date();
-    setCalendarMonth(
-      new Date(sekarang.getFullYear(), sekarang.getMonth(), 1),
-    );
-    setCalendarOpen(false);
+    setPickerTarget(null);
     setGenerateDraft({
       ...EMPTY_GENERATE,
-      tanggalMulai: dateKeYYYYMMDD(sekarang),
+      tanggalMulai: tanggalHariIniJakarta(),
     });
     setGenerateOpen(true);
   }
@@ -584,7 +556,7 @@ export default function JadwalKelasScreen({
   function closeGenerate() {
     if (busy) return;
 
-    setCalendarOpen(false);
+    setPickerTarget(null);
     setGenerateOpen(false);
     setGenerateError("");
   }
@@ -618,12 +590,6 @@ export default function JadwalKelasScreen({
         );
       }
 
-      if (jadwal.some((item) => item.aktif)) {
-        throw new Error(
-          "Masih ada jadwal aktif. Nonaktifkan jadwal lama sebelum membuat jadwal baru.",
-        );
-      }
-
       let lokasiOtomatis = lokasiKelas.trim();
       if (!lokasiOtomatis) {
         const kelas = await readDocument(firestoreRefs.kelasDoc(kelasId));
@@ -642,7 +608,7 @@ export default function JadwalKelasScreen({
         lokasi: lokasiOtomatis,
       });
 
-      setCalendarOpen(false);
+      setPickerTarget(null);
       setGenerateOpen(false);
       setFeedback("Jadwal dan sesi berhasil dibuat.");
       setGenerateDraft(EMPTY_GENERATE);
@@ -664,6 +630,7 @@ export default function JadwalKelasScreen({
     setEditError("");
     setFeedback("");
     setEditingId(item.id);
+    setPickerTarget(null);
 
     setEditDraft({
       tanggal: item.tanggal,
@@ -678,6 +645,7 @@ export default function JadwalKelasScreen({
   function closeEdit() {
     if (busy) return;
 
+    setPickerTarget(null);
     setEditOpen(false);
     setEditingId(null);
     setEditError("");
@@ -708,6 +676,7 @@ export default function JadwalKelasScreen({
 
       setEditOpen(false);
       setEditingId(null);
+      setPickerTarget(null);
       setFeedback("Jadwal berhasil diperbarui.");
     } catch (reason) {
       console.error("[ERROR EDIT JADWAL]", reason);
@@ -946,129 +915,22 @@ export default function JadwalKelasScreen({
               contentContainerStyle={styles.form}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
             >
-              <View style={styles.field}>
-                <Text style={styles.fieldLabel}>Tanggal mulai</Text>
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setCalendarOpen((prev) => !prev)}
-                  style={({ pressed }) => [
-                    styles.datePickerButton,
-                    pressed && globalStyles.buttonPressed,
-                  ]}
-                >
-                  <Text
-                    style={
-                      generateDraft.tanggalMulai
-                        ? styles.datePickerValue
-                        : styles.datePickerPlaceholder
-                    }
-                  >
-                    {formatTanggalIndonesia(generateDraft.tanggalMulai)}
-                  </Text>
-                  <Text style={styles.datePickerAction}>
-                    {calendarOpen ? "Tutup" : "Pilih"}
-                  </Text>
-                </Pressable>
-
-                {calendarOpen ? (
-                  <View style={styles.calendarCard}>
-                    <View style={styles.calendarHeader}>
-                      <Pressable
-                        onPress={() =>
-                          setCalendarMonth(
-                            (prev) =>
-                              new Date(
-                                prev.getFullYear(),
-                                prev.getMonth() - 1,
-                                1,
-                              ),
-                          )
-                        }
-                        style={styles.calendarNavButton}
-                      >
-                        <Text style={styles.calendarNavText}>‹</Text>
-                      </Pressable>
-
-                      <Text style={styles.calendarMonthText}>
-                        {NAMA_BULAN[calendarMonth.getMonth()]}{" "}
-                        {calendarMonth.getFullYear()}
-                      </Text>
-
-                      <Pressable
-                        onPress={() =>
-                          setCalendarMonth(
-                            (prev) =>
-                              new Date(
-                                prev.getFullYear(),
-                                prev.getMonth() + 1,
-                                1,
-                              ),
-                          )
-                        }
-                        style={styles.calendarNavButton}
-                      >
-                        <Text style={styles.calendarNavText}>›</Text>
-                      </Pressable>
-                    </View>
-
-                    <View style={styles.calendarWeekRow}>
-                      {["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map(
-                        (hari) => (
-                          <Text key={hari} style={styles.calendarWeekText}>
-                            {hari}
-                          </Text>
-                        ),
-                      )}
-                    </View>
-
-                    <View style={styles.calendarGrid}>
-                      {calendarCells.map((day, index) => {
-                        if (!day) {
-                          return (
-                            <View
-                              key={`empty-${index}`}
-                              style={styles.calendarCell}
-                            />
-                          );
-                        }
-
-                        const cellDate = new Date(
-                          calendarMonth.getFullYear(),
-                          calendarMonth.getMonth(),
-                          day,
-                        );
-                        const iso = dateKeYYYYMMDD(cellDate);
-                        const selected = generateDraft.tanggalMulai === iso;
-
-                        return (
-                          <Pressable
-                            key={iso}
-                            onPress={() => {
-                              updateGenerateDraft("tanggalMulai", iso);
-                              setCalendarOpen(false);
-                            }}
-                            style={[
-                              styles.calendarCell,
-                              selected && styles.calendarCellSelected,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.calendarCellText,
-                                selected && styles.calendarCellTextSelected,
-                              ]}
-                            >
-                              {day}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ) : null}
-              </View>
+              <JadwalDateTimeField
+                label="Tanggal mulai"
+                mode="tanggal"
+                value={generateDraft.tanggalMulai}
+                placeholder="Pilih tanggal"
+                onPress={() => setPickerTarget("generate-date")}
+              />
+              <JadwalDateTimePicker
+                visible={pickerTarget === "generate-date"}
+                mode="tanggal"
+                value={generateDraft.tanggalMulai}
+                onClose={() => setPickerTarget(null)}
+                onConfirm={confirmDateTimePicker}
+              />
 
               <Field
                 label="Jumlah pertemuan"
@@ -1080,23 +942,34 @@ export default function JadwalKelasScreen({
                 keyboardType="numeric"
               />
 
-              <Field
+              <JadwalDateTimeField
                 label="Jam mulai"
+                mode="waktu"
                 value={generateDraft.jamMulai}
-                onChangeText={(value) =>
-                  updateGenerateDraft("jamMulai", value)
-                }
-                placeholder="08:00"
-                helper="Format waktu HH:mm."
+                placeholder="Pilih jam mulai"
+                onPress={() => setPickerTarget("generate-start")}
+              />
+              <JadwalDateTimePicker
+                visible={pickerTarget === "generate-start"}
+                mode="waktu"
+                value={generateDraft.jamMulai}
+                onClose={() => setPickerTarget(null)}
+                onConfirm={confirmDateTimePicker}
               />
 
-              <Field
+              <JadwalDateTimeField
                 label="Jam selesai"
+                mode="waktu"
                 value={generateDraft.jamSelesai}
-                onChangeText={(value) =>
-                  updateGenerateDraft("jamSelesai", value)
-                }
-                placeholder="10:00"
+                placeholder="Pilih jam selesai"
+                onPress={() => setPickerTarget("generate-end")}
+              />
+              <JadwalDateTimePicker
+                visible={pickerTarget === "generate-end"}
+                mode="waktu"
+                value={generateDraft.jamSelesai}
+                onClose={() => setPickerTarget(null)}
+                onConfirm={confirmDateTimePicker}
               />
 
               {generateError ? (
@@ -1119,7 +992,7 @@ export default function JadwalKelasScreen({
                   <Tombol
                     label={busy ? "Memproses..." : "Generate"}
                     onPress={saveGenerate}
-                    disabled={busy}
+                    disabled={busy || pickerTarget !== null}
                   />
                 </View>
               </View>
@@ -1150,32 +1023,51 @@ export default function JadwalKelasScreen({
               contentContainerStyle={styles.form}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
             >
-              <Field
+              <JadwalDateTimeField
                 label="Tanggal"
+                mode="tanggal"
                 value={editDraft.tanggal}
-                onChangeText={(value) =>
-                  updateEditDraft("tanggal", value)
-                }
-                placeholder="YYYY-MM-DD"
+                placeholder="Pilih tanggal"
+                onPress={() => setPickerTarget("edit-date")}
+              />
+              <JadwalDateTimePicker
+                visible={pickerTarget === "edit-date"}
+                mode="tanggal"
+                value={editDraft.tanggal}
+                onClose={() => setPickerTarget(null)}
+                onConfirm={confirmDateTimePicker}
               />
 
-              <Field
+              <JadwalDateTimeField
                 label="Jam mulai"
+                mode="waktu"
                 value={editDraft.jamMulai}
-                onChangeText={(value) =>
-                  updateEditDraft("jamMulai", value)
-                }
-                placeholder="08:00"
+                placeholder="Pilih jam mulai"
+                onPress={() => setPickerTarget("edit-start")}
+              />
+              <JadwalDateTimePicker
+                visible={pickerTarget === "edit-start"}
+                mode="waktu"
+                value={editDraft.jamMulai}
+                onClose={() => setPickerTarget(null)}
+                onConfirm={confirmDateTimePicker}
               />
 
-              <Field
+              <JadwalDateTimeField
                 label="Jam selesai"
+                mode="waktu"
                 value={editDraft.jamSelesai}
-                onChangeText={(value) =>
-                  updateEditDraft("jamSelesai", value)
-                }
-                placeholder="10:00"
+                placeholder="Pilih jam selesai"
+                onPress={() => setPickerTarget("edit-end")}
+              />
+              <JadwalDateTimePicker
+                visible={pickerTarget === "edit-end"}
+                mode="waktu"
+                value={editDraft.jamSelesai}
+                onClose={() => setPickerTarget(null)}
+                onConfirm={confirmDateTimePicker}
               />
 
               <Field
@@ -1207,7 +1099,7 @@ export default function JadwalKelasScreen({
                   <Tombol
                     label={busy ? "Menyimpan..." : "Simpan"}
                     onPress={saveEdit}
-                    disabled={busy}
+                    disabled={busy || pickerTarget !== null}
                   />
                 </View>
               </View>
@@ -1270,6 +1162,7 @@ export default function JadwalKelasScreen({
           </View>
         </View>
       </Modal>
+
     </SafeAreaView>
   );
 }
@@ -1714,108 +1607,4 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
-  datePickerButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: WARNA.surface,
-  },
-
-  datePickerValue: {
-    color: WARNA.text,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-
-  datePickerPlaceholder: {
-    color: WARNA.textMuted,
-    fontSize: 14,
-  },
-
-  datePickerAction: {
-    color: WARNA.primary,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-
-  calendarCard: {
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    borderRadius: 14,
-    padding: 12,
-    backgroundColor: WARNA.surface,
-    gap: 8,
-  },
-
-  calendarHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-
-  calendarNavButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: WARNA.soft,
-  },
-
-  calendarNavText: {
-    color: WARNA.text,
-    fontSize: 18,
-    fontWeight: "700",
-  },
-
-  calendarMonthText: {
-    color: WARNA.text,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-
-  calendarWeekRow: {
-    flexDirection: "row",
-  },
-
-  calendarWeekText: {
-    width: "14.2857%",
-    textAlign: "center",
-    color: WARNA.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-  },
-
-  calendarGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-
-  calendarCell: {
-    width: "14.2857%",
-    aspectRatio: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 8,
-  },
-
-  calendarCellSelected: {
-    backgroundColor: WARNA.primary,
-  },
-
-  calendarCellText: {
-    color: WARNA.text,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-
-  calendarCellTextSelected: {
-    color: WARNA.surface,
-    fontWeight: "800",
-  },
 });

@@ -1,5 +1,9 @@
 
-import { query as firestoreQuery, where } from "@react-native-firebase/firestore";
+import {
+  Timestamp,
+  query as firestoreQuery,
+  where,
+} from "@react-native-firebase/firestore";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -17,6 +21,10 @@ import HeaderPages from '@/components/ui/HeaderPages';
 import FilterChips from '@/components/ui/FilterChips';
 import { colors } from "../../constants/theme";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
+import {
+  JadwalDateTimeField,
+  JadwalDateTimePicker,
+} from "../../components/jadwal/JadwalDateTimePicker";
 import type {
   JadwalDoc,
   KelasDoc,
@@ -26,9 +34,12 @@ import { useAuth } from "../../hooks/useAuth";
 import {
   firestoreRefs,
   listenCollection,
+  readCollection,
   updateDocument,
 } from "../../services/firebase/firestore";
 import { kirimNotifikasi } from "../../services/backend";
+import { validasiJadwal } from "../../services/validasi/jadwal";
+import { rentangJadwalJakarta } from "../../services/validasi/sesi";
 import { useDaftarPraktikan } from "./useDaftarPraktikan";
 
 type KelasData = Pick<
@@ -67,40 +78,6 @@ type JadwalDraft = {
 };
 
 type PickerType = "tanggal" | "jamMulai" | "jamSelesai" | "lokasi" | null;
-
-const NAMA_BULAN = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
-];
-
-const NAMA_HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
-
-const PILIHAN_JAM = Array.from({ length: 24 }, (_, index) =>
-  String(index).padStart(2, "0"),
-);
-
-const PILIHAN_MENIT = Array.from({ length: 60 }, (_, index) =>
-  String(index).padStart(2, "0"),
-);
-
-const WHEEL_ITEM_HEIGHT = 44;
-const WHEEL_PADDING = WHEEL_ITEM_HEIGHT * 2;
-
-function formatTanggal(value: string) {
-  if (!isValidDate(value)) return "Pilih tanggal";
-  const [year, month, day] = value.split("-").map(Number);
-  return `${day} ${NAMA_BULAN[month - 1]} ${year}`;
-}
-
-function tanggalKeDate(value: string) {
-  if (!isValidDate(value)) return new Date();
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-function dateKeTanggal(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
 
 function errorMessage(error: unknown) {
   const code =
@@ -181,25 +158,6 @@ export default function AsistenKelolaDataScreen() {
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState<PickerType>(null);
-  const [wheelHour, setWheelHour] = useState("08");
-  const [wheelMinute, setWheelMinute] = useState("00");
-
-  const [calendarMonth, setCalendarMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
-
-  const calendarCells = useMemo(() => {
-    const year = calendarMonth.getFullYear();
-    const month = calendarMonth.getMonth();
-    const offset = new Date(year, month, 1).getDay();
-    const totalHari = new Date(year, month + 1, 0).getDate();
-
-    return [
-      ...Array.from({ length: offset }, () => null as number | null),
-      ...Array.from({ length: totalHari }, (_, index) => index + 1),
-    ];
-  }, [calendarMonth]);
 
   // Asprak hanya membaca kelas yang ditugaskan kepadanya.
   useEffect(() => {
@@ -374,17 +332,6 @@ export default function AsistenKelolaDataScreen() {
 
   function bukaEditJadwal(item: JadwalData) {
     setEditingJadwal(item);
-
-    const tanggalDipilih = tanggalKeDate(item.tanggal);
-
-    setCalendarMonth(
-      new Date(
-        tanggalDipilih.getFullYear(),
-        tanggalDipilih.getMonth(),
-        1,
-      ),
-    );
-
     setPicker(null);
 
     setDraft({
@@ -397,23 +344,20 @@ export default function AsistenKelolaDataScreen() {
     setFormError("");
   }
 
+  function tutupEditJadwal() {
+    setPicker(null);
+    setEditingJadwal(null);
+  }
+
   function ubahDraft(field: keyof JadwalDraft, value: string) {
     setDraft((previous) => ({ ...previous, [field]: value }));
   }
 
-  function bukaPickerJam(field: "jamMulai" | "jamSelesai") {
-    const value = draft[field] || "08:00";
-    const [hour, minute] = value.split(":");
+  function konfirmasiPemilihTanggalWaktu(value: string) {
+    if (picker === "tanggal" || picker === "jamMulai" || picker === "jamSelesai") {
+      ubahDraft(picker, value);
+    }
 
-    setWheelHour(/^\d{2}$/.test(hour) ? hour : "08");
-    setWheelMinute(/^\d{2}$/.test(minute) ? minute : "00");
-    setPicker(field);
-  }
-
-  function konfirmasiPickerJam() {
-    if (picker !== "jamMulai" && picker !== "jamSelesai") return;
-
-    ubahDraft(picker, `${wheelHour}:${wheelMinute}`);
     setPicker(null);
   }
 
@@ -431,7 +375,7 @@ export default function AsistenKelolaDataScreen() {
       !lokasi.trim()
     ) {
       setFormError(
-        "Periksa kembali tanggal (YYYY-MM-DD), jam (HH:MM), dan lokasi.",
+        "Periksa kembali tanggal, rentang jam, dan laboratorium.",
       );
       return;
     }
@@ -440,12 +384,87 @@ export default function AsistenKelolaDataScreen() {
       setBusy(true);
       setFormError("");
 
+      const waktuMulaiSaatIni = editingJadwal.mulaiAt?.toDate();
+      if (!waktuMulaiSaatIni) {
+        throw new Error(
+          "Waktu jadwal belum tersinkron. Muat ulang atau hubungi Aslab.",
+        );
+      }
+      if (waktuMulaiSaatIni.getTime() <= Date.now()) {
+        throw new Error("Jadwal yang sudah dimulai tidak dapat diubah.");
+      }
+
+      const kelasUntukValidasi = await Promise.all(
+        kelasSaya.map(async (kelasItem) => {
+          const peserta = await readCollection(
+            firestoreRefs.peserta(kelasItem.id),
+          );
+          return {
+            id: kelasItem.id,
+            praktikumId: kelasItem.praktikumId,
+            labId: kelasItem.labId,
+            asistenUids: kelasItem.asistenUids,
+            praktikanUidsAktif: peserta
+              .filter((item) => item.aktif)
+              .map((item) => item.uid),
+            aktif: kelasItem.aktif,
+          };
+        }),
+      );
+      const jadwalUntukValidasi = (
+        await Promise.all(
+          kelasSaya.map((kelasItem) =>
+            readCollection(
+              firestoreQuery(
+                firestoreRefs.jadwal(),
+                where("kelasId", "==", kelasItem.id),
+              ),
+            ),
+          ),
+        )
+      ).flat();
+      const kelasTarget = kelasUntukValidasi.find(
+        (item) => item.id === editingJadwal.kelasId,
+      );
+      if (!kelasTarget) {
+        throw new Error("Kelas jadwal tidak dapat diverifikasi.");
+      }
+      if (!kelasTarget.aktif) {
+        throw new Error("Jadwal tidak dapat diubah pada kelas nonaktif.");
+      }
+
+      validasiJadwal({
+        jadwal: {
+          id: editingJadwal.id,
+          kelasId: editingJadwal.kelasId,
+          pertemuanKe: editingJadwal.pertemuanKe,
+          tanggal,
+          jamMulai,
+          jamSelesai,
+        },
+        kelas: kelasTarget,
+        jadwalAktif: jadwalUntukValidasi,
+        kelasTerkait: kelasUntukValidasi,
+        sekarang: new Date(),
+      });
+
+      const rentang = rentangJadwalJakarta({
+        tanggal,
+        jamMulai,
+        jamSelesai,
+      });
+      if (!rentang) {
+        throw new Error("Tanggal atau rentang jam jadwal tidak valid.");
+      }
+
       // 1. Update jadwal di Firestore.
       // Hanya tanggal, jam mulai, jam selesai, dan lokasi.
       await updateDocument(firestoreRefs.jadwalDoc(editingJadwal.id), {
         tanggal,
         jamMulai,
         jamSelesai,
+        mulaiAt: Timestamp.fromDate(rentang.mulai),
+        selesaiAt: Timestamp.fromDate(rentang.selesai),
         lokasi: lokasi.trim(),
       });
 
@@ -453,6 +472,7 @@ export default function AsistenKelolaDataScreen() {
       await kirimNotifikasi("jadwal_berubah", editingJadwal.id);
 
       // 3. Tutup modal setelah proses selesai.
+      setPicker(null);
       setEditingJadwal(null);
       setFeedback("Jadwal berhasil diperbarui.");
     } catch (reason) {
@@ -711,7 +731,7 @@ export default function AsistenKelolaDataScreen() {
         visible={!!editingJadwal}
         transparent
         animationType="slide"
-        onRequestClose={() => setEditingJadwal(null)}
+        onRequestClose={tutupEditJadwal}
       >
         <View style={styles.overlay}>
           <View style={styles.modalCard}>
@@ -734,45 +754,60 @@ export default function AsistenKelolaDataScreen() {
               </Text>
             </View>
 
-            <ScrollView contentContainerStyle={styles.form}>
+            <ScrollView
+              contentContainerStyle={styles.form}
+              nestedScrollEnabled
+            >
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>Tanggal</Text>
-                <Pressable
-                  style={styles.pickerButton}
+                <JadwalDateTimeField
+                  label="Tanggal"
+                  mode="tanggal"
+                  value={draft.tanggal}
+                  placeholder="Pilih tanggal"
                   onPress={() => setPicker("tanggal")}
-                >
-                  <Text style={styles.pickerValue}>
-                    {formatTanggal(draft.tanggal)}
-                  </Text>
-                  <Text style={styles.pickerIcon}>▦</Text>
-                </Pressable>
+                />
               </View>
+              <JadwalDateTimePicker
+                visible={picker === "tanggal"}
+                mode="tanggal"
+                value={draft.tanggal}
+                onClose={() => setPicker(null)}
+                onConfirm={konfirmasiPemilihTanggalWaktu}
+              />
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>Jam mulai</Text>
-                <Pressable
-                  style={styles.pickerButton}
-                  onPress={() => bukaPickerJam("jamMulai")}
-                >
-                  <Text style={styles.pickerValue}>
-                    {draft.jamMulai || "Pilih jam mulai"}
-                  </Text>
-                  <Text style={styles.pickerIcon}>◷</Text>
-                </Pressable>
+                <JadwalDateTimeField
+                  label="Jam mulai"
+                  mode="waktu"
+                  value={draft.jamMulai}
+                  placeholder="Pilih jam mulai"
+                  onPress={() => setPicker("jamMulai")}
+                />
               </View>
+              <JadwalDateTimePicker
+                visible={picker === "jamMulai"}
+                mode="waktu"
+                value={draft.jamMulai}
+                onClose={() => setPicker(null)}
+                onConfirm={konfirmasiPemilihTanggalWaktu}
+              />
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>Jam selesai</Text>
-                <Pressable
-                  style={styles.pickerButton}
-                  onPress={() => bukaPickerJam("jamSelesai")}
-                >
-                  <Text style={styles.pickerValue}>
-                    {draft.jamSelesai || "Pilih jam selesai"}
-                  </Text>
-                  <Text style={styles.pickerIcon}>◷</Text>
-                </Pressable>
+                <JadwalDateTimeField
+                  label="Jam selesai"
+                  mode="waktu"
+                  value={draft.jamSelesai}
+                  placeholder="Pilih jam selesai"
+                  onPress={() => setPicker("jamSelesai")}
+                />
               </View>
+              <JadwalDateTimePicker
+                visible={picker === "jamSelesai"}
+                mode="waktu"
+                value={draft.jamSelesai}
+                onClose={() => setPicker(null)}
+                onConfirm={konfirmasiPemilihTanggalWaktu}
+              />
 
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>Laboratorium</Text>
@@ -798,7 +833,7 @@ export default function AsistenKelolaDataScreen() {
               <Pressable
                 accessibilityRole="button"
                 disabled={busy}
-                onPress={() => setEditingJadwal(null)}
+                onPress={tutupEditJadwal}
                 style={[styles.modalButton, styles.cancelButton]}
               >
                 <Text style={styles.cancelText}>Batal</Text>
@@ -806,7 +841,7 @@ export default function AsistenKelolaDataScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                disabled={busy}
+                disabled={busy || picker !== null}
                 onPress={simpanPerubahanJadwal}
                 style={[styles.modalButton, styles.saveButton]}
               >
@@ -819,9 +854,8 @@ export default function AsistenKelolaDataScreen() {
         </View>
       </Modal>
 
-      {/* Modal pemilihan tanggal, jam, dan laboratorium. */}
       <Modal
-        visible={picker !== null}
+        visible={picker === "lokasi"}
         transparent
         animationType="fade"
         onRequestClose={() => setPicker(null)}
@@ -829,281 +863,49 @@ export default function AsistenKelolaDataScreen() {
         <View style={styles.overlay}>
           <View style={styles.pickerModal}>
             <View style={styles.pickerHeader}>
-              <Text style={styles.modalTitle}>
-                {picker === "tanggal"
-                  ? "Pilih tanggal"
-                  : picker === "lokasi"
-                    ? "Pilih laboratorium"
-                    : picker === "jamMulai"
-                      ? "Pilih jam mulai"
-                      : "Pilih jam selesai"}
-              </Text>
-
-              <Pressable onPress={() => setPicker(null)}>
+              <Text style={styles.modalTitle}>Pilih laboratorium</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tutup pemilih laboratorium"
+                onPress={() => setPicker(null)}
+              >
                 <Text style={styles.pickerClose}>✕</Text>
               </Pressable>
             </View>
 
-            {picker === "tanggal" ? (
-              <View>
-                <View style={styles.monthHeader}>
-                  <Pressable
-                    style={styles.monthArrow}
-                    onPress={() =>
-                      setCalendarMonth(
-                        (current) =>
-                          new Date(
-                            current.getFullYear(),
-                            current.getMonth() - 1,
-                            1,
-                          ),
-                      )
-                    }
+            <View style={styles.pickerOptions}>
+              {LABORATORIUM_TETAP.map((lab) => (
+                <Pressable
+                  key={lab.id}
+                  style={[
+                    styles.pickerOption,
+                    draft.lokasi === lab.nama && styles.pickerOptionSelected,
+                  ]}
+                  onPress={() => {
+                    ubahDraft("lokasi", lab.nama);
+                    setPicker(null);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.pickerOptionText,
+                      draft.lokasi === lab.nama &&
+                        styles.pickerOptionTextSelected,
+                    ]}
                   >
-                    <Text style={styles.monthArrowText}>‹</Text>
-                  </Pressable>
-
-                  <Text style={styles.monthTitle}>
-                    {NAMA_BULAN[calendarMonth.getMonth()]}{" "}
-                    {calendarMonth.getFullYear()}
+                    {lab.nama}
                   </Text>
 
-                  <Pressable
-                    style={styles.monthArrow}
-                    onPress={() =>
-                      setCalendarMonth(
-                        (current) =>
-                          new Date(
-                            current.getFullYear(),
-                            current.getMonth() + 1,
-                            1,
-                          ),
-                      )
-                    }
-                  >
-                    <Text style={styles.monthArrowText}>›</Text>
-                  </Pressable>
-                </View>
-
-                <View style={styles.calendarGrid}>
-                  {NAMA_HARI.map((hari) => (
-                    <Text key={hari} style={styles.calendarWeekday}>
-                      {hari}
-                    </Text>
-                  ))}
-
-                  {calendarCells.map((day, index) => {
-                    if (day === null) {
-                      return (
-                        <View
-                          key={`empty-${index}`}
-                          style={styles.calendarCell}
-                        />
-                      );
-                    }
-
-                    const value = dateKeTanggal(
-                      new Date(
-                        calendarMonth.getFullYear(),
-                        calendarMonth.getMonth(),
-                        day,
-                      ),
-                    );
-
-                    const selected = draft.tanggal === value;
-
-                    return (
-                      <Pressable
-                        key={value}
-                        style={[
-                          styles.calendarCell,
-                          selected && styles.calendarCellSelected,
-                        ]}
-                        onPress={() => {
-                          ubahDraft("tanggal", value);
-                          setPicker(null);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.calendarDay,
-                            selected && styles.calendarDaySelected,
-                          ]}
-                        >
-                          {day}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : picker === "lokasi" ? (
-              <View style={styles.pickerOptions}>
-                {LABORATORIUM_TETAP.map((lab) => (
-                  <Pressable
-                    key={lab.id}
-                    style={[
-                      styles.pickerOption,
-                      draft.lokasi === lab.nama &&
-                        styles.pickerOptionSelected,
-                    ]}
-                    onPress={() => {
-                      ubahDraft("lokasi", lab.nama);
-                      setPicker(null);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.pickerOptionText,
-                        draft.lokasi === lab.nama &&
-                          styles.pickerOptionTextSelected,
-                      ]}
-                    >
-                      {lab.nama}
-                    </Text>
-
-                    {draft.lokasi === lab.nama ? (
-                      <Text style={styles.pickerCheck}>✓</Text>
-                    ) : null}
-                  </Pressable>
-                ))}
-              </View>
-            ) : (
-              <View>
-                <Text style={styles.wheelHint}>
-                  Geser angka untuk memilih jam dan menit
-                </Text>
-
-                <View style={styles.wheelLabels}>
-                  <Text style={styles.wheelLabel}>JAM</Text>
-                  <Text style={styles.wheelLabel}>MENIT</Text>
-                </View>
-
-                <View style={styles.wheelContainer}>
-                  <View
-                    pointerEvents="none"
-                    style={styles.wheelSelection}
-                  />
-
-                  <ScrollView
-                    style={styles.wheelColumn}
-                    showsVerticalScrollIndicator={false}
-                    snapToInterval={WHEEL_ITEM_HEIGHT}
-                    decelerationRate="fast"
-                    contentContainerStyle={styles.wheelContent}
-                    contentOffset={{
-                      x: 0,
-                      y:
-                        WHEEL_PADDING +
-                        Number(wheelHour) * WHEEL_ITEM_HEIGHT,
-                    }}
-                    onMomentumScrollEnd={(event) => {
-                      const index = Math.max(
-                        0,
-                        Math.min(
-                          23,
-                          Math.round(
-                            (event.nativeEvent.contentOffset.y -
-                              WHEEL_PADDING) /
-                              WHEEL_ITEM_HEIGHT,
-                          ),
-                        ),
-                      );
-
-                      setWheelHour(String(index).padStart(2, "0"));
-                    }}
-                  >
-                    {PILIHAN_JAM.map((value) => (
-                      <Pressable
-                        key={value}
-                        style={styles.wheelItem}
-                        onPress={() => setWheelHour(value)}
-                      >
-                        <Text
-                          style={[
-                            styles.wheelNumber,
-                            wheelHour === value &&
-                              styles.wheelNumberSelected,
-                          ]}
-                        >
-                          {value}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-
-                  <Text style={styles.wheelColon}>:</Text>
-
-                  <ScrollView
-                    style={styles.wheelColumn}
-                    showsVerticalScrollIndicator={false}
-                    snapToInterval={WHEEL_ITEM_HEIGHT}
-                    decelerationRate="fast"
-                    contentContainerStyle={styles.wheelContent}
-                    contentOffset={{
-                      x: 0,
-                      y:
-                        WHEEL_PADDING +
-                        Number(wheelMinute) * WHEEL_ITEM_HEIGHT,
-                    }}
-                    onMomentumScrollEnd={(event) => {
-                      const index = Math.max(
-                        0,
-                        Math.min(
-                          59,
-                          Math.round(
-                            (event.nativeEvent.contentOffset.y -
-                              WHEEL_PADDING) /
-                              WHEEL_ITEM_HEIGHT,
-                          ),
-                        ),
-                      );
-
-                      setWheelMinute(String(index).padStart(2, "0"));
-                    }}
-                  >
-                    {PILIHAN_MENIT.map((value) => (
-                      <Pressable
-                        key={value}
-                        style={styles.wheelItem}
-                        onPress={() => setWheelMinute(value)}
-                      >
-                        <Text
-                          style={[
-                            styles.wheelNumber,
-                            wheelMinute === value &&
-                              styles.wheelNumberSelected,
-                          ]}
-                        >
-                          {value}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                </View>
-
-                <View style={styles.wheelActions}>
-                  <Pressable
-                    style={[styles.modalButton, styles.cancelButton]}
-                    onPress={() => setPicker(null)}
-                  >
-                    <Text style={styles.cancelText}>Batal</Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={[styles.modalButton, styles.saveButton]}
-                    onPress={konfirmasiPickerJam}
-                  >
-                    <Text style={styles.primaryButtonText}>
-                      Pilih {wheelHour}:{wheelMinute}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            )}
+                  {draft.lokasi === lab.nama ? (
+                    <Text style={styles.pickerCheck}>✓</Text>
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
           </View>
         </View>
       </Modal>
+
     </SafeAreaView>
   );
 }
@@ -1335,105 +1137,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   pickerClose: { color: colors.textMuted, fontSize: 18, padding: 5 },
-  monthHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  monthTitle: { color: colors.text, fontSize: 14, fontWeight: "800" },
-  monthArrow: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  monthArrowText: { color: colors.primary, fontSize: 25, lineHeight: 28 },
-  calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
-  calendarWeekday: {
-    width: "14.2857%",
-    textAlign: "center",
-    color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    paddingVertical: 5,
-  },
-  calendarCell: {
-    width: "14.2857%",
-    aspectRatio: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-  },
-  calendarCellSelected: { backgroundColor: colors.primary },
-  calendarDay: { color: colors.text, fontSize: 12, fontWeight: "600" },
-  calendarDaySelected: { color: colors.bg, fontWeight: "800" },
   pickerOptions: { gap: 7 },
-  timeOptions: { maxHeight: 390 },
-  wheelHint: {
-    color: colors.textMuted,
-    fontSize: 12,
-    textAlign: "center",
-    marginTop: 8,
-    marginBottom: 12,
-  },
-  wheelLabels: {
-    flexDirection: "row",
-    justifyContent: "space-evenly",
-    marginBottom: 6,
-  },
-  wheelLabel: {
-    color: colors.textMuted,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
-  },
-  wheelContainer: {
-    height: WHEEL_ITEM_HEIGHT * 5,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-    overflow: "hidden",
-  },
-  wheelColumn: {
-    width: 76,
-    height: WHEEL_ITEM_HEIGHT * 5,
-    flexGrow: 0,
-  },
-  wheelContent: { paddingVertical: WHEEL_PADDING },
-  wheelItem: {
-    height: WHEEL_ITEM_HEIGHT,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  wheelNumber: { color: colors.textMuted, fontSize: 20, fontWeight: "600" },
-  wheelNumberSelected: {
-    color: colors.primary,
-    fontSize: 26,
-    fontWeight: "900",
-  },
-  wheelColon: {
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: "800",
-    marginHorizontal: 5,
-  },
-  wheelSelection: {
-    position: "absolute",
-    top: WHEEL_ITEM_HEIGHT * 2,
-    left: 20,
-    right: 20,
-    height: WHEEL_ITEM_HEIGHT,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
-    borderRadius: 8,
-  },
-  wheelActions: { flexDirection: "row", gap: 9, marginTop: 14 },
   pickerOption: {
     minHeight: 44,
     paddingHorizontal: 12,
