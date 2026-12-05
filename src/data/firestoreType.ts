@@ -89,6 +89,12 @@ export interface KunciSesiAsprakDoc {
   dibukaPada: Ts;
 }
 
+// Dokumen pengunci saat ada sesi yang sedang dibuka di laboratorium.
+export interface KunciSesiLaboratoriumDoc {
+  sesiId: string;
+  dibukaPada: Ts;
+}
+
 // sesi/{sesiId}/presensi/{uid}
 export interface PresensiDoc {
   userId: string;

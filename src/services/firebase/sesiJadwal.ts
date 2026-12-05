@@ -12,9 +12,25 @@ import {
   serverTimestamp,
 } from "./firestore";
 
-// Asprak hanya berwenang mengubah status sesi. Rules membatasi perubahan
-// jadwal Asprak pada tanggal, jam, dan lokasi.
-// Simpan perubahan status sesi dan kode presensi secara atomik.
+async function ambilKonteksSesi(sesiId: string) {
+  const asprakUid = rnAuth.currentUser?.uid;
+  if (!asprakUid) {
+    throw new Error("Asprak harus login untuk mengubah sesi.");
+  }
+
+  const sesi = await readDocument(firestoreRefs.sesiDoc(sesiId));
+  if (!sesi) {
+    throw new Error("Data sesi tidak ditemukan.");
+  }
+
+  const kelas = await readDocument(firestoreRefs.kelasDoc(sesi.kelasId));
+  const laboratoriumId = kelas?.labId?.trim();
+  if (!laboratoriumId) {
+    throw new Error("Kelas sesi ini belum memiliki laboratorium.");
+  }
+
+  return { asprakUid, laboratoriumId };
+}
 
 export class SesiLainSedangDibukaError extends Error {
   constructor() {
@@ -133,9 +149,13 @@ export async function bukaSesiDenganKode(params: {
   kode: string;
   catatan: string;
 }): Promise<void> {
-  await sinkronkanWaktuSesiSebelumBuka(params.sesiId);
-  await pastikanTidakAdaSesiLainDibuka(params.asprakUid, params.sesiId);
+await sinkronkanWaktuSesiSebelumBuka(params.sesiId);
 
+const { asprakUid, laboratoriumId } = await ambilKonteksSesi(
+  params.sesiId,
+);
+
+await pastikanTidakAdaSesiLainDibuka(asprakUid, params.sesiId);
   const batch = writeBatch(getFirestore());
 
   batch.update(firestoreRefs.sesiDoc(params.sesiId), {
@@ -144,14 +164,25 @@ export async function bukaSesiDenganKode(params: {
     dibukaPada: serverTimestamp(),
     catatan: params.catatan,
   });
-  batch.set(firestoreRefs.kunciSesiAsprak(params.asprakUid), {
-    sesiId: params.sesiId,
-    dibukaPada: serverTimestamp(),
-  });
+batch.set(firestoreRefs.kunciSesiAsprak(asprakUid), {
+  sesiId: params.sesiId,
+  dibukaPada: serverTimestamp(),
+});
   batch.set(firestoreRefs.kodePresensi(params.sesiId), {
     kode: params.kode,
     updatedAt: serverTimestamp(),
   });
+
+  batch.set(firestoreRefs.kunciSesiAsprak(asprakUid), {
+    sesiId: params.sesiId,
+    dibukaPada: serverTimestamp(),
+  });
+
+  batch.set(firestoreRefs.kunciSesiLaboratorium(laboratoriumId), {
+    sesiId: params.sesiId,
+    dibukaPada: serverTimestamp(),
+  });
+
   await batch.commit();
 }
 
@@ -159,20 +190,28 @@ export async function tutupSesi(params: {
   sesiId: string;
   asprakUid: string;
 }): Promise<void> {
+  const { asprakUid, laboratoriumId } =
+    await ambilKonteksSesi(params.sesiId);
+
   const lockRef = firestoreRefs.kunciSesiAsprak(params.asprakUid);
   const lock = await readDocument(lockRef);
-  if (lock && lock.sesiId !== params.sesiId) {
+
+  if (
+    params.asprakUid !== asprakUid ||
+    (lock && lock.sesiId !== params.sesiId)
+  ) {
     throw new SesiTidakDapatDitutupError();
   }
-
   const batch = writeBatch(getFirestore());
 
   batch.update(firestoreRefs.sesiDoc(params.sesiId), {
     status: "ditutup",
     closedAt: serverTimestamp(),
   });
-  if (lock?.sesiId === params.sesiId) {
-    batch.delete(lockRef);
-  }
+if (lock?.sesiId === params.sesiId) {
+  batch.delete(lockRef);
+}
+
+batch.delete(firestoreRefs.kunciSesiLaboratorium(laboratoriumId));
   await batch.commit();
 }
