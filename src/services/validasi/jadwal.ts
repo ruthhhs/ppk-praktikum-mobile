@@ -17,6 +17,7 @@ export type KodeValidasiJadwal =
   | "DURASI_TIDAK_VALID"
   | "PERTEMUAN_DUPLIKAT"
   | "ASPRAK_TIDAK_VALID"
+  | "PRAKTIKAN_TIDAK_VALID"
   | "BENTROK_LAB"
   | "BENTROK_ASPRAK"
   | "BENTROK_PRAKTIKAN"
@@ -284,6 +285,101 @@ export function validasiPenugasanAsprak(input: {
             `Asprak memiliki jadwal bentrok di lebih dari satu kelas.`,
           );
         }
+      }
+    }
+  }
+}
+
+/**
+ * Memvalidasi penugasan praktikan ke sebuah kelas:
+ * satu kelas aktif per praktikum dan tidak bentrok jadwal dengan kelas aktif lain.
+ */
+export function validasiPenugasanPraktikan(input: {
+  kelasId: string;
+  praktikumId: string;
+  praktikanUids: readonly string[];
+  kelasTerkait: readonly KelasUntukValidasiJadwal[];
+  jadwalAktif: readonly JadwalUntukValidasi[];
+  kecualikanKelasId?: string;
+}): void {
+  const praktikanUids = [...new Set(input.praktikanUids)];
+  if (
+    praktikanUids.length !== input.praktikanUids.length ||
+    praktikanUids.some((uid) => !uid.trim())
+  ) {
+    throw new ValidasiError(
+      "PRAKTIKAN_TIDAK_VALID",
+      "Daftar praktikan tidak valid atau berisi duplikat.",
+    );
+  }
+  if (praktikanUids.length === 0) return;
+
+  const kelasPerId = new Map(
+    input.kelasTerkait.map((kelas) => [kelas.id, kelas]),
+  );
+  const kelasTarget = kelasPerId.get(input.kelasId);
+  if (
+    !kelasTarget ||
+    !kelasTarget.aktif ||
+    kelasTarget.praktikumId !== input.praktikumId
+  ) {
+    throw new ValidasiError(
+      "KELAS_TIDAK_VALID",
+      "Kelas tujuan tidak aktif atau tidak sesuai dengan praktikum.",
+    );
+  }
+
+  validasiSatuKelasPerPraktikum({
+    praktikumId: input.praktikumId,
+    praktikanUids,
+    kelasAktif: input.kelasTerkait,
+    kecualikanKelasId: input.kecualikanKelasId,
+  });
+
+  const jadwalTarget: JadwalUntukValidasi[] = [];
+  const jadwalKelasLain: {
+    jadwal: JadwalUntukValidasi;
+    kelas: KelasUntukValidasiJadwal;
+  }[] = [];
+
+  for (const jadwal of input.jadwalAktif) {
+    if (!jadwal.aktif) continue;
+
+    const kelas = kelasPerId.get(jadwal.kelasId);
+    if (!kelas) {
+      throw new ValidasiError(
+        "KELAS_ACUAN_TIDAK_VALID",
+        "Data kelas dari jadwal aktif tidak tersedia untuk pemeriksaan bentrok praktikan.",
+      );
+    }
+
+    if (!kelas.aktif) continue;
+
+    if (!rentangJadwalJakarta(jadwal)) {
+      throw new ValidasiError(
+        "JADWAL_ACUAN_TIDAK_VALID",
+        "Ada jadwal aktif dengan waktu tidak valid; periksa data jadwal tersebut.",
+      );
+    }
+
+    if (jadwal.kelasId === input.kelasId) {
+      jadwalTarget.push(jadwal);
+    } else if (jadwal.kelasId !== input.kecualikanKelasId) {
+      jadwalKelasLain.push({ jadwal, kelas });
+    }
+  }
+
+  if (jadwalTarget.length === 0) return;
+
+  for (const { jadwal: jadwalLain, kelas: kelasLain } of jadwalKelasLain) {
+    if (!punyaIrisan(praktikanUids, kelasLain.praktikanUidsAktif)) continue;
+
+    for (const jadwalTujuan of jadwalTarget) {
+      if (jadwalBentrok(jadwalTujuan, jadwalLain)) {
+        throw new ValidasiError(
+          "BENTROK_PRAKTIKAN",
+          "Praktikan memiliki jadwal bentrok dengan kelas lain.",
+        );
       }
     }
   }
