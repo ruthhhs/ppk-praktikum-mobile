@@ -38,8 +38,9 @@ import {
   validasiPenugasanPraktikan,
 } from '../validasi/jadwal';
 import { validasiPerubahanPenugasanAsprak } from './validasiPenugasanAsprak';
+import { pastikanTidakAdaSesiDibuka } from './validasiSesiAktif';
 
-async function ambilSemuaKelasDalamLingkupAslab(
+export async function ambilSemuaKelasDalamLingkupAslab(
   kelasTarget: WithId<KelasDoc>,
 ): Promise<WithId<KelasDoc>[]> {
   const aslabUid = rnAuth.currentUser?.uid;
@@ -281,6 +282,11 @@ export async function keluarkanPraktikan(
   kelasId: string,
   uid: string,
 ): Promise<void> {
+  await pastikanTidakAdaSesiDibuka(
+    kelasId,
+    'Praktikan tidak dapat dinonaktifkan selama kelas memiliki sesi yang sedang dibuka.',
+  );
+
   return nonaktifkanPeserta(kelasId, uid);
 }
 
@@ -296,6 +302,15 @@ export async function pindahkanPraktikan(
   if (kelasAsalId === kelasTujuanId) {
     throw new Error('Kelas tujuan sama dengan kelas asal.');
   }
+
+  await pastikanTidakAdaSesiDibuka(
+    kelasAsalId,
+    'Praktikan tidak dapat dipindahkan selama kelas asal memiliki sesi yang sedang dibuka.',
+  );
+  await pastikanTidakAdaSesiDibuka(
+    kelasTujuanId,
+    'Praktikan tidak dapat dipindahkan ke kelas tujuan yang memiliki sesi sedang dibuka.',
+  );
 
   const [kelasAsal, keanggotaanAsal, konteksTujuan, akun] = await Promise.all([
     readDocument(firestoreRefs.kelasDoc(kelasAsalId)),
