@@ -237,11 +237,20 @@ export default {
         teks(jadwal.jamMulai),
       );
       const waktuPresensi = recordedAt.getTime();
+      const dibukaPadaMs = sesi.dibukaPada instanceof Date
+        ? sesi.dibukaPada.getTime()
+        : Number.NaN;
+
+      const awalGrace = Math.max(
+        mulaiJadwal,
+        Number.isFinite(dibukaPadaMs) ? dibukaPadaMs : mulaiJadwal,
+      );
+
       const menitTerlambat = Math.max(
         0,
         Math.floor((waktuPresensi - mulaiJadwal) / 60_000),
       );
-      const terlambat = waktuPresensi > mulaiJadwal + graceMenit * 60_000;
+      const terlambat = waktuPresensi > awalGrace + graceMenit * 60_000;
 
       await perbaruiDokumen(`sesi/${sesiId}/presensi/${uid}`, {
         terlambat,
