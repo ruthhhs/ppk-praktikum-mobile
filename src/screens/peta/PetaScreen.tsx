@@ -1,50 +1,61 @@
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import PanelInfoLab from '@/components/peta/PanelInfoLab';
-import PetaLab from '@/components/peta/PetaLab';
-import Button from '@/components/ui/Button';
-import { colors } from '@/constants/theme';
-import type { LaboratoriumDoc } from '@/data/lokasi';
-import type { Role } from '@/data/types';
-import { useAuth } from '@/hooks/useAuth';
-import { useLokasi } from '@/hooks/useLokasi';
+import { useEffect, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import EditLaboratoriumModal from "@/components/peta/EditLaboratoriumModal";
+import PanelInfoLab from "@/components/peta/PanelInfoLab";
+import PetaLab from "@/components/peta/PetaLab";
+import Button from "@/components/ui/Button";
+import { colors } from "@/constants/theme";
+import type { LaboratoriumDoc, PerbaruiLaboratoriumInput } from "@/data/lokasi";
+import type { Role } from "@/data/types";
+import { useAuth } from "@/hooks/useAuth";
+import { useLokasi } from "@/hooks/useLokasi";
 import {
   pantauLaboratorium,
   pantauLaboratoriumAktif,
   pastikanLaboratoriumTetap,
+  perbaruiLaboratorium,
   type WithId,
-} from '@/services/firebase/firestore';
+} from "@/services/firebase/firestore";
 import {
   hitungAktivitasLab,
   type DataAktivitas,
-} from '@/services/peta/aktivitasLab';
-import { listenDataAktivitas } from '@/services/peta/aktivitasLabService';
+} from "@/services/peta/aktivitasLab";
+import { listenDataAktivitas } from "@/services/peta/aktivitasLabService";
 
 type HasilLab = {
   kunci: number;
+  uid: string;
+  peran: Role;
   items: WithId<LaboratoriumDoc>[];
   galat: string;
 };
 
 type HasilAktivitas = {
   kunci: number;
+  uid: string;
+  peran: Role;
   data: DataAktivitas | null;
   galat: string;
 };
 
+type PilihanLaboratorium = {
+  uid: string;
+  id: string;
+};
+
 function pesanGalat(error: unknown, apa: string): string {
   const code =
-    typeof error === 'object' && error && 'code' in error
+    typeof error === "object" && error && "code" in error
       ? String((error as { code?: unknown }).code)
-      : 'unknown';
+      : "unknown";
 
-  if (code.includes('permission-denied')) {
+  if (code.includes("permission-denied")) {
     return `Akses ke ${apa} ditolak oleh Rules.`;
   }
 
-  if (code.includes('unavailable') || code.includes('network')) {
-    return 'Tidak ada koneksi ke Firestore. Periksa jaringan lalu coba lagi.';
+  if (code.includes("unavailable") || code.includes("network")) {
+    return "Tidak ada koneksi ke Firestore. Periksa jaringan lalu coba lagi.";
   }
 
   return `Gagal memuat ${apa} (${code}).`;
@@ -57,32 +68,23 @@ export default function PetaScreen({ peran }: { peran: Role }) {
 
   const [percobaan, setPercobaan] = useState(0);
   const [hasilLab, setHasilLab] = useState<HasilLab | null>(null);
-
-  const [hasilAktivitas, setHasilAktivitas] =
-    useState<HasilAktivitas | null>(null);
-
-  const [labTerpilihId, setLabTerpilihId] =
-    useState<string | null>(null);
-
+  const [hasilAktivitas, setHasilAktivitas] = useState<HasilAktivitas | null>(
+    null,
+  );
+  const [pilihanLab, setPilihanLab] = useState<PilihanLaboratorium | null>(
+    null,
+  );
+  const [editLabTerbuka, setEditLabTerbuka] = useState(false);
+  const [sedangMenyimpanLab, setSedangMenyimpanLab] = useState(false);
   const [sekarang, setSekarang] = useState(() => new Date());
 
-  const isAslab = peran === 'aslab';
+  const isAslab = peran === "aslab";
 
-  // Memantau seluruh laboratorium sesuai hak akses role.
   useEffect(() => {
-    if (!uid) {
-      setHasilLab(null);
-      return undefined;
-    }
+    if (!uid) return undefined;
 
     let masihTerpasang = true;
-
-    setHasilLab(null);
-    setLabTerpilihId(null);
-
-    const pantau = isAslab
-      ? pantauLaboratorium
-      : pantauLaboratoriumAktif;
+    const pantau = isAslab ? pantauLaboratorium : pantauLaboratoriumAktif;
 
     const berhentiPantau = pantau(
       (items) => {
@@ -90,8 +92,10 @@ export default function PetaScreen({ peran }: { peran: Role }) {
 
         setHasilLab({
           kunci: percobaan,
+          uid,
+          peran,
           items,
-          galat: '',
+          galat: "",
         });
       },
       (error) => {
@@ -99,21 +103,24 @@ export default function PetaScreen({ peran }: { peran: Role }) {
 
         setHasilLab({
           kunci: percobaan,
+          uid,
+          peran,
           items: [],
-          galat: pesanGalat(error, 'laboratorium'),
+          galat: pesanGalat(error, "laboratorium"),
         });
       },
     );
 
-    // Dokumen laboratorium tetap hanya dipastikan oleh Aslab.
     if (isAslab) {
       void pastikanLaboratoriumTetap().catch((error) => {
         if (!masihTerpasang) return;
 
         setHasilLab({
           kunci: percobaan,
+          uid,
+          peran,
           items: [],
-          galat: pesanGalat(error, 'laboratorium'),
+          galat: pesanGalat(error, "laboratorium"),
         });
       });
     }
@@ -122,18 +129,12 @@ export default function PetaScreen({ peran }: { peran: Role }) {
       masihTerpasang = false;
       berhentiPantau();
     };
-  }, [uid, isAslab, percobaan]);
+  }, [uid, peran, isAslab, percobaan]);
 
-  // Memantau aktivitas berdasarkan role.
   useEffect(() => {
-    if (!uid) {
-      setHasilAktivitas(null);
-      return undefined;
-    }
+    if (!uid) return undefined;
 
     let masihTerpasang = true;
-
-    setHasilAktivitas(null);
 
     const berhentiPantau = listenDataAktivitas(
       uid,
@@ -143,8 +144,10 @@ export default function PetaScreen({ peran }: { peran: Role }) {
 
         setHasilAktivitas({
           kunci: percobaan,
+          uid,
+          peran,
           data,
-          galat: '',
+          galat: "",
         });
       },
       (error) => {
@@ -152,8 +155,10 @@ export default function PetaScreen({ peran }: { peran: Role }) {
 
         setHasilAktivitas({
           kunci: percobaan,
+          uid,
+          peran,
           data: null,
-          galat: pesanGalat(error, 'aktivitas laboratorium'),
+          galat: pesanGalat(error, "aktivitas laboratorium"),
         });
       },
     );
@@ -164,96 +169,102 @@ export default function PetaScreen({ peran }: { peran: Role }) {
     };
   }, [uid, peran, percobaan]);
 
-  // Memperbarui waktu setiap menit.
   useEffect(() => {
-    const timer = setInterval(
-      () => setSekarang(new Date()),
-      60 * 1000,
-    );
+    const timer = setInterval(() => setSekarang(new Date()), 60 * 1000);
 
     return () => clearInterval(timer);
   }, []);
 
-  const labSiap = hasilLab?.kunci === percobaan;
-  const aktivitasSiap = hasilAktivitas?.kunci === percobaan;
+  const labSiap = Boolean(
+    uid &&
+    hasilLab?.uid === uid &&
+    hasilLab.peran === peran &&
+    hasilLab.kunci === percobaan,
+  );
 
-  const memuatLab = !!uid && !labSiap;
-  const memuatAktivitas = !!uid && !aktivitasSiap;
+  const aktivitasSiap = Boolean(
+    uid &&
+    hasilAktivitas?.uid === uid &&
+    hasilAktivitas.peran === peran &&
+    hasilAktivitas.kunci === percobaan,
+  );
 
-  const galatLab = labSiap ? hasilLab.galat : '';
-  const galatAktivitas = aktivitasSiap
-    ? hasilAktivitas.galat
-    : '';
+  const memuatLab = Boolean(uid) && !labSiap;
+  const memuatAktivitas = Boolean(uid) && !aktivitasSiap;
 
-  // Semua laboratorium tetap ditampilkan pada peta.
+  const galatLab = labSiap ? (hasilLab?.galat ?? "") : "";
+  const galatAktivitas = aktivitasSiap ? (hasilAktivitas?.galat ?? "") : "";
+
   const daftarLab = useMemo(() => {
-    const semuaLab = hasilLab?.items ?? [];
+    const semuaLab = labSiap ? (hasilLab?.items ?? []) : [];
 
-    return [...semuaLab].sort((a, b) =>
-      a.nama.localeCompare(b.nama, 'id-ID'),
-    );
-  }, [hasilLab]);
+    return [...semuaLab].sort((a, b) => a.nama.localeCompare(b.nama, "id-ID"));
+  }, [hasilLab, labSiap]);
 
-  // Menentukan laboratorium yang termasuk cakupan pengguna.
+  const dataAktivitas = aktivitasSiap ? (hasilAktivitas?.data ?? null) : null;
+
   const labDalamCakupanIds = useMemo(() => {
     if (isAslab) {
       return daftarLab.map((lab) => lab.id);
     }
 
-    if (!aktivitasSiap || !hasilAktivitas?.data) {
+    if (!dataAktivitas) {
       return [];
     }
 
     return Array.from(
       new Set(
-        hasilAktivitas.data.kelas
+        dataAktivitas.kelas
           .map((kelas) => kelas.labId)
           .filter((id): id is string => Boolean(id)),
       ),
     );
-  }, [
-    daftarLab,
-    isAslab,
-    aktivitasSiap,
-    hasilAktivitas,
-  ]);
+  }, [daftarLab, isAslab, dataAktivitas]);
 
-  const labTerpilih =
-    daftarLab.find((lab) => lab.id === labTerpilihId) ?? null;
+  const labTerpilihId = uid && pilihanLab?.uid === uid ? pilihanLab.id : null;
 
-  // Menghitung aktivitas laboratorium terpilih.
+  const labTerpilih = daftarLab.find((lab) => lab.id === labTerpilihId) ?? null;
+
   const aktivitas = useMemo(() => {
-    if (!labTerpilih || !hasilAktivitas?.data) {
+    if (!labTerpilih || !dataAktivitas) {
       return null;
     }
 
-    return hitungAktivitasLab(
-      labTerpilih.id,
-      hasilAktivitas.data,
-      sekarang,
-    );
-  }, [labTerpilih, hasilAktivitas, sekarang]);
+    return hitungAktivitasLab(labTerpilih.id, dataAktivitas, sekarang);
+  }, [labTerpilih, dataAktivitas, sekarang]);
 
-  // Jika laboratorium tidak lagi tersedia, tutup panel sebelumnya.
-  useEffect(() => {
-    if (
-      labTerpilihId &&
-      !memuatLab &&
-      !daftarLab.some((lab) => lab.id === labTerpilihId)
-    ) {
-      setLabTerpilihId(null);
+  async function simpanPerubahanLab(
+    input: PerbaruiLaboratoriumInput,
+  ): Promise<void> {
+    if (!labTerpilih) return;
+
+    setSedangMenyimpanLab(true);
+
+    try {
+      await perbaruiLaboratorium(labTerpilih.id, input);
+      setEditLabTerbuka(false);
+    } catch (error) {
+      const code =
+        typeof error === "object" && error && "code" in error
+          ? String((error as { code?: unknown }).code)
+          : "";
+
+      if (code.includes("permission-denied")) {
+        throw new Error(
+          "Lokasi dan radius tidak bisa diubah saat sesi laboratorium sedang dibuka.",
+        );
+      }
+
+      throw new Error(
+        "Gagal menyimpan perubahan. Periksa koneksi lalu coba lagi.",
+      );
+    } finally {
+      setSedangMenyimpanLab(false);
     }
-  }, [
-    labTerpilihId,
-    memuatLab,
-    daftarLab,
-  ]);
+  }
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={styles.layar}
-    >
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.layar}>
       <PetaLab
         style={styles.peta}
         daftarLab={daftarLab}
@@ -263,20 +274,19 @@ export default function PetaScreen({ peran }: { peran: Role }) {
         onMintaIzin={mintaIzin}
         onSegarkan={segarkan}
         labTerpilihId={labTerpilihId}
-        onPilihLab={setLabTerpilihId}
+        onPilihLab={(id) => {
+          setPilihanLab(uid ? { uid, id } : null);
+        }}
         memuat={memuatLab || memuatAktivitas}
         pesanGalat={galatLab || galatAktivitas || undefined}
       />
 
-      {(galatLab || galatAktivitas) ? (
+      {galatLab || galatAktivitas ? (
         <View style={styles.coba}>
           <Button
             title="Coba lagi"
             variant="secondary"
-            onPress={() => {
-              setLabTerpilihId(null);
-              setPercobaan((n) => n + 1);
-            }}
+            onPress={() => setPercobaan((n) => n + 1)}
           />
         </View>
       ) : null}
@@ -288,10 +298,27 @@ export default function PetaScreen({ peran }: { peran: Role }) {
             aktivitas={aktivitas}
             memuat={memuatAktivitas}
             galat={galatAktivitas || null}
-            onTutup={() => setLabTerpilihId(null)}
+            onTutup={() => {
+              setPilihanLab(null);
+              setEditLabTerbuka(false);
+            }}
             onCobaLagi={() => setPercobaan((n) => n + 1)}
+            onEdit={isAslab ? () => setEditLabTerbuka(true) : undefined}
           />
         </View>
+      ) : null}
+
+      {isAslab && labTerpilih && editLabTerbuka ? (
+        <EditLaboratoriumModal
+          laboratorium={{
+            lat: labTerpilih.lat,
+            lng: labTerpilih.lng,
+            radiusMeter: labTerpilih.radiusMeter,
+          }}
+          sedangMenyimpan={sedangMenyimpanLab}
+          onTutup={() => setEditLabTerbuka(false)}
+          onSimpan={simpanPerubahanLab}
+        />
       ) : null}
     </SafeAreaView>
   );
@@ -306,13 +333,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   panelWadah: {
-    position: 'absolute',
+    position: "absolute",
     left: 12,
     right: 12,
     bottom: 12,
   },
   coba: {
-    position: 'absolute',
+    position: "absolute",
     left: 12,
     right: 12,
     bottom: 12,
