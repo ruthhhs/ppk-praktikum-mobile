@@ -6,6 +6,23 @@ export type JadwalSesi = {
   jamSelesai: string;
 };
 
+export type NilaiWaktuSesi =
+  | Date
+  | { toDate: () => Date }
+  | null
+  | undefined;
+
+export type InputJendelaSesi =
+  | JadwalSesi
+  | {
+      tanggal?: string;
+      jamMulai?: string;
+      jamSelesai?: string;
+      mulaiAt?: NilaiWaktuSesi;
+      selesaiAt?: NilaiWaktuSesi;
+      terlewat?: boolean;
+    };
+
 export type StatusBentrokJadwal =
   | "bentrok"
   | "tidak_bentrok"
@@ -89,11 +106,52 @@ export function periksaBentrokJadwal(
     : "tidak_bentrok";
 }
 
+function keDate(nilai: NilaiWaktuSesi): Date | null {
+  if (!nilai) return null;
+  const date = nilai instanceof Date ? nilai : nilai.toDate();
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function rentangWaktuSesi(
+  sesi: InputJendelaSesi,
+): { mulai: Date; selesai: Date } | null {
+  if ("mulaiAt" in sesi || "selesaiAt" in sesi) {
+    const mulai = keDate(sesi.mulaiAt);
+    const selesai = keDate(sesi.selesaiAt);
+    if (mulai && selesai && selesai.getTime() > mulai.getTime()) {
+      return { mulai, selesai };
+    }
+  }
+
+  if (
+    typeof sesi.tanggal === "string" &&
+    typeof sesi.jamMulai === "string" &&
+    typeof sesi.jamSelesai === "string"
+  ) {
+    return rentangJadwalJakarta({
+      tanggal: sesi.tanggal,
+      jamMulai: sesi.jamMulai,
+      jamSelesai: sesi.jamSelesai,
+    });
+  }
+
+  return null;
+}
+
 export function statusJendelaSesi(
-  jadwal: JadwalSesi,
+  sesi: InputJendelaSesi,
   now: Date = new Date(),
 ): StatusJendelaSesi {
-  const rentang = rentangJadwalJakarta(jadwal);
+  const rentang = rentangWaktuSesi(sesi);
+  if ("terlewat" in sesi && sesi.terlewat === true) {
+    return {
+      bisaDibuka: false,
+      alasan: "Sesi yang sudah terlewat tidak dapat dibuka lagi.",
+      waktuMulai: rentang?.mulai ?? null,
+      waktuSelesai: rentang?.selesai ?? null,
+    };
+  }
+
   if (!rentang) {
     return {
       bisaDibuka: false,
@@ -103,11 +161,13 @@ export function statusJendelaSesi(
     };
   }
   const { mulai, selesai } = rentang;
+  const batasAwalBuka =
+    mulai.getTime() - BATAS_JADWAL.toleransiBukaSebelumMulaiMenit * 60_000;
 
-  if (now.getTime() < mulai.getTime()) {
+  if (now.getTime() < batasAwalBuka) {
     return {
       bisaDibuka: false,
-      alasan: "Sesi belum masuk rentang waktu jadwal.",
+      alasan: `Sesi hanya dapat dibuka mulai ${BATAS_JADWAL.toleransiBukaSebelumMulaiMenit} menit sebelum jadwal.`,
       waktuMulai: mulai,
       waktuSelesai: selesai,
     };
