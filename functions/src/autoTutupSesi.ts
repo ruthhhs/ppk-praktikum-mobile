@@ -1,6 +1,6 @@
-import {FieldValue, Timestamp, getFirestore} from "firebase-admin/firestore";
-import {logger} from "firebase-functions";
-import {onSchedule} from "firebase-functions/v2/scheduler";
+import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
+import { logger } from "firebase-functions";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 
 /** Menutup sesi lewat jadwal dan menandai sesi yang belum sempat dibuka. */
 export const autoTutupSesi = onSchedule(
@@ -13,11 +13,13 @@ export const autoTutupSesi = onSchedule(
     const sekarang = Timestamp.now();
 
     const [sesiTerbuka, sesiBelumDibuka] = await Promise.all([
-      db.collection("sesi")
+      db
+        .collection("sesi")
         .where("status", "==", "dibuka")
         .where("selesaiAt", "<=", sekarang)
         .get(),
-      db.collection("sesi")
+      db
+        .collection("sesi")
         .where("status", "==", "belum_dibuka")
         .where("selesaiAt", "<=", sekarang)
         .get(),
@@ -41,15 +43,25 @@ export const autoTutupSesi = onSchedule(
           return;
         }
 
-        const kunciQuery = db.collection("kunciSesiAsprak")
+        const kunciAsprakQuery = db
+          .collection("kunciSesiAsprak")
           .where("sesiId", "==", sesi.id);
-        const kunciSnapshot = await transaction.get(kunciQuery);
+        const kunciAsprakSnapshot = await transaction.get(kunciAsprakQuery);
+
+        const kunciLabQuery = db
+          .collection("kunciSesiLaboratorium")
+          .where("sesiId", "==", sesi.id);
+        const kunciLabSnapshot = await transaction.get(kunciLabQuery);
 
         transaction.update(sesiRef, {
           status: "ditutup",
           closedAt: FieldValue.serverTimestamp(),
         });
-        kunciSnapshot.docs.forEach((kunci) => transaction.delete(kunci.ref));
+
+        kunciAsprakSnapshot.docs.forEach((kunci) =>
+          transaction.delete(kunci.ref),
+        );
+        kunciLabSnapshot.docs.forEach((kunci) => transaction.delete(kunci.ref));
       });
     });
 

@@ -50,6 +50,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/kunciSesiAsprak/$(asprakUid);
     }
 
+    function labSessionLockPath(laboratoriumId) {
+      return /databases/$(database)/documents/kunciSesiLaboratorium/$(laboratoriumId);
+    }
+
     function laboratoryPath(laboratoriumId) {
       return /databases/$(database)/documents/laboratorium/$(laboratoriumId);
     }
@@ -90,14 +94,14 @@ service cloud.firestore {
         && request.auth.uid in kelas.asistenUids;
     }
 
-      function kelasDanPraktikumAktif(kelasId) {
+    function kelasDanPraktikumAktif(kelasId) {
       let kelas = get(classPath(kelasId)).data;
       let praktikum = get(praktikumPath(kelas.praktikumId)).data;
       return kelas.get('aktif', false) == true
         && praktikum.get('aktif', false) == true;
     }
 
-      function sesiDalamJendelaBuka(sesi) {
+    function sesiDalamJendelaBuka(sesi) {
       let mulaiAt = sesi.get('mulaiAt', null);
       let selesaiAt = sesi.get('selesaiAt', null);
       return mulaiAt is timestamp
@@ -106,7 +110,7 @@ service cloud.firestore {
         && request.time < selesaiAt;
     }
 
-      function jadwalBelumDimulai(jadwal) {
+    function jadwalBelumDimulai(jadwal) {
       let mulaiAt = jadwal.get('mulaiAt', null);
       let selesaiAt = jadwal.get('selesaiAt', null);
       return mulaiAt is timestamp
@@ -147,12 +151,20 @@ service cloud.firestore {
     }
 
     function validSessionStateTransition(sesiId) {
+      let labId = get(classPath(resource.data.kelasId)).data.get('labId', '');
+
       return (
-        resource.data.status == 'belum_dibuka'
+      resource.data.status == 'belum_dibuka'
         && resource.data.get('aktif', true) != false
         && resource.data.get('terlewat', false) == false
         && kelasDanPraktikumAktif(resource.data.kelasId)
         && sesiDalamJendelaBuka(resource.data)
+        && labId is string
+        && labId.size() > 0
+        && !exists(labSessionLockPath(labId))
+        && existsAfter(labSessionLockPath(labId))
+        && getAfter(labSessionLockPath(labId)).data.sesiId == sesiId
+        && getAfter(labSessionLockPath(labId)).data.dibukaPada == request.time
         && !exists(asprakLockPath(request.auth.uid))
         && existsAfter(asprakLockPath(request.auth.uid))
         && getAfter(asprakLockPath(request.auth.uid)).data.sesiId == sesiId
@@ -166,12 +178,17 @@ service cloud.firestore {
         && request.resource.data.get('terlewat', false) == resource.data.get('terlewat', false)
         && request.resource.data.get('aktif', true) == resource.data.get('aktif', true)
       ) || (
-        resource.data.status == 'dibuka'
+      resource.data.status == 'dibuka'
         && resource.data.get('aktif', true) != false
+        && labId is string
+        && labId.size() > 0
+        && exists(labSessionLockPath(labId))
+        && get(labSessionLockPath(labId)).data.sesiId == sesiId
+        && !existsAfter(labSessionLockPath(labId))
         && (
-          !exists(asprakLockPath(request.auth.uid))
-          || get(asprakLockPath(request.auth.uid)).data.sesiId == sesiId
-        )
+      !exists(asprakLockPath(request.auth.uid))
+        || get(asprakLockPath(request.auth.uid)).data.sesiId == sesiId
+      )
         && !existsAfter(asprakLockPath(request.auth.uid))
         && request.resource.data.status == 'ditutup'
         && request.resource.data.closedAt == request.time
@@ -200,13 +217,13 @@ service cloud.firestore {
 
     function validLaboratorium(data) {
       return data.keys().hasAll([
-          'nama', 'deskripsi', 'lat', 'lng', 'cosLat',
-          'radiusMeter', 'aktif', 'createdAt', 'updatedAt'
-        ])
+      'nama', 'deskripsi', 'lat', 'lng', 'cosLat',
+      'radiusMeter', 'aktif', 'createdAt', 'updatedAt'
+      ])
         && data.keys().hasOnly([
-          'nama', 'deskripsi', 'lat', 'lng', 'cosLat',
-          'radiusMeter', 'aktif', 'createdAt', 'updatedAt'
-        ])
+      'nama', 'deskripsi', 'lat', 'lng', 'cosLat',
+      'radiusMeter', 'aktif', 'createdAt', 'updatedAt'
+      ])
         && data.nama is string
         && data.nama.size() > 0
         && data.deskripsi is string
@@ -236,14 +253,14 @@ service cloud.firestore {
 
     function lokasiDalamRadius(laboratorium) {
       let selisihLatMeter =
-        (request.resource.data.lat - laboratorium.lat) * 110540;
+      (request.resource.data.lat - laboratorium.lat) * 110540;
       let selisihLngMeter =
-        (request.resource.data.lng - laboratorium.lng) * 111320 * laboratorium.cosLat;
+      (request.resource.data.lng - laboratorium.lng) * 111320 * laboratorium.cosLat;
       return (
-        selisihLatMeter * selisihLatMeter
-        + selisihLngMeter * selisihLngMeter
+      selisihLatMeter * selisihLatMeter
+      + selisihLngMeter * selisihLngMeter
       ) <= (
-        laboratorium.radiusMeter * laboratorium.radiusMeter
+      laboratorium.radiusMeter * laboratorium.radiusMeter
       );
     }
 
@@ -301,12 +318,12 @@ service cloud.firestore {
       // get: boleh baca dokumen sendiri, atau Aslab baca asprak/asisten/praktikan
       allow get: if signedIn()
         && (
-          request.auth.uid == userId
-          || (
-            isAslab()
-            && resource.data.role in ['asprak', 'asisten', 'praktikan']
-          )
-        );
+      request.auth.uid == userId
+        || (
+      isAslab()
+        && resource.data.role in ['asprak', 'asisten', 'praktikan']
+      )
+      );
 
       // list: Aslab boleh query collection users (mis. where role in [asprak, asisten])
       allow list: if isAslab();
@@ -352,33 +369,33 @@ service cloud.firestore {
       // get: gunakan fungsi aslabOwnsPraktikum (baca doc via get())
       allow get: if aslabOwnsPraktikum(praktikumId)
         || (
-          isPraktikan()
-          && resource.data.praktikanUids is list
-          && request.auth.uid in resource.data.praktikanUids
-        );
+      isPraktikan()
+        && resource.data.praktikanUids is list
+        && request.auth.uid in resource.data.praktikanUids
+      );
 
       // list: Aslab query collection (mis. where aslabUids array-contains uid)
       // Hindari cek `is list` di list rule agar static query analyzer tidak menolak
       allow list: if (
-          isAslab()
-          && request.auth.uid in resource.data.aslabUids
-        )
+      isAslab()
+        && request.auth.uid in resource.data.aslabUids
+      )
         || (
-          isPraktikan()
-          && request.auth.uid in resource.data.praktikanUids
-        );
+      isPraktikan()
+        && request.auth.uid in resource.data.praktikanUids
+      );
 
       allow create: if isAslab()
         && request.resource.data.keys().hasAll([
-          'nama', 'deskripsi', 'aktif', 'praktikanUids',
-          'aslabUids', 'graceMenit', 'dendaNominal',
-          'createdAt', 'updatedAt'
-        ])
+      'nama', 'deskripsi', 'aktif', 'praktikanUids',
+      'aslabUids', 'graceMenit', 'dendaNominal',
+      'createdAt', 'updatedAt'
+      ])
         && request.resource.data.keys().hasOnly([
-          'nama', 'deskripsi', 'aktif', 'praktikanUids',
-          'aslabUids', 'graceMenit', 'dendaNominal',
-          'createdAt', 'updatedAt'
-        ])
+      'nama', 'deskripsi', 'aktif', 'praktikanUids',
+      'aslabUids', 'graceMenit', 'dendaNominal',
+      'createdAt', 'updatedAt'
+      ])
         && request.resource.data.nama is string
         && request.resource.data.deskripsi is string
         && request.resource.data.aktif is bool
@@ -395,9 +412,9 @@ service cloud.firestore {
 
       allow update: if aslabOwnsPraktikum(praktikumId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'nama', 'deskripsi', 'aktif', 'praktikanUids',
-          'aslabUids', 'graceMenit', 'dendaNominal', 'updatedAt'
-        ])
+      'nama', 'deskripsi', 'aktif', 'praktikanUids',
+      'aslabUids', 'graceMenit', 'dendaNominal', 'updatedAt'
+      ])
         && request.resource.data.nama is string
         && request.resource.data.deskripsi is string
         && request.resource.data.aktif is bool
@@ -423,23 +440,23 @@ service cloud.firestore {
       // list: gunakan resource.data agar query where('praktikumId', '==', ...) dll valid
       allow list: if aslabOwnsPraktikum(resource.data.praktikumId)
         || (
-          isAsprak()
-          && request.auth.uid in resource.data.asistenUids
-        )
+      isAsprak()
+        && request.auth.uid in resource.data.asistenUids
+      )
         || (
-          isPraktikan()
-          && request.auth.uid in resource.data.praktikanUids
-        );
+      isPraktikan()
+        && request.auth.uid in resource.data.praktikanUids
+      );
 
       allow create: if isAslab()
         && request.resource.data.keys().hasAll([
-          'praktikumId', 'nama', 'labId', 'asistenUids',
-          'praktikanUids', 'aktif', 'createdAt', 'updatedAt'
-        ])
+      'praktikumId', 'nama', 'labId', 'asistenUids',
+      'praktikanUids', 'aktif', 'createdAt', 'updatedAt'
+      ])
         && request.resource.data.keys().hasOnly([
-          'praktikumId', 'nama', 'labId', 'asistenUids',
-          'praktikanUids', 'aktif', 'createdAt', 'updatedAt'
-        ])
+      'praktikumId', 'nama', 'labId', 'asistenUids',
+      'praktikanUids', 'aktif', 'createdAt', 'updatedAt'
+      ])
         && request.resource.data.praktikumId is string
         && aslabOwnsPraktikum(request.resource.data.praktikumId)
         && request.resource.data.nama is string
@@ -454,8 +471,8 @@ service cloud.firestore {
 
       allow update: if aslabOwnsClass(kelasId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'nama', 'labId', 'asistenUids', 'praktikanUids', 'aktif', 'updatedAt'
-        ])
+      'nama', 'labId', 'asistenUids', 'praktikanUids', 'aktif', 'updatedAt'
+      ])
         && request.resource.data.praktikumId == resource.data.praktikumId
         && request.resource.data.nama is string
         && request.resource.data.labId is string
@@ -502,20 +519,20 @@ service cloud.firestore {
       allow read: if aslabOwnsClass(resource.data.kelasId)
         || asprakOwnsClass(resource.data.kelasId)
         || (
-          isPraktikan()
-          && activeParticipant(resource.data.kelasId, request.auth.uid)
-        );
+      isPraktikan()
+        && activeParticipant(resource.data.kelasId, request.auth.uid)
+      );
 
       allow create: if aslabOwnsClass(request.resource.data.kelasId)
         && request.resource.data.keys().hasAll([
-          'kelasId', 'pertemuanKe', 'tanggal',
-          'jamMulai', 'jamSelesai', 'lokasi', 'aktif'
-        ])
+      'kelasId', 'pertemuanKe', 'tanggal',
+      'jamMulai', 'jamSelesai', 'lokasi', 'aktif'
+      ])
         && request.resource.data.keys().hasOnly([
-          'kelasId', 'pertemuanKe', 'tanggal',
-          'jamMulai', 'jamSelesai', 'lokasi', 'aktif',
-          'mulaiAt', 'selesaiAt'
-        ])
+      'kelasId', 'pertemuanKe', 'tanggal',
+      'jamMulai', 'jamSelesai', 'lokasi', 'aktif',
+      'mulaiAt', 'selesaiAt'
+      ])
         && request.resource.data.pertemuanKe is int
         && request.resource.data.pertemuanKe >= 1
         && request.resource.data.tanggal is string
@@ -524,48 +541,48 @@ service cloud.firestore {
         && request.resource.data.lokasi is string
         && request.resource.data.aktif is bool
         && (
-          (
-            !('mulaiAt' in request.resource.data)
-            && !('selesaiAt' in request.resource.data)
-          )
-          || (
-            request.resource.data.get('mulaiAt', null) is timestamp
-            && request.resource.data.get('selesaiAt', null) is timestamp
-            && request.resource.data.mulaiAt < request.resource.data.selesaiAt
-          )
-        );
+      (
+      !('mulaiAt' in request.resource.data)
+        && !('selesaiAt' in request.resource.data)
+      )
+        || (
+      request.resource.data.get('mulaiAt', null) is timestamp
+        && request.resource.data.get('selesaiAt', null) is timestamp
+        && request.resource.data.mulaiAt < request.resource.data.selesaiAt
+      )
+      );
 
       allow update: if (
-          aslabOwnsClass(resource.data.kelasId)
-          && request.resource.data.kelasId == resource.data.kelasId
-          && jadwalBelumDimulai(resource.data)
-          && jadwalBelumDimulai(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'pertemuanKe', 'tanggal', 'jamMulai',
-            'jamSelesai', 'lokasi', 'aktif', 'mulaiAt', 'selesaiAt'
-          ])
-          && request.resource.data.pertemuanKe is int
-          && request.resource.data.pertemuanKe >= 1
-          && request.resource.data.tanggal is string
-          && request.resource.data.jamMulai is string
-          && request.resource.data.jamSelesai is string
-          && request.resource.data.lokasi is string
-          && request.resource.data.aktif is bool
-        )
+      aslabOwnsClass(resource.data.kelasId)
+        && request.resource.data.kelasId == resource.data.kelasId
+        && jadwalBelumDimulai(resource.data)
+        && jadwalBelumDimulai(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      'pertemuanKe', 'tanggal', 'jamMulai',
+      'jamSelesai', 'lokasi', 'aktif', 'mulaiAt', 'selesaiAt'
+      ])
+        && request.resource.data.pertemuanKe is int
+        && request.resource.data.pertemuanKe >= 1
+        && request.resource.data.tanggal is string
+        && request.resource.data.jamMulai is string
+        && request.resource.data.jamSelesai is string
+        && request.resource.data.lokasi is string
+        && request.resource.data.aktif is bool
+      )
         || (
-          asprakOwnsClass(resource.data.kelasId)
-          && request.resource.data.kelasId == resource.data.kelasId
-          && jadwalBelumDimulai(resource.data)
-          && jadwalBelumDimulai(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'tanggal', 'jamMulai', 'jamSelesai', 'lokasi',
-            'mulaiAt', 'selesaiAt'
-          ])
-          && request.resource.data.tanggal is string
-          && request.resource.data.jamMulai is string
-          && request.resource.data.jamSelesai is string
-          && request.resource.data.lokasi is string
-        );
+      asprakOwnsClass(resource.data.kelasId)
+        && request.resource.data.kelasId == resource.data.kelasId
+        && jadwalBelumDimulai(resource.data)
+        && jadwalBelumDimulai(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      'tanggal', 'jamMulai', 'jamSelesai', 'lokasi',
+      'mulaiAt', 'selesaiAt'
+      ])
+        && request.resource.data.tanggal is string
+        && request.resource.data.jamMulai is string
+        && request.resource.data.jamSelesai is string
+        && request.resource.data.lokasi is string
+      );
 
       allow delete: if false;
     }
@@ -574,22 +591,22 @@ service cloud.firestore {
       allow read: if aslabOwnsClass(resource.data.kelasId)
         || asprakOwnsClass(resource.data.kelasId)
         || (
-          isPraktikan()
-          && activeParticipant(resource.data.kelasId, request.auth.uid)
-        );
+      isPraktikan()
+        && activeParticipant(resource.data.kelasId, request.auth.uid)
+      );
 
       allow create: if aslabOwnsClass(request.resource.data.kelasId)
         && kelasMemilikiLaboratoriumAktif(request.resource.data.kelasId)
         && request.resource.data.keys().hasAll([
-          'jadwalId', 'kelasId', 'status', 'catatan', 'openedAt', 'closedAt'
-        ])
+      'jadwalId', 'kelasId', 'status', 'catatan', 'openedAt', 'closedAt'
+      ])
         && request.resource.data.keys().hasOnly([
-          'jadwalId', 'kelasId', 'praktikumId', 'praktikum',
-          'pertemuanKe', 'kelas', 'lab', 'lokasi', 'tanggal',
-          'jamMulai', 'jamSelesai', 'mulaiAt', 'selesaiAt',
-          'status', 'catatan', 'openedAt', 'closedAt',
-          'dibukaPada', 'terlewat', 'aktif'
-        ])
+      'jadwalId', 'kelasId', 'praktikumId', 'praktikum',
+      'pertemuanKe', 'kelas', 'lab', 'lokasi', 'tanggal',
+      'jamMulai', 'jamSelesai', 'mulaiAt', 'selesaiAt',
+      'status', 'catatan', 'openedAt', 'closedAt',
+      'dibukaPada', 'terlewat', 'aktif'
+      ])
         && request.resource.data.status == 'belum_dibuka'
         && request.resource.data.catatan is string
         && request.resource.data.openedAt == null
@@ -598,35 +615,35 @@ service cloud.firestore {
         && request.resource.data.get('terlewat', false) == false
         && request.resource.data.get('aktif', true) == true
         && (
-          (
-            !('mulaiAt' in request.resource.data)
-            && !('selesaiAt' in request.resource.data)
-          )
-          || (
-            request.resource.data.get('mulaiAt', null) is timestamp
-            && request.resource.data.get('selesaiAt', null) is timestamp
-            && request.resource.data.mulaiAt < request.resource.data.selesaiAt
-          )
-        );
+      (
+      !('mulaiAt' in request.resource.data)
+        && !('selesaiAt' in request.resource.data)
+      )
+        || (
+      request.resource.data.get('mulaiAt', null) is timestamp
+        && request.resource.data.get('selesaiAt', null) is timestamp
+        && request.resource.data.mulaiAt < request.resource.data.selesaiAt
+      )
+      );
 
       allow update: if (
-        asprakOwnsClass(resource.data.kelasId)
+      asprakOwnsClass(resource.data.kelasId)
         && request.resource.data.kelasId == resource.data.kelasId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'catatan', 'openedAt', 'closedAt', 'dibukaPada'
-        ])
+      'status', 'catatan', 'openedAt', 'closedAt', 'dibukaPada'
+      ])
         && request.resource.data.catatan is string
         && (
-          validSessionStateTransition(sesiId)
-          || (
-            sessionStateUnchanged()
-            && resource.data.status != 'ditutup'
-            && request.resource.data.diff(resource.data)
-              .affectedKeys().hasOnly(['catatan'])
-          )
-        )
+      validSessionStateTransition(sesiId)
+        || (
+      sessionStateUnchanged()
+        && resource.data.status != 'ditutup'
+        && request.resource.data.diff(resource.data)
+      .affectedKeys().hasOnly(['catatan'])
+      )
+      )
       ) || (
-        aslabOwnsClass(resource.data.kelasId)
+      aslabOwnsClass(resource.data.kelasId)
         && request.resource.data.kelasId == resource.data.kelasId
         && validSessionArchive()
       );
@@ -639,17 +656,17 @@ service cloud.firestore {
           || aslabOwnsClass(get(sessionPath(sesiId)).data.kelasId);
 
         allow create: if request.resource.data.keys().hasAll([
-            'userId', 'recordedAt', 'kode',
-            'labId', 'lat', 'lng', 'akurasi', 'mocked'
-          ])
+        'userId', 'recordedAt', 'kode',
+        'labId', 'lat', 'lng', 'akurasi', 'mocked'
+        ])
           && request.resource.data.keys().hasOnly([
-            'userId', 'recordedAt', 'kode',
-            'labId', 'lat', 'lng', 'akurasi', 'mocked'
-          ])
+        'userId', 'recordedAt', 'kode',
+        'labId', 'lat', 'lng', 'akurasi', 'mocked'
+        ])
           && request.resource.data.userId == uid
           && request.resource.data.recordedAt == request.time
           && request.resource.data.kode is string
-          && request.resource.data.kode.matches('^[0-9]{4}$')
+            && request.resource.data.kode.matches('^[0-9]{4}$')
           && validPresensiDenganLokasi(sesiId, uid);
       }
 
@@ -660,12 +677,12 @@ service cloud.firestore {
         allow create: if isPraktikan()
           && request.auth.uid == uid
           && request.resource.data.keys().hasAll([
-            'userId', 'alasan', 'statusKlasifikasi', 'status', 'createdAt'
-          ])
+        'userId', 'alasan', 'statusKlasifikasi', 'status', 'createdAt'
+        ])
           && request.resource.data.keys().hasOnly([
-            'userId', 'alasan', 'kategoriAI', 'statusKlasifikasi',
-            'status', 'createdAt'
-          ])
+        'userId', 'alasan', 'kategoriAI', 'statusKlasifikasi',
+        'status', 'createdAt'
+        ])
           && request.resource.data.userId == uid
           && request.resource.data.alasan is string
           && request.resource.data.alasan.size() >= 10
@@ -682,15 +699,15 @@ service cloud.firestore {
         allow update: if asprakOwnsClass(get(sessionPath(sesiId)).data.kelasId)
           && resource.data.status == 'menunggu'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'reviewedBy', 'reviewedAt'
-          ])
+        'status', 'reviewedBy', 'reviewedAt'
+        ])
           && request.resource.data.status in ['diterima', 'ditolak']
           && request.resource.data.reviewedBy == request.auth.uid
           && request.resource.data.reviewedAt == request.time
           && (
-            request.resource.data.status != 'diterima'
-            || !exists(attendancePath(sesiId, uid))
-          );
+        request.resource.data.status != 'diterima'
+          || !exists(attendancePath(sesiId, uid))
+        );
 
         allow delete: if false;
       }
@@ -721,8 +738,8 @@ service cloud.firestore {
         && existsAfter(sessionPath(request.resource.data.sesiId))
         && get(sessionPath(request.resource.data.sesiId)).data.status == 'belum_dibuka'
         && asprakOwnsClass(
-          get(sessionPath(request.resource.data.sesiId)).data.kelasId
-        )
+      get(sessionPath(request.resource.data.sesiId)).data.kelasId
+      )
         && getAfter(sessionPath(request.resource.data.sesiId)).data.status == 'dibuka'
         && getAfter(sessionPath(request.resource.data.sesiId)).data.dibukaPada == request.time;
 
@@ -737,6 +754,41 @@ service cloud.firestore {
         && getAfter(sessionPath(resource.data.sesiId)).data.closedAt == request.time;
     }
 
+    match /kunciSesiLaboratorium/{laboratoriumId} {
+      allow get, list: if false;
+
+      allow create: if isAsprak()
+        && !exists(labSessionLockPath(laboratoriumId))
+        && request.resource.data.keys().hasAll(['sesiId', 'dibukaPada'])
+        && request.resource.data.keys().hasOnly(['sesiId', 'dibukaPada'])
+        && request.resource.data.sesiId is string
+        && request.resource.data.sesiId.size() > 0
+        && request.resource.data.dibukaPada == request.time
+        && exists(sessionPath(request.resource.data.sesiId))
+        && get(sessionPath(request.resource.data.sesiId)).data.status == 'belum_dibuka'
+        && asprakOwnsClass(
+      get(sessionPath(request.resource.data.sesiId)).data.kelasId
+      )
+        && get(
+      classPath(get(sessionPath(request.resource.data.sesiId)).data.kelasId)
+      ).data.get('labId', '') == laboratoriumId
+        && getAfter(sessionPath(request.resource.data.sesiId)).data.status == 'dibuka'
+        && getAfter(sessionPath(request.resource.data.sesiId)).data.dibukaPada == request.time;
+
+      allow update: if false;
+
+      allow delete: if isAsprak()
+        && resource.data.sesiId is string
+        && get(sessionPath(resource.data.sesiId)).data.status == 'dibuka'
+        && get(sessionPath(resource.data.sesiId)).data.dibukaPada == resource.data.dibukaPada
+        && asprakOwnsClass(get(sessionPath(resource.data.sesiId)).data.kelasId)
+        && get(
+      classPath(get(sessionPath(resource.data.sesiId)).data.kelasId)
+      ).data.get('labId', '') == laboratoriumId
+        && getAfter(sessionPath(resource.data.sesiId)).data.status == 'ditutup'
+        && getAfter(sessionPath(resource.data.sesiId)).data.closedAt == request.time;
+    }
+
     match /kodePresensi/{sesiId} {
       allow read: if asprakOwnsClass(get(sessionPath(sesiId)).data.kelasId);
 
@@ -746,7 +798,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['kode', 'updatedAt'])
         && request.resource.data.keys().hasOnly(['kode', 'updatedAt'])
         && request.resource.data.kode is string
-        && request.resource.data.kode.matches('^[0-9]{4}$')
+          && request.resource.data.kode.matches('^[0-9]{4}$')
         && request.resource.data.updatedAt == request.time;
 
       allow delete: if false;
@@ -760,20 +812,21 @@ service cloud.firestore {
 
       allow update: if isAslab()
         && validLaboratorium(request.resource.data)
+        && !exists(labSessionLockPath(laboratoriumId))
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'deskripsi', 'lat', 'lng', 'cosLat', 'radiusMeter', 'updatedAt'
-        ]);
+      'deskripsi', 'lat', 'lng', 'cosLat', 'radiusMeter', 'updatedAt'
+      ]);
 
       allow delete: if false;
     }
 
     match /tagihan/{tagihanId} {
       allow read: if (
-          isPraktikan()
-          && resource.data.userId == request.auth.uid
-        )
+      isPraktikan()
+        && resource.data.userId == request.auth.uid
+      )
         || aslabOwnsPraktikum(resource.data.praktikumId);
 
       allow create, update, delete: if false;
@@ -781,16 +834,16 @@ service cloud.firestore {
 
     match /pembayaran/{orderId} {
       allow read: if (
-          isPraktikan()
-          && resource.data.userId == request.auth.uid
-        )
+      isPraktikan()
+        && resource.data.userId == request.auth.uid
+      )
         || (
-          isAslab()
-          && resource.data.tagihanId is string
-          && aslabOwnsPraktikum(
-            get(tagihanPath(resource.data.tagihanId)).data.praktikumId
-          )
-        );
+      isAslab()
+        && resource.data.tagihanId is string
+        && aslabOwnsPraktikum(
+      get(tagihanPath(resource.data.tagihanId)).data.praktikumId
+      )
+      );
 
       allow create, update, delete: if false;
     }
