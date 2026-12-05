@@ -17,9 +17,13 @@ import {
   addDocument,
   firestoreRefs,
   listenCollection,
+  readDocument,
   serverTimestamp,
   updateDocument,
 } from '../firebase/firestore';
+import { ambilSemuaKelasDalamLingkupAslab } from './pesertaService';
+import { validasiPerubahanPenugasanAsprak } from './validasiPenugasanAsprak';
+import { pastikanTidakAdaSesiDibuka } from './validasiSesiAktif';
 
 /**
  * Mengambil seluruh kelas berdasarkan praktikumId.
@@ -98,6 +102,26 @@ export async function ubahKelas(
     asistenUids: string[];
   },
 ) {
+  const kelasSaatIni = await readDocument(firestoreRefs.kelasDoc(kelasId));
+  if (!kelasSaatIni) {
+    throw new Error('Kelas tidak ditemukan.');
+  }
+
+  if (data.labId !== kelasSaatIni.labId) {
+    await pastikanTidakAdaSesiDibuka(
+      kelasId,
+      'Laboratorium kelas tidak dapat diubah selama ada sesi yang sedang dibuka.',
+    );
+  }
+
+  const kelasTerkait = await ambilSemuaKelasDalamLingkupAslab({
+    ...kelasSaatIni,
+    id: kelasId,
+  });
+  await validasiPerubahanPenugasanAsprak(kelasTerkait, [
+    { kelasId, asistenUids: data.asistenUids },
+  ]);
+
   return updateDocument(
     firestoreRefs.kelasDoc(kelasId),
     {
@@ -117,6 +141,13 @@ export async function ubahStatusKelas(
   kelasId: string,
   aktif: boolean,
 ) {
+  if (!aktif) {
+    await pastikanTidakAdaSesiDibuka(
+      kelasId,
+      'Kelas tidak dapat dinonaktifkan selama memiliki sesi yang sedang dibuka.',
+    );
+  }
+
   return updateDocument(
     firestoreRefs.kelasDoc(kelasId),
     {

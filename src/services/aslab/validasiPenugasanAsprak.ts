@@ -12,6 +12,7 @@ import {
   ValidasiError,
   validasiPenugasanAsprak,
 } from "../validasi/jadwal";
+import { pastikanTidakAdaSesiDibuka } from "./validasiSesiAktif";
 
 type PerubahanPenugasanAsprak = {
   kelasId: string;
@@ -78,12 +79,18 @@ export async function validasiPerubahanPenugasanAsprak(
   );
   const asprakBaru = new Set<string>();
   const praktikumBaru = new Set<string>();
+  const kelasDenganAsprakDilepas: string[] = [];
 
   for (const item of perubahan) {
     const kelas = kelasPerId.get(item.kelasId);
     if (!kelas) continue;
 
     const asistenLama = kelasAsistenLama.get(item.kelasId) ?? new Set();
+    const asistenBaruSet = new Set(item.asistenUids);
+    if ([...asistenLama].some((uid) => !asistenBaruSet.has(uid))) {
+      kelasDenganAsprakDilepas.push(item.kelasId);
+    }
+
     const tambahan = item.asistenUids.filter(
       (uid) => !asistenLama.has(uid),
     );
@@ -97,6 +104,13 @@ export async function validasiPerubahanPenugasanAsprak(
       praktikumBaru.add(kelas.praktikumId);
     }
     tambahan.forEach((uid) => asprakBaru.add(uid));
+  }
+
+  if (kelasDenganAsprakDilepas.length > 0) {
+    await pastikanTidakAdaSesiDibuka(
+      kelasDenganAsprakDilepas,
+      "Asprak tidak dapat dilepas selama kelas memiliki sesi yang sedang dibuka.",
+    );
   }
 
   if (asprakBaru.size === 0) return;
