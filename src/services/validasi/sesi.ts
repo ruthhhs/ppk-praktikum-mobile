@@ -35,6 +35,11 @@ export type StatusJendelaSesi = {
   waktuSelesai: Date | null;
 };
 
+export type StatusJadwalSesi = Pick<
+  StatusJendelaSesi,
+  "bisaDibuka" | "alasan"
+>;
+
 function waktuJadwalJakarta(tanggal: string, jam: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(jam)) {
     return null;
@@ -160,14 +165,20 @@ export function statusJendelaSesi(
       waktuSelesai: null,
     };
   }
-  const { mulai, selesai } = rentang;
-  const batasAwalBuka =
-    mulai.getTime() - BATAS_JADWAL.toleransiBukaSebelumMulaiMenit * 60_000;
-
-  if (now.getTime() < batasAwalBuka) {
+  if (Number.isNaN(now.getTime())) {
     return {
       bisaDibuka: false,
-      alasan: `Sesi hanya dapat dibuka mulai ${BATAS_JADWAL.toleransiBukaSebelumMulaiMenit} menit sebelum jadwal.`,
+      alasan: "Waktu saat ini tidak valid.",
+      waktuMulai: rentang.mulai,
+      waktuSelesai: rentang.selesai,
+    };
+  }
+
+  const { mulai, selesai } = rentang;
+  if (now.getTime() < mulai.getTime()) {
+    return {
+      bisaDibuka: false,
+      alasan: "Sesi belum dapat dibuka sebelum waktu mulai jadwal.",
       waktuMulai: mulai,
       waktuSelesai: selesai,
     };
@@ -188,4 +199,12 @@ export function statusJendelaSesi(
     waktuMulai: mulai,
     waktuSelesai: selesai,
   };
+}
+
+export function statusJadwalSesi(
+  sesi: InputJendelaSesi,
+  now: Date = new Date(),
+): StatusJadwalSesi {
+  const { bisaDibuka, alasan } = statusJendelaSesi(sesi, now);
+  return { bisaDibuka, alasan };
 }
