@@ -19,6 +19,7 @@ import {
   firestoreRefs,
   nonaktifkanPeserta,
   pantauPesertaKelas,
+  pindahkanPeserta,
   readCollection,
   readDocument,
   serverTimestamp,
@@ -29,6 +30,75 @@ import {
 import type {
   FirestoreListenerError,
 } from '../firebase/firestore';
+import {
+  type KelasUntukValidasiJadwal,
+  validasiSatuKelasPerPraktikum,
+} from '../validasi/jadwal';
+import { validasiPerubahanPenugasanAsprak } from './validasiPenugasanAsprak';
+
+async function ambilKonteksValidasiPeserta(kelasId: string): Promise<{
+  praktikumId: string;
+  kelasAktif: KelasUntukValidasiJadwal[];
+}> {
+  const kelasTarget = await readDocument(firestoreRefs.kelasDoc(kelasId));
+  if (!kelasTarget) {
+    throw new Error('Kelas tujuan tidak ditemukan.');
+  }
+  if (!kelasTarget.aktif) {
+    throw new Error('Praktikan hanya dapat ditambahkan ke kelas aktif.');
+  }
+
+  const praktikum = await readDocument(
+    firestoreRefs.praktikumDoc(kelasTarget.praktikumId),
+  );
+  if (!praktikum?.aktif) {
+    throw new Error('Praktikan hanya dapat ditambahkan ke praktikum aktif.');
+  }
+
+  const kelasPraktikum = await readCollection(
+    query(
+      firestoreRefs.kelas(),
+      where('praktikumId', '==', kelasTarget.praktikumId),
+    ),
+  );
+  const semuaKelas = kelasPraktikum.some((item) => item.id === kelasId)
+    ? kelasPraktikum
+    : [...kelasPraktikum, { ...kelasTarget, id: kelasId }];
+  const kelasAktif = await Promise.all(
+    semuaKelas
+      .filter((kelas) => kelas.aktif)
+      .map(async (kelas): Promise<KelasUntukValidasiJadwal> => {
+        const peserta = await readCollection(
+          firestoreRefs.peserta(kelas.id),
+        );
+        return {
+          id: kelas.id,
+          praktikumId: kelas.praktikumId,
+          labId: kelas.labId,
+          asistenUids: kelas.asistenUids ?? [],
+          praktikanUidsAktif: peserta
+            .filter((item) => item.aktif)
+            .map((item) => item.uid),
+          aktif: kelas.aktif,
+        };
+      }),
+  );
+
+  return { praktikumId: kelasTarget.praktikumId, kelasAktif };
+}
+
+async function ambilAkunPraktikan(uid: string): Promise<UserProfile> {
+  if (!uid.trim()) {
+    throw new Error('UID praktikan tidak valid.');
+  }
+
+  const akun = await readDocument(firestoreRefs.user(uid));
+  if (!akun || akun.role !== 'praktikan') {
+    throw new Error('Akun yang dipilih bukan akun Praktikan yang valid.');
+  }
+
+  return akun;
+}
 
 /**
  * Memantau daftar peserta pada suatu kelas.
@@ -102,7 +172,24 @@ export async function tambahBanyakPraktikan(
   kelasId: string,
   praktikan: UserProfile[],
 ): Promise<void> {
-  for (const user of praktikan) {
+  if (praktikan.length === 0) return;
+
+  const uids = praktikan.map((user) => user.uid);
+  if (new Set(uids).size !== uids.length) {
+    throw new Error('Daftar praktikan tidak boleh berisi duplikat.');
+  }
+
+  const [konteks, akunPraktikan] = await Promise.all([
+    ambilKonteksValidasiPeserta(kelasId),
+    Promise.all(uids.map((uid) => ambilAkunPraktikan(uid))),
+  ]);
+  validasiSatuKelasPerPraktikum({
+    praktikumId: konteks.praktikumId,
+    praktikanUids: uids,
+    kelasAktif: konteks.kelasAktif,
+  });
+
+  for (const user of akunPraktikan) {
     await tambahPeserta(
       kelasId,
       user.uid,
@@ -136,12 +223,39 @@ export async function pindahkanPraktikan(
     throw new Error('Kelas tujuan sama dengan kelas asal.');
   }
 
-  await nonaktifkanPeserta(kelasAsalId, peserta.uid);
+  const [kelasAsal, keanggotaanAsal, konteksTujuan, akun] = await Promise.all([
+    readDocument(firestoreRefs.kelasDoc(kelasAsalId)),
+    readDocument(firestoreRefs.pesertaDoc(kelasAsalId, peserta.uid)),
+    ambilKonteksValidasiPeserta(kelasTujuanId),
+    ambilAkunPraktikan(peserta.uid),
+  ]);
+  if (!kelasAsal) {
+    throw new Error('Kelas asal tidak ditemukan.');
+  }
+  if (
+    !keanggotaanAsal ||
+    !keanggotaanAsal.aktif ||
+    keanggotaanAsal.uid !== peserta.uid
+  ) {
+    throw new Error('Praktikan tidak terdaftar aktif di kelas asal.');
+  }
+  if (kelasAsal.praktikumId !== konteksTujuan.praktikumId) {
+    throw new Error('Pindah kelas hanya dapat dilakukan dalam praktikum yang sama.');
+  }
 
-  await tambahPeserta(
+  validasiSatuKelasPerPraktikum({
+    praktikumId: konteksTujuan.praktikumId,
+    praktikanUids: [akun.uid],
+    kelasAktif: konteksTujuan.kelasAktif,
+    kecualikanKelasId: kelasAsalId,
+  });
+
+  await pindahkanPeserta(
+    kelasAsalId,
     kelasTujuanId,
-    peserta.uid,
-    peserta.nama,
+    akun.uid,
+    keanggotaanAsal.nama || peserta.nama,
+    akun.nim,
   );
 }
 
@@ -152,6 +266,24 @@ export async function simpanAsprakKelas(
   kelasId: string,
   asistenUids: string[],
 ): Promise<void> {
+  const kelasTarget = await readDocument(firestoreRefs.kelasDoc(kelasId));
+  if (!kelasTarget) {
+    throw new Error('Kelas tidak ditemukan.');
+  }
+  const kelasPraktikum = await readCollection(
+    query(
+      firestoreRefs.kelas(),
+      where('praktikumId', '==', kelasTarget.praktikumId),
+    ),
+  );
+  const kelasTerkait = kelasPraktikum.some((kelas) => kelas.id === kelasId)
+    ? kelasPraktikum
+    : [...kelasPraktikum, { ...kelasTarget, id: kelasId }];
+
+  await validasiPerubahanPenugasanAsprak(kelasTerkait, [
+    { kelasId, asistenUids },
+  ]);
+
   return updateDocument(
     firestoreRefs.kelasDoc(kelasId),
     {

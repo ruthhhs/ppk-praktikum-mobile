@@ -282,17 +282,56 @@ export async function tambahPeserta(
   nama = "",
   nim?: string,
 ): Promise<void> {
+  const pesertaRef = firestoreRefs.pesertaDoc(kelasId, uid);
+  const pesertaSaatIni = await getDoc(pesertaRef);
   const batch = writeBatch(rnDb);
 
-  batch.set(firestoreRefs.pesertaDoc(kelasId, uid), {
-    uid,
-    nama,
-    ...(nim ? { nim } : {}),
-    aktif: true,
-    joinedAt: serverTimestamp(),
-  });
+  if (pesertaSaatIni.exists()) {
+    batch.update(pesertaRef, { aktif: true });
+  } else {
+    batch.set(pesertaRef, {
+      uid,
+      nama,
+      ...(nim ? { nim } : {}),
+      aktif: true,
+      joinedAt: serverTimestamp(),
+    });
+  }
 
   batch.update(firestoreRefs.kelasDoc(kelasId), {
+    praktikanUids: arrayUnion(uid),
+    updatedAt: serverTimestamp(),
+  });
+
+  await batch.commit();
+}
+
+export async function pindahkanPeserta(
+  kelasAsalId: string,
+  kelasTujuanId: string,
+  uid: string,
+  nama: string,
+  nim?: string,
+): Promise<void> {
+  const pesertaTujuanRef = firestoreRefs.pesertaDoc(kelasTujuanId, uid);
+  const pesertaTujuan = await getDoc(pesertaTujuanRef);
+  const batch = writeBatch(rnDb);
+
+  batch.update(firestoreRefs.pesertaDoc(kelasAsalId, uid), {
+    aktif: false,
+  });
+  if (pesertaTujuan.exists()) {
+    batch.update(pesertaTujuanRef, { aktif: true });
+  } else {
+    batch.set(pesertaTujuanRef, {
+      uid,
+      nama,
+      ...(nim ? { nim } : {}),
+      aktif: true,
+      joinedAt: serverTimestamp(),
+    });
+  }
+  batch.update(firestoreRefs.kelasDoc(kelasTujuanId), {
     praktikanUids: arrayUnion(uid),
     updatedAt: serverTimestamp(),
   });

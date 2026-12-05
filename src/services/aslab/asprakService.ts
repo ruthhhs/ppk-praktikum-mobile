@@ -10,6 +10,7 @@ import {
   serverTimestamp,
   updateDocument,
 } from "@/services/firebase/firestore";
+import { validasiPerubahanPenugasanAsprak } from "./validasiPenugasanAsprak";
 
 import type { WithId } from "@/services/firebase/firestore";
 
@@ -109,6 +110,13 @@ export async function simpanPenugasanAsprak(
   asprakUid: string,
   kelasIdsTerpilih: string[],
 ): Promise<void> {
+  if (!asprakUid.trim()) {
+    throw new Error("Akun Asprak tidak valid.");
+  }
+  if (new Set(kelasIdsTerpilih).size !== kelasIdsTerpilih.length) {
+    throw new Error("Daftar kelas penugasan tidak boleh berisi duplikat.");
+  }
+
   const daftarKelas = await ambilKelasKelolaanAslab(aslabUid);
 
   const idKelasKelolaan = new Set(daftarKelas.map((kelas) => kelas.id));
@@ -126,21 +134,30 @@ export async function simpanPenugasanAsprak(
 
   const kelasTerpilih = new Set(kelasIdsTerpilih);
 
-  const perubahan = daftarKelas.filter((kelas) => {
+  const perubahan = daftarKelas.flatMap((kelas) => {
     const sudahDitugaskan = (kelas.asistenUids ?? []).includes(asprakUid);
     const harusDitugaskan = kelasTerpilih.has(kelas.id);
 
-    return sudahDitugaskan !== harusDitugaskan;
+    if (sudahDitugaskan === harusDitugaskan) return [];
+
+    const asistenLama = kelas.asistenUids ?? [];
+    const asistenBaru = harusDitugaskan
+      ? [...new Set([...asistenLama, asprakUid])]
+      : asistenLama.filter((uid) => uid !== asprakUid);
+
+    return [{ kelas, asistenBaru }];
   });
 
+  await validasiPerubahanPenugasanAsprak(
+    daftarKelas,
+    perubahan.map(({ kelas, asistenBaru }) => ({
+      kelasId: kelas.id,
+      asistenUids: asistenBaru,
+    })),
+  );
+
   await Promise.all(
-    perubahan.map((kelas) => {
-      const asistenLama = kelas.asistenUids ?? [];
-
-      const asistenBaru = kelasTerpilih.has(kelas.id)
-        ? [...new Set([...asistenLama, asprakUid])]
-        : asistenLama.filter((uid) => uid !== asprakUid);
-
+    perubahan.map(({ kelas, asistenBaru }) => {
       return updateDocument(firestoreRefs.kelasDoc(kelas.id), {
         asistenUids: asistenBaru,
         updatedAt: serverTimestamp(),
