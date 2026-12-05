@@ -28,6 +28,7 @@ export interface UseLokasiResult {
 }
 
 export interface LaboratoriumDoc {
+  praktikumId?: string;
   nama: string;
   deskripsi: string;
   lat: number;

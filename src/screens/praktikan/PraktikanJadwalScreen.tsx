@@ -43,6 +43,7 @@ import {
   isNativeFirebaseConfigured,
 } from '@/services/firebase';
 import { pantauNotifikasi } from '@/services/firebase/firestore';
+import { periksaBentrokJadwal } from '@/services/validasi/sesi';
 
 export type { Praktikum, Presensi, Role, Sesi, SesiStatus, User };
 
@@ -253,6 +254,21 @@ export default function PraktikanJadwalScreen() {
       );
   }, [sesi]);
 
+  const sesiBentrokIds = useMemo(() => {
+    const hasil = new Set<string>();
+    for (let i = 0; i < daftarSesiAktif.length; i += 1) {
+      for (let j = i + 1; j < daftarSesiAktif.length; j += 1) {
+        const pertama = daftarSesiAktif[i];
+        const kedua = daftarSesiAktif[j];
+        if (periksaBentrokJadwal(pertama, kedua) === 'bentrok') {
+          hasil.add(pertama.id);
+          hasil.add(kedua.id);
+        }
+      }
+    }
+    return hasil;
+  }, [daftarSesiAktif]);
+
   const daftarSesiTerfilter = useMemo(() => {
     const hasil = sesi.filter((item) => item.status === filterAktif);
     return [...hasil].sort((a, b) => {
@@ -452,6 +468,7 @@ export default function PraktikanJadwalScreen() {
                   <SesiAktifCard
                     key={sesiAktif.id}
                     sesi={sesiAktif}
+                    bentrok={sesiBentrokIds.has(sesiAktif.id)}
                     namaPraktikum={namaPraktikum}
                     onPress={() => bukaDetailSesi(sesiAktif.id)}
                     statTambahan={{ label: 'Status', nilai: nilaiStatStatus }}
