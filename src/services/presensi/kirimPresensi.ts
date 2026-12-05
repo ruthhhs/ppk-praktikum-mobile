@@ -1,6 +1,9 @@
 import { getDocFromServer } from '@react-native-firebase/firestore';
 import type { Koordinat, LaboratoriumDenganId } from '@/data/lokasi';
-import { hitungDenda } from '@/services/backend';
+import {
+  hitungDenda,
+  verifikasiKodePresensi,
+} from '@/services/backend';
 import {
   auth,
   isFirebaseConfigured,
@@ -34,7 +37,8 @@ export type AlasanGagalKirimPresensi =
   | 'akurasi_buruk'
   | 'lab_tidak_aktif'
   | 'di_luar_radius'
-  | 'gagal_jaringan';
+  | 'gagal_jaringan'
+  | 'percobaan_dibatasi';
 
 export interface LokasiPresensiInput extends Koordinat {
   labId?: string;
@@ -344,6 +348,31 @@ export async function kirimPresensi(
       pesan: `Posisimu berada di luar radius laboratorium (${formatMeterBulat(jarakMeter)} dari batas ${labAktif.radiusMeter} m).`,
       jarakMeter,
       radiusMeter: labAktif.radiusMeter,
+    };
+  }
+
+  try {
+    const hasilVerifikasi = await verifikasiKodePresensi(
+      targetSesiId,
+      kodeBersih,
+    );
+
+    if (!hasilVerifikasi.ok) {
+      return {
+        ok: false,
+        reason: hasilVerifikasi.reason === 'dibatasi'
+          ? 'percobaan_dibatasi'
+          : 'kode_salah',
+        pesan: hasilVerifikasi.pesan,
+      };
+    }
+  } catch (err) {
+    const pesan = (err as { message?: string })?.message;
+
+    return {
+      ok: false,
+      reason: 'gagal_jaringan',
+      pesan: pesan || 'Gagal memeriksa kode presensi. Coba lagi.',
     };
   }
 
