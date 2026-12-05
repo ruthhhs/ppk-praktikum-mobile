@@ -269,7 +269,9 @@ export default function DetailKelasScreen({
 
       Alert.alert(
         'Gagal',
-        'Sebagian atau seluruh praktikan gagal ditambahkan. Periksa kembali data kelas.',
+        err instanceof Error
+          ? err.message
+          : 'Praktikan gagal ditambahkan. Periksa kembali data kelas.',
       );
     } finally {
       setMenyimpan(false);
@@ -390,7 +392,9 @@ export default function DetailKelasScreen({
 
               Alert.alert(
                 'Gagal',
-                'Praktikan gagal dipindahkan. Periksa kembali kelas tujuan.',
+                err instanceof Error
+                  ? err.message
+                  : 'Praktikan gagal dipindahkan. Periksa kembali kelas tujuan.',
               );
             } finally {
               setMenyimpan(false);
@@ -437,7 +441,9 @@ export default function DetailKelasScreen({
 
       Alert.alert(
         'Gagal',
-        'Penugasan Asprak gagal diperbarui.',
+        err instanceof Error
+          ? err.message
+          : 'Penugasan Asprak gagal diperbarui.',
       );
     } finally {
       setMenyimpan(false);

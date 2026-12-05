@@ -87,6 +87,15 @@ function getFirestoreErrorCode(error: unknown) {
     : "unknown";
 }
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+
+  const code = getFirestoreErrorCode(error);
+  return code === "unknown" ? "Terjadi kesalahan yang tidak diketahui." : code;
+}
+
 type RawSesiItem = SesiDoc & {
   id: string;
   aktif?: boolean; // false = sesi diarsipkan (pengganti hapus, Rules melarang delete)
@@ -818,6 +827,7 @@ export function AsistenWorkflowStoreProvider({
 
       return { success: true, message: "Sesi berhasil dibuka." };
     } catch (error) {
+      console.error("[ERROR BUKA SESI]", error);
       return {
         success: false,
         message:
@@ -825,7 +835,7 @@ export function AsistenWorkflowStoreProvider({
             ? error.message
             : error instanceof SesiDiLuarJadwalError
               ? error.message
-            : `Sesi gagal dibuka (${getFirestoreErrorCode(error)}).`,
+              : `Sesi gagal dibuka: ${getErrorMessage(error)}`,
       };
     } finally {
       pembukaanSesiBerlangsungRef.current = false;
@@ -967,6 +977,7 @@ export function AsistenWorkflowStoreProvider({
 
       return { success: true, message: "Sesi berhasil dibuka." };
     } catch (error) {
+      console.error("[ERROR BUKA SESI DARI JADWAL]", error);
       return {
         success: false,
         message:
@@ -974,7 +985,7 @@ export function AsistenWorkflowStoreProvider({
             ? error.message
             : error instanceof SesiDiLuarJadwalError
               ? error.message
-            : `Sesi gagal dibuka (${getFirestoreErrorCode(error)}).`,
+              : `Sesi gagal dibuka: ${getErrorMessage(error)}`,
       };
     } finally {
       pembukaanSesiBerlangsungRef.current = false;

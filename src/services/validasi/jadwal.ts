@@ -16,6 +16,7 @@ export type KodeValidasiJadwal =
   | "JAM_TIDAK_VALID"
   | "DURASI_TIDAK_VALID"
   | "PERTEMUAN_DUPLIKAT"
+  | "ASPRAK_TIDAK_VALID"
   | "BENTROK_LAB"
   | "BENTROK_ASPRAK"
   | "BENTROK_PRAKTIKAN"
@@ -214,6 +215,76 @@ export function validasiSatuKelasPerPraktikum(input: {
         "PRAKTIKAN_SUDAH_KELAS_AKTIF",
         "Praktikan sudah terdaftar pada kelas aktif lain di praktikum ini.",
       );
+    }
+  }
+}
+
+export function validasiPenugasanAsprak(input: {
+  asprakUids: readonly string[];
+  kelasTerkait: readonly KelasUntukValidasiJadwal[];
+  jadwalAktif: readonly JadwalUntukValidasi[];
+}): void {
+  const asprakUids = [...new Set(input.asprakUids)];
+  if (
+    asprakUids.length !== input.asprakUids.length ||
+    asprakUids.some((uid) => !uid.trim())
+  ) {
+    throw new ValidasiError(
+      "ASPRAK_TIDAK_VALID",
+      "Daftar Asprak untuk penugasan tidak valid.",
+    );
+  }
+  if (asprakUids.length === 0) return;
+
+  const kelasPerId = new Map(
+    input.kelasTerkait.map((kelas) => [kelas.id, kelas]),
+  );
+  const jadwalPerAsprak = new Map<string, JadwalUntukValidasi[]>(
+    asprakUids.map((uid) => [uid, []]),
+  );
+
+  for (const jadwal of input.jadwalAktif) {
+    if (!jadwal.aktif) continue;
+
+    const kelas = kelasPerId.get(jadwal.kelasId);
+    if (!kelas) {
+      throw new ValidasiError(
+        "KELAS_ACUAN_TIDAK_VALID",
+        "Data kelas dari jadwal aktif tidak tersedia untuk pemeriksaan penugasan.",
+      );
+    }
+
+    if (!kelas.aktif) continue;
+
+    const rentang = rentangJadwalJakarta(jadwal);
+    if (!rentang) {
+      throw new ValidasiError(
+        "JADWAL_ACUAN_TIDAK_VALID",
+        "Ada jadwal aktif dengan waktu tidak valid; periksa data jadwal tersebut.",
+      );
+    }
+
+    for (const uid of asprakUids) {
+      if (kelas.asistenUids.includes(uid)) {
+        jadwalPerAsprak.get(uid)?.push(jadwal);
+      }
+    }
+  }
+
+  for (const jadwalAsprak of jadwalPerAsprak.values()) {
+    for (let i = 0; i < jadwalAsprak.length; i += 1) {
+      for (let j = i + 1; j < jadwalAsprak.length; j += 1) {
+        const pertama = jadwalAsprak[i];
+        const kedua = jadwalAsprak[j];
+        if (pertama.kelasId === kedua.kelasId) continue;
+
+        if (jadwalBentrok(pertama, kedua)) {
+          throw new ValidasiError(
+            "BENTROK_ASPRAK",
+            `Asprak memiliki jadwal bentrok di lebih dari satu kelas.`,
+          );
+        }
+      }
     }
   }
 }
