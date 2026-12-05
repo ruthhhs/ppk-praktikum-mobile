@@ -7,6 +7,9 @@ export async function importPraktikan(
   row: ImportRow,
   akunPraktikan: UserProfile[],
 ): Promise<void> {
+  if (row.error) {
+    throw new Error(row.error);
+  }
   const akun = resolveImportAccount('praktikan', row.values, akunPraktikan);
 
   await tambahBanyakPraktikan(kelasId, [akun]);

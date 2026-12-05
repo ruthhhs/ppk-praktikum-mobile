@@ -19,6 +19,7 @@ import ImportPreviewList from '@/components/bulk-import/ImportPreviewList';
 import ImportSummary from '@/components/bulk-import/ImportSummary';
 import {
   ambilDetailKelas,
+  ambilKonteksValidasiImpor,
   ambilPesertaKelas,
   ambilSemuaAsprak,
   ambilSemuaPraktikan,
@@ -31,7 +32,11 @@ import {
   IMPORT_FIELDS,
   validateImportRows,
 } from '@/services/bulk-import/csvValidator';
-import type { ImportKind, ImportRow } from '@/services/bulk-import/csvValidator';
+import type {
+  ImportKind,
+  ImportRow,
+  KonteksValidasiImport,
+} from '@/services/bulk-import/csvValidator';
 
 type Props = {
   kind: ImportKind;
@@ -58,6 +63,7 @@ export default function BulkImportScreen({
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [assignedUids, setAssignedUids] = useState<Set<string>>(new Set());
+  const [konteksValidasi, setKonteksValidasi] = useState<KonteksValidasiImport | undefined>(undefined);
   const [akunTujuan, setAkunTujuan] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(kind !== 'laboratorium');
   const [saving, setSaving] = useState(false);
@@ -75,10 +81,11 @@ export default function BulkImportScreen({
 
     async function muatDataTujuan() {
       try {
-        const [detailKelas, daftarAkun, pesertaAktif] = await Promise.all([
+        const [detailKelas, daftarAkun, pesertaAktif, konteks] = await Promise.all([
           ambilDetailKelas(tujuanKelasId),
           kind === 'praktikan' ? ambilSemuaPraktikan() : ambilSemuaAsprak(),
           kind === 'praktikan' ? ambilPesertaKelas(tujuanKelasId) : Promise.resolve([] as WithId<PesertaDoc>[]),
+          ambilKonteksValidasiImpor(tujuanKelasId),
         ]);
         if (!aktif) return;
         if (!detailKelas || detailKelas.praktikumId !== tujuanPraktikumId) {
@@ -96,6 +103,7 @@ export default function BulkImportScreen({
         }
         setAkunTujuan(daftarAkun);
         setAssignedUids(assigned);
+        setKonteksValidasi(konteks);
       } catch (error) {
         console.error('[BULK IMPORT] Gagal memuat tujuan impor:', error);
         if (aktif) {
@@ -126,6 +134,7 @@ export default function BulkImportScreen({
       csvRows,
       akunTujuan,
       assignedUids,
+      konteksValidasi,
     );
 
     return validated.map((row, index) => {
@@ -236,6 +245,24 @@ export default function BulkImportScreen({
             )));
           }
         }
+      }
+
+      if (kind !== 'laboratorium' && kelasId) {
+        const [detailTerbaru, pesertaTerbaru, konteksTerbaru] = await Promise.all([
+          ambilDetailKelas(kelasId),
+          kind === 'praktikan' ? ambilPesertaKelas(kelasId) : Promise.resolve([] as WithId<PesertaDoc>[]),
+          ambilKonteksValidasiImpor(kelasId),
+        ]);
+        const assignedTerbaru = new Set<string>();
+        if (kind === 'praktikan') {
+          pesertaTerbaru.filter((peserta) => peserta.aktif).forEach((peserta) => {
+            assignedTerbaru.add(peserta.uid);
+          });
+        } else {
+          (detailTerbaru?.asistenUids ?? []).forEach((uid) => assignedTerbaru.add(uid));
+        }
+        setAssignedUids(assignedTerbaru);
+        setKonteksValidasi(konteksTerbaru);
       }
 
       Alert.alert('Impor selesai', 'Periksa status setiap baris pada pratinjau.');

@@ -13,6 +13,11 @@ export async function importAsprak(
   const kelas = await ambilDetailKelas(kelasId);
   if (!kelas) throw new Error('Kelas tujuan tidak ditemukan.');
 
+  const barisBermasalah = rows.find((row) => row.error);
+  if (barisBermasalah?.error) {
+    throw new Error(barisBermasalah.error);
+  }
+
   const existing = new Set(kelas.asistenUids ?? []);
   const requested = rows.map(
     (row) => resolveImportAccount('asprak', row.values, akunAsprak).uid,

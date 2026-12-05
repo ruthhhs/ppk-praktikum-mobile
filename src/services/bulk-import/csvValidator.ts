@@ -1,7 +1,21 @@
 import type { CsvRecord } from './csvParser';
 import type { UserProfile } from '@/data/types';
+import {
+  type JadwalUntukValidasi,
+  type KelasUntukValidasiJadwal,
+  validasiPenugasanAsprak,
+  validasiPenugasanPraktikan,
+} from '@/services/validasi/jadwal';
 
 export type ImportKind = 'laboratorium' | 'praktikan' | 'asprak';
+
+export type KonteksValidasiImport = {
+  kelasId: string;
+  praktikumId: string;
+  kelasAktif: KelasUntukValidasiJadwal[];
+  jadwalAktif: JadwalUntukValidasi[];
+  namaLabTerdaftar?: readonly string[];
+};
 
 export type ImportField = {
   key: string;
@@ -104,12 +118,47 @@ export function resolveImportAccount(
   return account;
 }
 
+function validasiAturanPenugasanBaris(
+  kind: 'praktikan' | 'asprak',
+  accountUid: string,
+  konteks: KonteksValidasiImport,
+): void {
+  if (kind === 'praktikan') {
+    validasiPenugasanPraktikan({
+      kelasId: konteks.kelasId,
+      praktikumId: konteks.praktikumId,
+      praktikanUids: [accountUid],
+      kelasTerkait: konteks.kelasAktif,
+      jadwalAktif: konteks.jadwalAktif,
+      kecualikanKelasId: konteks.kelasId,
+    });
+    return;
+  }
+
+  const kelasSimulasi = konteks.kelasAktif.map((kelas) =>
+    kelas.id === konteks.kelasId
+      ? {
+          ...kelas,
+          asistenUids: kelas.asistenUids.includes(accountUid)
+            ? kelas.asistenUids
+            : [...kelas.asistenUids, accountUid],
+        }
+      : kelas,
+  );
+  validasiPenugasanAsprak({
+    asprakUids: [accountUid],
+    kelasTerkait: kelasSimulasi,
+    jadwalAktif: konteks.jadwalAktif,
+  });
+}
+
 export function validateImportRows(
   kind: ImportKind,
   headers: string[],
   records: CsvRecord[],
   accounts: UserProfile[] = [],
   assignedUids: Set<string> = new Set(),
+  konteks?: KonteksValidasiImport,
 ): ImportRow[] {
   const requiredHeaders = IMPORT_FIELDS[kind]
     .filter((field) => field.required)
@@ -129,6 +178,9 @@ export function validateImportRows(
   }
 
   const seenValues = new Set<string>();
+  const registeredLabs = new Set(
+    (konteks?.namaLabTerdaftar ?? []).map((nama) => normalizeNama(nama)),
+  );
 
   return records.map((values, index) => {
     let error: string | undefined;
@@ -146,8 +198,9 @@ export function validateImportRows(
       } else if (!values.radiusmeter || !Number.isFinite(radius) || radius < 25 || radius > 500) {
         error = 'Radius harus berupa angka antara 25 hingga 500 meter.';
       } else {
-        const key = values.nama.trim().toLocaleLowerCase();
+        const key = normalizeNama(values.nama);
         if (seenValues.has(key)) error = 'Nama laboratorium duplikat di dalam CSV.';
+        else if (registeredLabs.has(key)) error = 'Nama laboratorium sudah terdaftar.';
         seenValues.add(key);
       }
     } else {
@@ -157,6 +210,8 @@ export function validateImportRows(
           error = 'Akun duplikat di dalam CSV.';
         } else if (assignedUids.has(account.uid)) {
           error = 'Akun ini sudah ditugaskan ke kelas.';
+        } else if (konteks) {
+          validasiAturanPenugasanBaris(kind, account.uid, konteks);
         }
         seenValues.add(account.uid);
       } catch (reason) {
