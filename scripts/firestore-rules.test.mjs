@@ -15,6 +15,7 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
@@ -74,6 +75,9 @@ beforeEach(async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     const now = Timestamp.now();
+    const mulaiAt = Timestamp.fromMillis(now.toMillis() + 5 * 60_000);
+    const selesaiAt = Timestamp.fromMillis(now.toMillis() + 2 * 60 * 60_000);
+    const tiketSampai = Timestamp.fromMillis(now.toMillis() + 10 * 60_000);
 
     await setDoc(doc(db, "users", ASLAB_UID), {
       role: "aslab",
@@ -108,11 +112,13 @@ beforeEach(async () => {
     });
 
     await setDoc(doc(db, "praktikum", PRAKTIKUM_ID), {
+      aktif: true,
       aslabUids: [ASLAB_UID],
       praktikanUids: [PRAKTIKAN_UID],
     });
 
     await setDoc(doc(db, "praktikum", PRAKTIKUM_OTHER_ID), {
+      aktif: true,
       aslabUids: [ASLAB_OTHER_UID],
       praktikanUids: [PRAKTIKAN_OTHER_UID],
     });
@@ -187,6 +193,8 @@ beforeEach(async () => {
       jamMulai: "08:00",
       jamSelesai: "10:00",
       lokasi: "Lab B",
+      mulaiAt,
+      selesaiAt,
       aktif: true,
     });
 
@@ -197,6 +205,8 @@ beforeEach(async () => {
       catatan: "",
       openedAt: now,
       closedAt: null,
+      mulaiAt,
+      selesaiAt,
       aktif: true,
     });
 
@@ -207,6 +217,8 @@ beforeEach(async () => {
       catatan: "",
       openedAt: now,
       closedAt: null,
+      mulaiAt,
+      selesaiAt,
       aktif: true,
     });
 
@@ -217,6 +229,8 @@ beforeEach(async () => {
       catatan: "",
       openedAt: null,
       closedAt: null,
+      mulaiAt,
+      selesaiAt,
       aktif: true,
     });
 
@@ -227,6 +241,8 @@ beforeEach(async () => {
       catatan: "",
       openedAt: now,
       closedAt: null,
+      mulaiAt,
+      selesaiAt,
       aktif: true,
     });
 
@@ -244,6 +260,18 @@ beforeEach(async () => {
       kode: "4321",
       updatedAt: now,
     });
+
+    for (const sesiId of [SESI_OPEN_ID, SESI_SECOND_ID]) {
+      await setDoc(
+        doc(db, "sesi", sesiId, "kodeLolos", PRAKTIKAN_UID),
+        {
+          sesiId,
+          uid: PRAKTIKAN_UID,
+          berlakuSampai: tiketSampai,
+          createdAt: now,
+        },
+      );
+    }
 
     await setDoc(doc(db, "tagihan", TAGIHAN_ID), {
       userId: PRAKTIKAN_UID,
@@ -336,6 +364,44 @@ function dataJadwal(overrides = {}) {
 
 function referensiPresensi(db, sesiId = SESI_OPEN_ID, uid = PRAKTIKAN_UID) {
   return doc(db, "sesi", sesiId, "presensi", uid);
+}
+
+async function bukaSesiUji(db, sesiId, asprakUid) {
+  const waktuBuka = serverTimestamp();
+  const batch = writeBatch(db);
+
+  batch.update(doc(db, "sesi", sesiId), {
+    status: "dibuka",
+    openedAt: waktuBuka,
+    dibukaPada: waktuBuka,
+  });
+
+  batch.set(doc(db, "kunciSesiAsprak", asprakUid), {
+    sesiId,
+    dibukaPada: waktuBuka,
+  });
+
+  batch.set(doc(db, "kunciSesiLaboratorium", LAB_ID), {
+    sesiId,
+    dibukaPada: waktuBuka,
+  });
+
+  return batch.commit();
+}
+
+async function tutupSesiUji(db, sesiId, asprakUid) {
+  const waktuTutup = serverTimestamp();
+  const batch = writeBatch(db);
+
+  batch.update(doc(db, "sesi", sesiId), {
+    status: "ditutup",
+    closedAt: waktuTutup,
+  });
+
+  batch.delete(doc(db, "kunciSesiAsprak", asprakUid));
+  batch.delete(doc(db, "kunciSesiLaboratorium", LAB_ID));
+
+  return batch.commit();
 }
 
 test("praktikan boleh presensi di dalam radius pada sesi yang dibuka", async () => {
@@ -476,9 +542,7 @@ test("Aslab dapat membuat query kelas praktikum miliknya", async () => {
   const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
 
   await assertSucceeds(
-    getDocs(
-      query(collection(db, "kelas"), where("praktikumId", "==", PRAKTIKUM_ID)),
-    ),
+    getDocs(query(collection(db, "kelas"), where("praktikumId", "==", PRAKTIKUM_ID))),
   );
 });
 
@@ -507,9 +571,7 @@ test("Aslab dapat membuat query tagihan dan pembayaran praktikum miliknya", asyn
   );
 
   await assertSucceeds(
-    getDocs(
-      query(collection(db, "pembayaran"), where("tagihanId", "==", TAGIHAN_ID)),
-    ),
+    getDocs(query(collection(db, "pembayaran"), where("tagihanId", "==", TAGIHAN_ID))),
   );
 });
 
@@ -604,33 +666,23 @@ test("Asprak dapat membuka sesi kelasnya", async () => {
   const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
 
   await assertSucceeds(
-    updateDoc(doc(db, "sesi", SESI_PENDING_ID), {
-      status: "dibuka",
-      openedAt: serverTimestamp(),
-    }),
+    bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID),
   );
 });
 
 test("Asprak dapat menutup sesi dan tidak dapat membukanya kembali", async () => {
   const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
-  const sesiRef = doc(db, "sesi", SESI_PENDING_ID);
 
   await assertSucceeds(
-    updateDoc(sesiRef, {
-      status: "dibuka",
-      openedAt: serverTimestamp(),
-    }),
+    bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID),
   );
 
   await assertSucceeds(
-    updateDoc(sesiRef, {
-      status: "ditutup",
-      closedAt: serverTimestamp(),
-    }),
+    tutupSesiUji(db, SESI_PENDING_ID, ASPRAK_UID),
   );
 
   await assertFails(
-    updateDoc(sesiRef, {
+    updateDoc(doc(db, "sesi", SESI_PENDING_ID), {
       status: "dibuka",
       closedAt: null,
     }),
@@ -856,11 +908,9 @@ test("role asisten lama tetap dapat mengakses kelas sebagai Asprak", async () =>
   const db = testEnv.authenticatedContext(ASPRAK_LEGACY_UID).firestore();
 
   await assertSucceeds(getDoc(doc(db, "kelas", KELAS_ID)));
+
   await assertSucceeds(
-    updateDoc(doc(db, "sesi", SESI_PENDING_ID), {
-      status: "dibuka",
-      openedAt: serverTimestamp(),
-    }),
+    bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_LEGACY_UID),
   );
 });
 
