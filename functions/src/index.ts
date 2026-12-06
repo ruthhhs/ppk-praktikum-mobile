@@ -4,7 +4,6 @@ import {getMessaging} from "firebase-admin/messaging";
 import {logger} from "firebase-functions";
 import {setGlobalOptions} from "firebase-functions/v2";
 import {onDocumentUpdated} from "firebase-functions/v2/firestore";
-import {autoTutupSesi} from "./autoTutupSesi.js";
 import {sinkronkanWaktuSesiJadwal} from "./sinkronkanWaktuSesiJadwal.js";
 import {
   sinkronkanWaktuSesiSebelumBuka,
@@ -21,7 +20,6 @@ setGlobalOptions({
 });
 
 export {
-  autoTutupSesi,
   sinkronkanWaktuSesiJadwal,
   sinkronkanWaktuSesiSebelumBuka,
 };
