@@ -458,6 +458,7 @@ export default function AsistenJadwalBerandaScreen() {
                 pathname: RUTE_REKAP,
                 params: {
                   sesiId: item.sesi.id,
+                  returnTo: "beranda",
                 },
               })
             }
