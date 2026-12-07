@@ -27,7 +27,6 @@ const LABEL_STATUS: Record<StatusKartuIzin, string> = {
   diterima: 'Disetujui',
   ditolak: 'Ditolak',
 };
-
 const GAYA_STATUS: Record<StatusKartuIzin, { bg: string; teks: string }> = {
   menunggu: { bg: palette.teal[100], teks: palette.teal[40] },
   diterima: { bg: palette.green[95], teks: palette.green[40] },

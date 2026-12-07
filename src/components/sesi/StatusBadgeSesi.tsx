@@ -16,21 +16,39 @@ const GAYA: Record<SesiStatus, { latar: string; teks: string; titik?: string }> 
 };
 
 export interface StatusBadgeSesiProps {
-  status: SesiStatus;
+  status?: SesiStatus;
+  /** Tampilan status jadwal atau presensi yang bukan status sesi. */
+  label?: string;
+  tone?: 'mendatang' | 'sukses' | 'gagal' | 'netral';
 }
 
-export default function StatusBadgeSesi({ status }: StatusBadgeSesiProps) {
-  const gaya = GAYA[status];
+const GAYA_TAMBAHAN = {
+  mendatang: { latar: 'rgba(96, 227, 227, 0.16)', teks: '#305d62' },
+  sukses: { latar: '#eafcdc', teks: '#4e7b1a' },
+  gagal: { latar: '#ffececca', teks: '#ca3434' },
+  netral: { latar: '#E5E7EB', teks: '#4B5563' },
+} as const;
+type GayaBadge = { latar: string; teks: string; titik?: string };
+
+export default function StatusBadgeSesi({
+  status,
+  label,
+  tone,
+}: StatusBadgeSesiProps) {
+  const gaya: GayaBadge = tone
+    ? GAYA_TAMBAHAN[tone]
+    : GAYA[status ?? 'belum_dibuka'];
+  const teksLabel = label ?? LABEL_STATUS_SESI[status ?? 'belum_dibuka'];
   return (
     <View
       style={[styles.badge, { backgroundColor: gaya.latar }]}
-      accessibilityLabel={`Status sesi: ${LABEL_STATUS_SESI[status]}`}
+      accessibilityLabel={`Status: ${teksLabel}`}
     >
       {gaya.titik ? (
         <View style={[styles.titik, { backgroundColor: gaya.titik }]} />
       ) : null}
       <Text style={[styles.teks, { color: gaya.teks }]}>
-        {LABEL_STATUS_SESI[status]}
+        {teksLabel}
       </Text>
     </View>
   );
@@ -52,7 +70,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   teks: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
 });

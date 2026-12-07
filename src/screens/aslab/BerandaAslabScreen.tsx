@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../hooks/useAuth";
 import { HeaderBeranda } from '@/components/beranda/HeaderBeranda';
+import { SesiCard } from '@/components/sesi';
 import { firestoreRefs, listenCollection } from '@/services/firebase/firestore';
 
 import { colors } from "../../constants/theme";
@@ -19,7 +20,6 @@ import { globalStyles } from "../../styles/global";
 import {
   pantauDashboardAslab,
   type DashboardAslabData,
-  type JadwalDashboard,
   type PeriodeDashboard,
 } from "../../services/aslab/dashboardService";
 
@@ -37,7 +37,6 @@ type FilterPeriode = {
   value: PeriodeDashboard;
 };
 
-type StatusAktivitas = "berlangsung" | "selesai" | "mendatang";
 
 // =====================================
 // DATA AWAL
@@ -64,24 +63,6 @@ const FILTER_PERIODE: FilterPeriode[] = [
 // =====================================
 // HELPER
 // =====================================
-
-function formatTanggal(tanggal?: string) {
-  if (!tanggal || !tanggal.includes("-")) return tanggal || "-";
-
-  const [tahun, bulan, hari] = tanggal.split("-").map(Number);
-  const date = new Date(tahun, bulan - 1, hari);
-
-  if (Number.isNaN(date.getTime())) return tanggal;
-
-  return date
-    .toLocaleDateString("id-ID", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    })
-    .replace(".", "");
-}
 
 function formatRupiah(nominal: number) {
   return new Intl.NumberFormat("id-ID", {
@@ -150,29 +131,6 @@ function Tombol({
 // COMPONENT STATUS BADGE
 // =====================================
 
-function StatusBadge({ status }: { status: StatusAktivitas }) {
-  const label = {
-    berlangsung: "Berlangsung",
-    selesai: "Selesai",
-    mendatang: "Mendatang",
-  }[status];
-
-  const badgeStyle =
-    status === "berlangsung"
-      ? styles.badgeBerlangsung
-      : status === "selesai"
-        ? styles.badgeSelesai
-        : styles.badgeMendatang;
-
-  return (
-    <View style={[styles.badge, badgeStyle]}>
-      {status === "berlangsung" && <View style={styles.badgeDot} />}
-
-      <Text style={styles.badgeText}>{label}</Text>
-    </View>
-  );
-}
-
 // =====================================
 // COMPONENT HEADER SECTION
 // =====================================
@@ -217,56 +175,6 @@ function KartuRingkasan({
 // COMPONENT JADWAL
 // =====================================
 
-function KartuJadwal({
-  item,
-  status,
-}: {
-  item: JadwalDashboard;
-  status: StatusAktivitas;
-}) {
-  return (
-    <View style={styles.activityCard}>
-      <View style={styles.activityTop}>
-        <View style={styles.activityHeading}>
-          <Text style={styles.activityKicker}>PRAKTIKUM</Text>
-
-          <Text style={styles.activityTitle}>{item.praktikumNama}</Text>
-
-          <Text style={styles.activitySubtitle}>Kelas {item.kelasNama}</Text>
-        </View>
-
-        <StatusBadge status={status} />
-      </View>
-
-      <View style={styles.divider} />
-
-      <InfoBaris label="TANGGAL" nilai={formatTanggal(item.tanggal)} />
-
-      <InfoBaris label="WAKTU" nilai={`${item.jamMulai}–${item.jamSelesai}`} />
-
-      <InfoBaris label="LOKASI" nilai={item.lokasi || "-"} />
-
-      <View style={styles.meetingTag}>
-        <Text style={styles.meetingTagText}>Pertemuan {item.pertemuanKe}</Text>
-      </View>
-    </View>
-  );
-}
-
-// =====================================
-// COMPONENT INFO BARIS
-// =====================================
-
-function InfoBaris({ label, nilai }: { label: string; nilai: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-
-      <Text style={styles.infoValue}>{nilai}</Text>
-    </View>
-  );
-}
-
 // =====================================
 // COMPONENT SESI AKTIF
 // =====================================
@@ -304,6 +212,15 @@ function KartuSesiAktif({
       <View style={styles.divider} />
 
       <InfoBaris label="LOKASI" nilai={lokasi || "-"} />
+    </View>
+  );
+}
+
+function InfoBaris({ label, nilai }: { label: string; nilai: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue}>{nilai}</Text>
     </View>
   );
 }
@@ -622,7 +539,23 @@ export default function BerandaAslabScreen() {
               <EmptyState pesan="Tidak ada aktivitas yang sedang berlangsung." />
             ) : (
               dashboard.jadwalBerlangsung.map((item) => (
-                <KartuJadwal key={item.id} item={item} status="berlangsung" />
+                <SesiCard
+                  key={item.id}
+                  variant="aslab"
+                  namaAsisten={item.asistenNama}
+                  namaPraktikum={`${item.praktikumNama} - ${item.kelasNama}`}
+                  sesi={{
+                    id: item.id,
+                    pertemuanKe: item.pertemuanKe,
+                    kelas: item.kelasNama,
+                    lab: item.lokasi,
+                    tanggal: item.tanggal,
+                    jamMulai: item.jamMulai,
+                    jamSelesai: item.jamSelesai,
+                    status: "dibuka",
+                  }}
+                  badge={{ label: "Berlangsung", tone: "sukses" }}
+                />
               ))
             )}
           </View>
@@ -639,7 +572,23 @@ export default function BerandaAslabScreen() {
               <EmptyState pesan="Belum ada jadwal mendatang pada periode ini." />
             ) : (
               dashboard.jadwalMendatang.map((item) => (
-                <KartuJadwal key={item.id} item={item} status="mendatang" />
+                <SesiCard
+                  key={item.id}
+                  variant="aslab"
+                  namaAsisten={item.asistenNama}
+                  namaPraktikum={`${item.praktikumNama} - ${item.kelasNama}`}
+                  sesi={{
+                    id: item.id,
+                    pertemuanKe: item.pertemuanKe,
+                    kelas: item.kelasNama,
+                    lab: item.lokasi,
+                    tanggal: item.tanggal,
+                    jamMulai: item.jamMulai,
+                    jamSelesai: item.jamSelesai,
+                    status: "belum_dibuka",
+                  }}
+                  badge={{ label: "Mendatang", tone: "mendatang" }}
+                />
               ))
             )}
           </View>
@@ -656,7 +605,23 @@ export default function BerandaAslabScreen() {
               <EmptyState pesan="Belum ada riwayat aktivitas pada periode ini." />
             ) : (
               dashboard.riwayatAktivitas.map((item) => (
-                <KartuJadwal key={item.id} item={item} status="selesai" />
+                <SesiCard
+                  key={item.id}
+                  variant="aslab"
+                  namaAsisten={item.asistenNama}
+                  namaPraktikum={`${item.praktikumNama} - ${item.kelasNama}`}
+                  sesi={{
+                    id: item.id,
+                    pertemuanKe: item.pertemuanKe,
+                    kelas: item.kelasNama,
+                    lab: item.lokasi,
+                    tanggal: item.tanggal,
+                    jamMulai: item.jamMulai,
+                    jamSelesai: item.jamSelesai,
+                    status: "ditutup",
+                  }}
+                  badge={{ label: "Selesai", tone: "sukses" }}
+                />
               ))
             )}
           </View>
