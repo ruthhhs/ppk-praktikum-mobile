@@ -62,10 +62,17 @@ export default function SesiDetailPraktikanScreen() {
     muatUlangData,
   } = usePraktikanStore();
 
-  const params = useLocalSearchParams<{ sesiId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    sesiId?: string | string[];
+    returnTo?: string | string[];
+  }>();
   const paramSesiId = Array.isArray(params.sesiId)
     ? params.sesiId[0]
     : params.sesiId;
+  const returnTo = Array.isArray(params.returnTo)
+    ? params.returnTo[0]
+    : params.returnTo;
+  const halamanAsal = returnTo === 'beranda' ? 'beranda' : 'riwayat';
 
   const [formIzinTerbuka, setFormIzinTerbuka] = useState(false);
   const [pesanSuksesIzin, setPesanSuksesIzin] = useState<string | null>(null);
@@ -95,13 +102,15 @@ export default function SesiDetailPraktikanScreen() {
     [error],
   );
 
-  const kembaliKeBeranda = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/praktikan/riwayat' as Href);
-    }
+  const kembaliKeAsal = () => {
+    router.replace(
+      (halamanAsal === 'beranda'
+        ? '/praktikan/beranda'
+        : '/praktikan/riwayat') as Href,
+    );
   };
+  const labelKembali =
+    halamanAsal === 'beranda' ? 'Kembali ke Beranda' : 'Kembali ke Riwayat';
 
   const handlePresensiSekarang = () => {
     if (!isAuthenticated) {
@@ -157,7 +166,7 @@ export default function SesiDetailPraktikanScreen() {
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeAsal} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -185,7 +194,7 @@ export default function SesiDetailPraktikanScreen() {
   if (isLoading && !sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeAsal} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -203,7 +212,7 @@ export default function SesiDetailPraktikanScreen() {
   if (!sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeAsal} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -226,13 +235,13 @@ export default function SesiDetailPraktikanScreen() {
             ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={kembaliKeBeranda}
+              onPress={kembaliKeAsal}
               style={({ pressed }) => [
                 styles.primaryButton,
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.primaryButtonText}>Kembali ke Beranda</Text>
+              <Text style={styles.primaryButtonText}>{labelKembali}</Text>
             </Pressable>
           </View>
         </View>
@@ -279,7 +288,7 @@ export default function SesiDetailPraktikanScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
+      <HeaderPages title="Detail Sesi" onBackPress={kembaliKeAsal} />
 
       <ScrollView
         style={styles.scrollArea}

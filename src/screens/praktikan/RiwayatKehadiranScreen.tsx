@@ -564,7 +564,7 @@ export default function RiwayatKehadiranScreen() {
   const bukaDetailSesi = (sesiId: string) => {
     router.push({
       pathname: '/praktikan/detail-sesi',
-      params: { sesiId },
+      params: { sesiId, returnTo: 'riwayat' },
     });
   };
 
