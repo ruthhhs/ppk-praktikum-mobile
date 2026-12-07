@@ -784,7 +784,7 @@ export function AsistenWorkflowStoreProvider({
 
   async function sinkronkanWaktuSesiJikaPerlu(
     sesiId: string,
-    sesiSaatIni?: RawSesiItem,
+    sesiSaatIni?: Pick<RawSesiItem, "mulaiAt" | "selesaiAt">,
     rentangJadwal?: { mulai: Date; selesai: Date },
     wajibValidasiServer = false,
   ): Promise<boolean> {
@@ -1040,9 +1040,12 @@ export function AsistenWorkflowStoreProvider({
         }
       }
 
+      const waktuSesiDibuat = !sesiAda
+        ? { mulaiAt: payload.mulaiAt, selesaiAt: payload.selesaiAt }
+        : undefined;
       const gunakanValidasiWaktuFirestore = await sinkronkanWaktuSesiJikaPerlu(
         sesiId,
-        rawSesiAda,
+        rawSesiAda ?? waktuSesiDibuat,
         rentangJadwal,
         true,
       );
