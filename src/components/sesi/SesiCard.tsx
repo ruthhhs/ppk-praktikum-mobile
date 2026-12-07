@@ -12,6 +12,17 @@ import type { DataSesi } from './types';
 export interface SesiCardProps {
   sesi: DataSesi;
   namaPraktikum: string;
+  /** Layout role: detail asprak tiga baris, aslab ditambah daftar asisten. */
+  variant?: 'default' | 'asprak' | 'praktikan' | 'aslab';
+  /** Nama asprak yang ditugaskan pada kelas; tampil pada layout aslab. */
+  namaAsisten?: string[];
+  /** Override badge sesi untuk jadwal aslab atau status presensi praktikan. */
+  badge?: {
+    label: string;
+    tone: 'mendatang' | 'sukses' | 'gagal' | 'netral';
+  };
+  /** Keterangan ringkas di bawah detail, misalnya status menunggu praktikan. */
+  keterangan?: string;
   /** Bila diisi, seluruh kartu dapat diketuk. */
   onPress?: () => void;
   /** Slot bawah kartu, diisi pemakai sesuai perannya. */
@@ -21,6 +32,10 @@ export interface SesiCardProps {
 export default function SesiCard({
   sesi,
   namaPraktikum,
+  variant = 'default',
+  namaAsisten = [],
+  badge,
+  keterangan,
   onPress,
   footer,
 }: SesiCardProps) {
@@ -30,15 +45,30 @@ export default function SesiCard({
         <View style={styles.judulBlok}>
           <Text style={styles.nama}>{namaPraktikum}</Text>
           <Text style={styles.meta}>
-            Pertemuan {sesi.pertemuanKe} · Kelas {sesi.kelas}
+            {variant === 'aslab'
+              ? `Pertemuan ${sesi.pertemuanKe}`
+              : `Pertemuan ${sesi.pertemuanKe} · Kelas ${sesi.kelas}`}
           </Text>
         </View>
-        <StatusBadgeSesi status={sesi.status} />
+        {badge ? (
+          <StatusBadgeSesi label={badge.label} tone={badge.tone} />
+        ) : (
+          <StatusBadgeSesi status={sesi.status} />
+        )}
       </View>
 
       <View style={styles.garis} />
 
-      <View style={styles.grid}>
+      {variant !== 'default' ? (
+        <View style={styles.detailAslab}>
+          <BarisInfo label="TANGGAL" nilai={formatTanggalPanjang(sesi.tanggal)} />
+          <BarisInfo label="WAKTU" nilai={formatRentang(sesi.jamMulai, sesi.jamSelesai)} />
+          <BarisInfo label="LOKASI" nilai={sesi.lab} />
+          {variant === 'aslab' ? (
+            <BarisInfo label="ASISTEN" nilai={namaAsisten.length ? namaAsisten.join(' & ') : '-'} />
+          ) : null}
+        </View>
+      ) : <View style={styles.grid}>
         <View style={styles.blok}>
           <Text style={styles.label}>WAKTU</Text>
           <Text style={styles.nilai}>{formatTanggalSingkat(sesi.tanggal)}</Text>
@@ -51,8 +81,9 @@ export default function SesiCard({
           <Text style={styles.nilai}>Kelas {sesi.kelas}</Text>
           <Text style={styles.subNilai}>{sesi.lab}</Text>
         </View>
-      </View>
+      </View>}
 
+      {keterangan ? <Text style={styles.keterangan}>{keterangan}</Text> : null}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </>
   );
@@ -62,12 +93,32 @@ export default function SesiCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Buka sesi ${namaPraktikum}, pertemuan ${sesi.pertemuanKe}, ${LABEL_STATUS_SESI[sesi.status]}`}
+      accessibilityLabel={`Buka sesi ${namaPraktikum}, pertemuan ${sesi.pertemuanKe}, ${badge?.label ?? LABEL_STATUS_SESI[sesi.status]}`}
       onPress={onPress}
       style={({ pressed }) => [styles.kartu, pressed && styles.ditekan]}
     >
       {isi}
     </Pressable>
+  );
+}
+
+function formatTanggalPanjang(tanggal: string) {
+  if (!tanggal || !tanggal.includes('-')) return tanggal || '-';
+  const [tahun, bulan, hari] = tanggal.split('-').map(Number);
+  return new Date(tahun, bulan - 1, hari).toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function BarisInfo({ label, nilai }: { label: string; nilai: string }) {
+  return (
+    <View style={styles.barisInfo}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.nilaiInfo}>{nilai}</Text>
+    </View>
   );
 }
 
@@ -95,14 +146,23 @@ const styles = StyleSheet.create({
     marginVertical: 12,
   },
   grid: { flexDirection: 'row', gap: 16 },
+  detailAslab: { gap: 10 },
+  barisInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  nilaiInfo: { flex: 1, textAlign: 'right', fontSize: 13, fontWeight: '600', color: colors.text },
   blok: { flex: 1 },
   label: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.6,
     color: colors.textMuted,
   },
-  nilai: { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 4 },
+  nilai: { fontSize: 12, fontWeight: '600', color: colors.text, marginTop: 4 },
   subNilai: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  keterangan: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
+    marginTop: 12,
+  },
   footer: { marginTop: 12 },
 });

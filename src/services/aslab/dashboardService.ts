@@ -30,6 +30,7 @@ export interface JadwalDashboard {
   kelasId: string;
   kelasNama: string;
   praktikumNama: string;
+  asistenNama: string[];
   pertemuanKe: number;
   tanggal: string;
   jamMulai: string;
@@ -122,6 +123,7 @@ function buatDashboard(
 
   const kelasMap = new Map(kelas.map((item) => [item.id, item]));
   const praktikumMap = new Map(praktikum.map((item) => [item.id, item]));
+  const asprakMap = new Map(asprak.map((item) => [item.uid, item.nama]));
 
   const jadwalDashboard: JadwalDashboard[] = jadwal
     .filter((item) => item.aktif)
@@ -148,6 +150,9 @@ function buatDashboard(
         kelasId: item.kelasId,
         kelasNama: kelasData?.nama ?? "Kelas tidak ditemukan",
         praktikumNama: praktikumData?.nama ?? "Praktikum tidak ditemukan",
+        asistenNama: (kelasData?.asistenUids ?? [])
+          .map((uid) => asprakMap.get(uid))
+          .filter((nama): nama is string => Boolean(nama?.trim())),
         pertemuanKe: item.pertemuanKe,
         tanggal: item.tanggal,
         jamMulai: item.jamMulai,

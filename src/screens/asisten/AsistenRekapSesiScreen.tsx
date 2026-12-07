@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import HeaderPages from '@/components/ui/HeaderPages';
 import SesiCard from "../../components/sesi/SesiCard";
-import { colors as WARNA } from "../../constants/theme";
+import { palette, colors as WARNA } from "../../constants/theme";
 import { useRekapPresensiAsprak } from "./useRekapPresensiAsprak";
 
 // type PraktikanHadir = {
@@ -113,8 +113,20 @@ function formatLokasi(jarak: number | null, akurasi: number | null) {
 }
 
 export default function AsistenRekapSesiScreen() {
-  const { sesiId } = useLocalSearchParams<{ sesiId?: string }>();
+  const { sesiId, returnTo, returnKelasId, returnFilter } = useLocalSearchParams<{
+    sesiId?: string;
+    returnTo?: string;
+    returnKelasId?: string;
+    returnFilter?: string;
+  }>();
   const activeSessionId = Array.isArray(sesiId) ? sesiId[0] : sesiId;
+  const asalHalaman = Array.isArray(returnTo) ? returnTo[0] : returnTo;
+  const asalKelasId = Array.isArray(returnKelasId)
+    ? returnKelasId[0]
+    : returnKelasId;
+  const filterAsal = Array.isArray(returnFilter)
+    ? returnFilter[0]
+    : returnFilter;
   const { session, daftar, status, error, offline, retry, tutup } =
     useRekapPresensiAsprak(activeSessionId);
 
@@ -123,6 +135,26 @@ export default function AsistenRekapSesiScreen() {
   const [feedback, setFeedback] = useState("");
 
   function kembaliKeDetail() {
+    if (asalHalaman === "beranda") {
+      router.replace("/asisten/beranda");
+      return;
+    }
+
+    if (asalHalaman === "kelola-jadwal") {
+      if (asalKelasId) {
+        router.replace({
+          pathname: "/asisten/kelola",
+          params: {
+            jadwalKelasId: asalKelasId,
+            filterJadwal: filterAsal,
+          },
+        });
+      } else {
+        router.replace("/asisten/kelola");
+      }
+      return;
+    }
+
     if (router.canGoBack()) {
       router.back();
       return;
@@ -215,20 +247,26 @@ export default function AsistenRekapSesiScreen() {
           onBackPress={kembaliKeDetail}
         />
 
-        {offline && (
-          <View style={styles.offlineBanner}>
-            <Text style={styles.offlineText}>
-              Kamu sedang offline. Daftar kehadiran mungkin belum yang terbaru.
-            </Text>
-          </View>
-        )}
+        <ScrollView
+          style={styles.pageScroll}
+          contentContainerStyle={styles.pageScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {offline && (
+            <View style={styles.offlineBanner}>
+              <Text style={styles.offlineText}>
+                Kamu sedang offline. Daftar kehadiran mungkin belum yang terbaru.
+              </Text>
+            </View>
+          )}
 
-        <SesiCard
-          sesi={session}
-          namaPraktikum={session.praktikum}
-        />
+          <SesiCard
+            variant="asprak"
+            sesi={session}
+            namaPraktikum={session.praktikum}
+          />
 
-        <View style={styles.summaryCard}>
+          <View style={styles.summaryCard}>
           <View style={styles.summaryTop}>
             <View>
               <Text style={styles.summaryEyebrow}>TOTAL KEHADIRAN</Text>
@@ -253,9 +291,9 @@ export default function AsistenRekapSesiScreen() {
           <Text style={styles.summaryBreakdown}>
             Terlambat {jumlahTerlambat} · Hadir berizin {jumlahIzin} · Belum {jumlahBelum}
           </Text>
-        </View>
+          </View>
 
-        <View style={styles.listHeading}>
+          <View style={styles.listHeading}>
           <View>
             <Text style={styles.listTitle}>Daftar praktikan</Text>
             <Text style={styles.listSubtitle}>
@@ -263,13 +301,9 @@ export default function AsistenRekapSesiScreen() {
             </Text>
           </View>
           <Text style={styles.listCount}>{jumlahPraktikan} praktikan</Text>
-        </View>
+          </View>
 
-        <ScrollView
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-        >
+          <View style={styles.list}>
           {daftar.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIcon}>
@@ -281,7 +315,8 @@ export default function AsistenRekapSesiScreen() {
               </Text>
             </View>
           ) : (
-            daftar.map((praktikan, index) => (
+            <View style={styles.listContent}>
+              {daftar.map((praktikan, index) => (
               <View key={praktikan.id} style={styles.attendeeRow}>
                 <Text style={styles.attendeeNumber}>
                   {String(index + 1).padStart(2, "0")}
@@ -323,11 +358,12 @@ export default function AsistenRekapSesiScreen() {
                   ) : null}
                 </View>
               </View>
-            ))
+              ))}
+            </View>
           )}
-        </ScrollView>
+          </View>
 
-        {feedback ? (
+          {feedback ? (
           <Text accessibilityRole="alert" style={styles.feedback}>
             {feedback}
           </Text>
@@ -354,7 +390,8 @@ export default function AsistenRekapSesiScreen() {
                 : "Sesi belum dibuka"}
             </Text>
           </View>
-        )}
+          )}
+        </ScrollView>
       </View>
 
       <Modal
@@ -410,6 +447,13 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 24,
     gap: 16,
+  },
+  pageScroll: {
+    flex: 1,
+  },
+  pageScrollContent: {
+    gap: 16,
+    paddingBottom: 16,
   },
   backButton: {
     alignSelf: "flex-start",
@@ -540,16 +584,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   list: {
-    flex: 1,
+    flexGrow: 0,
   },
   listContent: {
+    gap: 8,
     paddingBottom: 12,
   },
   attendeeRow: {
     minHeight: 68,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     paddingHorizontal: 11,
     paddingVertical: 10,
     marginBottom: 8,
@@ -559,7 +604,7 @@ const styles = StyleSheet.create({
     backgroundColor: WARNA.bg,
   },
   attendeeNumber: {
-    width: 21,
+    width: 12,
     color: WARNA.textMuted,
     fontSize: 10,
     fontWeight: "700",
@@ -570,10 +615,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 18,
-    backgroundColor: WARNA.highlight,
+    backgroundColor: palette.teal[100],
   },
   avatarText: {
-    color: WARNA.text,
+    color: palette.teal[40],
     fontSize: 10,
     fontWeight: "800",
   },
