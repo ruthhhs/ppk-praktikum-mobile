@@ -16,6 +16,7 @@ import FilterChips from "../../components/ui/FilterChips";
 import HeaderPages from "../../components/ui/HeaderPages";
 
 import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
+import { palette } from "../../constants/theme";
 
 import type { PraktikumDoc } from "../../data/firestoreType";
 import { useAuth } from "../../hooks/useAuth";
@@ -591,19 +592,6 @@ export default function PraktikumScreen() {
           </View>
         )}
 
-        {/* SUMMARY */}
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryCopy}>
-            <Text style={styles.summaryLabel}>PRAKTIKUM AKTIF</Text>
-
-            <Text style={styles.summaryDescription}>
-              Jumlah praktikum yang sedang aktif
-            </Text>
-          </View>
-
-          <Text style={styles.summaryNumber}>{activeCount}</Text>
-        </View>
-
         <Pressable
           accessibilityRole="button"
           onPress={handleManageCsv}
@@ -869,6 +857,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
+    paddingHorizontal: 4,
   },
 
   sectionHeading: {
@@ -888,41 +877,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
 
-  // SUMMARY
-  summaryCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 18,
-    borderRadius: 16,
-    backgroundColor: WARNA.surface,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-  },
-
-  summaryCopy: {
-    flex: 1,
-    gap: 5,
-  },
-
-  summaryLabel: {
-    color: WARNA.textMuted,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
-  },
-
-  summaryDescription: {
-    color: WARNA.textMuted,
-    fontSize: 11,
-  },
-
-  summaryNumber: {
-    color: WARNA.primary,
-    fontSize: 32,
-    fontWeight: "800",
-  },
-
   csvManagementButton: {
     minHeight: 76,
     flexDirection: "row",
@@ -931,7 +885,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 14,
     borderRadius: 16,
-    backgroundColor: WARNA.primary,
+    backgroundColor: palette.pink[100],
+    borderWidth: 2,
+    borderColor: WARNA.primary,
     gap: 12,
   },
 
@@ -941,13 +897,13 @@ const styles = StyleSheet.create({
   },
 
   csvManagementTitle: {
-    color: WARNA.bg,
+    color: WARNA.primary,
     fontSize: 16,
     fontWeight: "800",
   },
 
   csvManagementDescription: {
-    color: WARNA.bg,
+    color: WARNA.primary,
     fontSize: 12,
     lineHeight: 18,
   },

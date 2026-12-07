@@ -1,5 +1,17 @@
-
-import { useCallback, useContext, useEffect, useState } from 'react';
+import FilterChips, {
+  type FilterChipOption,
+} from "@/components/ui/FilterChips";
+import HeaderPages from "@/components/ui/HeaderPages";
+import { palette } from "@/constants/theme";
+import { AuthContext } from "@/context/Auth.Context";
+import {
+  ambilDataKeuanganAslab,
+  type DataKeuanganAslab,
+  type TagihanKeuanganAslab,
+} from "@/services/aslab/keuanganService";
+import { WARNA as BASE_WARNA } from "@/styles/global";
+import { router } from "expo-router";
+import { useCallback, useContext, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -7,22 +19,12 @@ import {
   StyleSheet,
   Text,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import HeaderPages from '@/components/ui/HeaderPages';
-import FilterChips, { type FilterChipOption } from '@/components/ui/FilterChips';
-import { AuthContext } from '@/context/Auth.Context';
-import {
-  ambilDataKeuanganAslab,
-  type DataKeuanganAslab,
-  type TagihanKeuanganAslab,
-} from '@/services/aslab/keuanganService';
-import { WARNA as BASE_WARNA } from '@/styles/global';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const WARNA = {
   ...BASE_WARNA,
-  soft: '#F5F8F6',
+  soft: "#F5F8F6",
 };
 
 const DATA_AWAL: DataKeuanganAslab = {
@@ -37,35 +39,35 @@ const DATA_AWAL: DataKeuanganAslab = {
   daftarTagihan: [],
 };
 
-type FilterTagihan = 'semua' | 'belum_dibayar' | 'lunas';
+type FilterTagihan = "semua" | "belum_dibayar" | "lunas";
 const FILTER_TAGIHAN: FilterChipOption<FilterTagihan>[] = [
-  { id: 'semua', label: 'Semua' },
-  { id: 'belum_dibayar', label: 'Belum Dibayar' },
-  { id: 'lunas', label: 'Lunas' },
+  { id: "semua", label: "Semua" },
+  { id: "belum_dibayar", label: "Belum Dibayar" },
+  { id: "lunas", label: "Lunas" },
 ];
 
 function formatRupiah(nominal: number) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
     maximumFractionDigits: 0,
   }).format(nominal);
 }
 
 function formatTanggal(value?: { toDate: () => Date } | null) {
-  if (!value) return '-';
+  if (!value) return "-";
 
   try {
-    return value.toDate().toLocaleString('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Asia/Jakarta',
+    return value.toDate().toLocaleString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
     });
   } catch {
-    return '-';
+    return "-";
   }
 }
 
@@ -80,15 +82,17 @@ function KartuRingkasan({
 }) {
   return (
     <View style={styles.summaryCard}>
-      <Text style={styles.summaryLabel}>{judul}</Text>
-      <Text style={styles.summaryNumber}>{jumlah}</Text>
+      <View style={styles.summaryHeadingRow}>
+        <Text style={styles.summaryLabel}>{judul}</Text>
+        <Text style={styles.summaryNumber}>{jumlah}</Text>
+      </View>
       <Text style={styles.summaryDescription}>{keterangan}</Text>
     </View>
   );
 }
 
 function KartuTagihan({ item }: { item: TagihanKeuanganAslab }) {
-  const lunas = item.status === 'lunas';
+  const lunas = item.status === "lunas";
 
   return (
     <View style={styles.billCard}>
@@ -98,9 +102,14 @@ function KartuTagihan({ item }: { item: TagihanKeuanganAslab }) {
           <Text style={styles.billNim}>NIM: {item.nimPraktikan}</Text>
         </View>
 
-        <View style={[styles.statusBadge, lunas ? styles.statusLunas : styles.statusBelum]}>
+        <View
+          style={[
+            styles.statusBadge,
+            lunas ? styles.statusLunas : styles.statusBelum,
+          ]}
+        >
           <Text style={styles.statusText}>
-            {lunas ? 'Lunas' : 'Belum dibayar'}
+            {lunas ? "Lunas" : "Belum dibayar"}
           </Text>
         </View>
       </View>
@@ -119,9 +128,7 @@ function KartuTagihan({ item }: { item: TagihanKeuanganAslab }) {
 
       <View style={styles.infoRow}>
         <Text style={styles.infoLabel}>KETERLAMBATAN</Text>
-        <Text style={styles.infoValue}>
-          {item.menitTerlambat} menit
-        </Text>
+        <Text style={styles.infoValue}>{item.menitTerlambat} menit</Text>
       </View>
 
       <View style={styles.infoRow}>
@@ -138,19 +145,17 @@ function KartuTagihan({ item }: { item: TagihanKeuanganAslab }) {
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>STATUS PEMBAYARAN</Text>
                 <Text style={styles.infoValue}>
-                  {pembayaran.status === 'success'
-                    ? 'Berhasil'
-                    : pembayaran.status === 'pending'
-                      ? 'Menunggu'
-                      : 'Gagal'}
+                  {pembayaran.status === "success"
+                    ? "Berhasil"
+                    : pembayaran.status === "pending"
+                      ? "Menunggu"
+                      : "Gagal"}
                 </Text>
               </View>
 
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>METODE</Text>
-                <Text style={styles.infoValue}>
-                  {pembayaran.metode || '-'}
-                </Text>
+                <Text style={styles.infoValue}>{pembayaran.metode || "-"}</Text>
               </View>
 
               <View style={styles.infoRow}>
@@ -179,31 +184,31 @@ export default function AslabKeuanganScreen() {
 
   const [data, setData] = useState<DataKeuanganAslab>(DATA_AWAL);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   function kembali() {
     if (router.canGoBack()) router.back();
-    else router.replace('/aslab/beranda');
+    else router.replace("/aslab/beranda");
   }
 
-  const [filter, setFilter] = useState<FilterTagihan>('semua');
+  const [filter, setFilter] = useState<FilterTagihan>("semua");
 
   const muatData = useCallback(async () => {
     if (!uid) {
-      setError('Akun Aslab tidak ditemukan.');
+      setError("Akun Aslab tidak ditemukan.");
       setLoading(false);
       return;
     }
 
     try {
       setLoading(true);
-      setError('');
+      setError("");
 
       const hasil = await ambilDataKeuanganAslab(uid);
       setData(hasil);
     } catch (err) {
-      console.error('[ERROR KEUANGAN ASLAB]', err);
-      setError('Gagal mengambil data keuangan.');
+      console.error("[ERROR KEUANGAN ASLAB]", err);
+      setError("Gagal mengambil data keuangan.");
     } finally {
       setLoading(false);
     }
@@ -214,13 +219,13 @@ export default function AslabKeuanganScreen() {
   }, [muatData]);
 
   const daftarTagihan = data.daftarTagihan.filter((item) => {
-    if (filter === 'semua') return true;
+    if (filter === "semua") return true;
     return item.status === filter;
   });
 
   if (loading) {
     return (
-      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
         <ScrollView
           contentContainerStyle={styles.page}
           showsVerticalScrollIndicator={false}
@@ -236,7 +241,7 @@ export default function AslabKeuanganScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
@@ -279,9 +284,7 @@ export default function AslabKeuanganScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Daftar Tagihan</Text>
-            <Text style={styles.sectionCount}>
-              {daftarTagihan.length} data
-            </Text>
+            <Text style={styles.sectionCount}>{daftarTagihan.length} data</Text>
           </View>
 
           <FilterChips
@@ -295,8 +298,8 @@ export default function AslabKeuanganScreen() {
               <Text style={styles.emptyIcon}>◇</Text>
               <Text style={styles.emptyText}>
                 {data.daftarTagihan.length === 0
-                  ? 'Belum ada data tagihan untuk praktikum yang kamu kelola.'
-                  : 'Tidak ada tagihan pada kategori ini.'}
+                  ? "Belum ada data tagihan untuk praktikum yang kamu kelola."
+                  : "Tidak ada tagihan pada kategori ini."}
               </Text>
             </View>
           ) : (
@@ -306,14 +309,6 @@ export default function AslabKeuanganScreen() {
           )}
         </View>
 
-        <View style={styles.noteCard}>
-          <Text style={styles.noteTitle}>Informasi</Text>
-          <Text style={styles.noteText}>
-            Halaman ini hanya menampilkan informasi tagihan dan pembayaran.
-            Perubahan status pembayaran dilakukan melalui proses pembayaran
-            yang telah disediakan oleh sistem.
-          </Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -335,49 +330,56 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: "700",
     color: WARNA.text,
   },
   sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   sectionCount: {
     fontSize: 12,
     color: WARNA.textMuted,
   },
   summaryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12,
   },
   summaryCard: {
-    width: '47%',
+    width: "47%",
     flexGrow: 1,
-    backgroundColor: WARNA.surface,
+    backgroundColor: palette.teal[40],
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: WARNA.border,
     padding: 16,
     gap: 6,
   },
+  summaryHeadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
   summaryLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: WARNA.textMuted,
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+    color: palette.teal[90],
   },
   summaryNumber: {
-    fontSize: 27,
-    fontWeight: '800',
-    color: WARNA.primary,
+    fontSize: 16,
+    fontWeight: "800",
+    color: palette.pink[90],
   },
   summaryDescription: {
-    fontSize: 11,
-    color: WARNA.textMuted,
+    fontSize: 19,
+    lineHeight: 24,
+    fontWeight: "800",
+    color: WARNA.bg,
   },
   filterContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     padding: 5,
     borderRadius: 14,
     backgroundColor: WARNA.soft,
@@ -385,8 +387,8 @@ const styles = StyleSheet.create({
   },
   filterButton: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 10,
     paddingHorizontal: 4,
     borderRadius: 10,
@@ -396,13 +398,13 @@ const styles = StyleSheet.create({
   },
   filterText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: "600",
     color: WARNA.textMuted,
-    textAlign: 'center',
+    textAlign: "center",
   },
   filterTextActive: {
     color: WARNA.surface,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   billCard: {
     backgroundColor: WARNA.bg,
@@ -413,9 +415,9 @@ const styles = StyleSheet.create({
     gap: 11,
   },
   billTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     gap: 10,
   },
   billInfo: {
@@ -424,7 +426,7 @@ const styles = StyleSheet.create({
   },
   billName: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: "700",
     color: WARNA.text,
   },
   billNim: {
@@ -440,11 +442,11 @@ const styles = StyleSheet.create({
     backgroundColor: WARNA.highlight,
   },
   statusBelum: {
-    backgroundColor: 'rgba(53, 193, 194, 0.16)',
+    backgroundColor: "rgba(53, 193, 194, 0.16)",
   },
   statusText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     color: WARNA.text,
   },
   divider: {
@@ -453,27 +455,27 @@ const styles = StyleSheet.create({
     marginVertical: 3,
   },
   infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
     gap: 12,
   },
   infoLabel: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: "700",
     letterSpacing: 0.5,
     color: WARNA.textMuted,
   },
   infoValue: {
     flex: 1,
-    textAlign: 'right',
+    textAlign: "right",
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: "600",
     color: WARNA.text,
   },
   billAmount: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: "800",
     color: WARNA.primary,
   },
   paymentHistory: {
@@ -485,7 +487,7 @@ const styles = StyleSheet.create({
   },
   paymentTitle: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
     color: WARNA.text,
   },
   paymentItem: {
@@ -497,11 +499,11 @@ const styles = StyleSheet.create({
   noPayment: {
     fontSize: 11,
     color: WARNA.textMuted,
-    fontStyle: 'italic',
+    fontStyle: "italic",
   },
   emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: WARNA.soft,
     borderRadius: 14,
     paddingVertical: 28,
@@ -515,31 +517,13 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 13,
     color: WARNA.textMuted,
-    textAlign: 'center',
+    textAlign: "center",
     lineHeight: 20,
-  },
-  noteCard: {
-    padding: 16,
-    borderRadius: 14,
-    backgroundColor: WARNA.surface,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    gap: 7,
-  },
-  noteTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: WARNA.text,
-  },
-  noteText: {
-    fontSize: 11,
-    lineHeight: 18,
-    color: WARNA.textMuted,
   },
   loadingContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   loadingText: {
     marginTop: 12,
@@ -547,9 +531,9 @@ const styles = StyleSheet.create({
     color: WARNA.textMuted,
   },
   errorCard: {
-    backgroundColor: 'rgba(181, 24, 95, 0.08)',
+    backgroundColor: "rgba(181, 24, 95, 0.08)",
     borderWidth: 1,
-    borderColor: 'rgba(181, 24, 95, 0.2)',
+    borderColor: "rgba(181, 24, 95, 0.2)",
     borderRadius: 12,
     padding: 14,
     gap: 8,
@@ -557,11 +541,11 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     color: WARNA.primary,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   retryText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
     color: WARNA.primary,
   },
 });

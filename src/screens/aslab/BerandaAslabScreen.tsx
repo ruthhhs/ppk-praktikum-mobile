@@ -1,3 +1,6 @@
+import { HeaderBeranda } from "@/components/beranda/HeaderBeranda";
+import { SesiCard } from "@/components/sesi";
+import { firestoreRefs, listenCollection } from "@/services/firebase/firestore";
 import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -10,11 +13,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../hooks/useAuth";
-import { HeaderBeranda } from '@/components/beranda/HeaderBeranda';
-import { SesiCard } from '@/components/sesi';
-import { firestoreRefs, listenCollection } from '@/services/firebase/firestore';
 
-import { colors } from "../../constants/theme";
+import { colors, palette } from "../../constants/theme";
 import { globalStyles } from "../../styles/global";
 
 import {
@@ -36,7 +36,6 @@ type FilterPeriode = {
   label: string;
   value: PeriodeDashboard;
 };
-
 
 // =====================================
 // DATA AWAL
@@ -100,14 +99,14 @@ function Tombol({
 }) {
   const buttonStyle =
     variant === "outline"
-      ? globalStyles.buttonOutline
+      ? styles.primaryOutlineButton
       : variant === "danger"
         ? globalStyles.buttonDanger
         : globalStyles.buttonPrimary;
 
   const textStyle =
     variant === "outline"
-      ? globalStyles.buttonTextOutline
+      ? styles.primaryOutlineButtonText
       : variant === "danger"
         ? globalStyles.buttonTextDanger
         : globalStyles.buttonTextPrimary;
@@ -151,22 +150,12 @@ function HeaderSection({ judul, jumlah }: { judul: string; jumlah?: number }) {
 // COMPONENT RINGKASAN
 // =====================================
 
-function KartuRingkasan({
-  judul,
-  jumlah,
-  keterangan,
-}: {
-  judul: string;
-  jumlah: number;
-  keterangan: string;
-}) {
+function KartuRingkasan({ judul, jumlah }: { judul: string; jumlah: number }) {
   return (
     <View style={styles.summaryCard}>
       <Text style={styles.summaryLabel}>{judul}</Text>
 
       <Text style={styles.summaryNumber}>{jumlah}</Text>
-
-      <Text style={styles.summaryDescription}>{keterangan}</Text>
     </View>
   );
 }
@@ -277,7 +266,7 @@ function KartuPembayaran({
 
 export default function BerandaAslabScreen() {
   const { user, profile } = useAuth();
-  const [statusNotif, setStatusNotif] = useState({ uid: '', jumlah: 0 });
+  const [statusNotif, setStatusNotif] = useState({ uid: "", jumlah: 0 });
   const jumlahNotifBelumDibaca =
     statusNotif.uid === profile?.uid ? statusNotif.jumlah : 0;
   // =====================================
@@ -376,7 +365,6 @@ export default function BerandaAslabScreen() {
 
   function handleGantiPeriode(value: PeriodeDashboard) {
     if (value === periode) return;
-    setLoading(true);
     setError("");
     setPeriode(value);
   }
@@ -388,6 +376,13 @@ export default function BerandaAslabScreen() {
   function bukaPetaLaboratorium() {
     router.push("/aslab/peta" as Href);
   }
+
+  const jadwalBerlangsungTambahan = dashboard.jadwalBerlangsung.filter(
+    (jadwal) =>
+      !dashboard.sesiAktif.some((sesi) => sesi.jadwalId === jadwal.id),
+  );
+  const jumlahSesiPraktikumAktif =
+    dashboard.sesiAktif.length + jadwalBerlangsungTambahan.length;
 
   // =====================================
   // RENDER LOADING
@@ -416,10 +411,11 @@ export default function BerandaAslabScreen() {
         showsVerticalScrollIndicator={false}
       >
         <HeaderBeranda
-          nama={profile?.nama ?? user?.displayName ?? 'Aslab'}
+          nama={profile?.nama ?? user?.displayName ?? "Aslab"}
           role="aslab"
           jumlahBelumDibaca={jumlahNotifBelumDibaca}
-          onPressNotifikasi={() => router.push('/aslab/notifikasi' as Href)}
+          onPressNotifikasi={() => router.push("/aslab/notifikasi" as Href)}
+          style={styles.dashboardHeader}
         />
 
         {/* ERROR */}
@@ -439,25 +435,15 @@ export default function BerandaAslabScreen() {
             <KartuRingkasan
               judul="Praktikum"
               jumlah={dashboard.jumlahPraktikum}
-              keterangan="Praktikum aktif"
             />
 
-            <KartuRingkasan
-              judul="Kelas"
-              jumlah={dashboard.jumlahKelas}
-              keterangan="Kelas aktif"
-            />
+            <KartuRingkasan judul="Kelas" jumlah={dashboard.jumlahKelas} />
 
-            <KartuRingkasan
-              judul="Asprak"
-              jumlah={dashboard.jumlahAsprak}
-              keterangan="Asprak terdaftar"
-            />
+            <KartuRingkasan judul="Asprak" jumlah={dashboard.jumlahAsprak} />
 
             <KartuRingkasan
               judul="Praktikan"
               jumlah={dashboard.jumlahPraktikan}
-              keterangan="Praktikan terdaftar"
             />
           </View>
         </View>
@@ -467,20 +453,41 @@ export default function BerandaAslabScreen() {
         <View style={styles.section}>
           <HeaderSection
             judul="Sesi Praktikum Aktif"
-            jumlah={dashboard.sesiAktif.length}
+            jumlah={jumlahSesiPraktikumAktif}
           />
 
-          {dashboard.sesiAktif.length === 0 ? (
+          {jumlahSesiPraktikumAktif === 0 ? (
             <EmptyState pesan="Tidak ada sesi praktikum yang sedang dibuka." />
           ) : (
-            dashboard.sesiAktif.map((item) => (
-              <KartuSesiAktif
-                key={item.id}
-                kelasNama={item.kelasNama}
-                lokasi={item.lokasi}
-                pertemuanKe={item.pertemuanKe}
-              />
-            ))
+            <>
+              {dashboard.sesiAktif.map((item) => (
+                <KartuSesiAktif
+                  key={item.id}
+                  kelasNama={item.kelasNama}
+                  lokasi={item.lokasi}
+                  pertemuanKe={item.pertemuanKe}
+                />
+              ))}
+              {jadwalBerlangsungTambahan.map((item) => (
+                <SesiCard
+                  key={item.id}
+                  variant="aslab"
+                  namaAsisten={item.asistenNama}
+                  namaPraktikum={`${item.praktikumNama} - ${item.kelasNama}`}
+                  sesi={{
+                    id: item.id,
+                    pertemuanKe: item.pertemuanKe,
+                    kelas: item.kelasNama,
+                    lab: item.lokasi,
+                    tanggal: item.tanggal,
+                    jamMulai: item.jamMulai,
+                    jamSelesai: item.jamSelesai,
+                    status: "dibuka",
+                  }}
+                  badge={{ label: "Berlangsung", tone: "sukses" }}
+                />
+              ))}
+            </>
           )}
 
           <View style={styles.mapButtonContainer}>
@@ -525,39 +532,6 @@ export default function BerandaAslabScreen() {
                 </Pressable>
               );
             })}
-          </View>
-
-          {/* SEDANG BERLANGSUNG */}
-
-          <View style={styles.activitySection}>
-            <HeaderSection
-              judul="Sedang Berlangsung"
-              jumlah={dashboard.jadwalBerlangsung.length}
-            />
-
-            {dashboard.jadwalBerlangsung.length === 0 ? (
-              <EmptyState pesan="Tidak ada aktivitas yang sedang berlangsung." />
-            ) : (
-              dashboard.jadwalBerlangsung.map((item) => (
-                <SesiCard
-                  key={item.id}
-                  variant="aslab"
-                  namaAsisten={item.asistenNama}
-                  namaPraktikum={`${item.praktikumNama} - ${item.kelasNama}`}
-                  sesi={{
-                    id: item.id,
-                    pertemuanKe: item.pertemuanKe,
-                    kelas: item.kelasNama,
-                    lab: item.lokasi,
-                    tanggal: item.tanggal,
-                    jamMulai: item.jamMulai,
-                    jamSelesai: item.jamSelesai,
-                    status: "dibuka",
-                  }}
-                  badge={{ label: "Berlangsung", tone: "sukses" }}
-                />
-              ))
-            )}
           </View>
 
           {/* JADWAL MENDATANG */}
@@ -702,6 +676,19 @@ const styles = StyleSheet.create({
     color: WARNA.textMuted,
   },
 
+  dashboardHeader: {
+    marginBottom: 0,
+  },
+
+  primaryOutlineButton: {
+    borderColor: WARNA.primary,
+    backgroundColor: WARNA.bg,
+  },
+
+  primaryOutlineButtonText: {
+    color: WARNA.primary,
+  },
+
   activitySection: {
     gap: 12,
     marginTop: 10,
@@ -711,36 +698,33 @@ const styles = StyleSheet.create({
 
   summaryGrid: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
+    flexWrap: "nowrap",
+    gap: 4,
   },
 
   summaryCard: {
-    width: "47%",
-    flexGrow: 1,
-    backgroundColor: WARNA.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    padding: 16,
-    gap: 6,
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: palette.teal[30],
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    gap: 2,
   },
 
   summaryLabel: {
     fontSize: 12,
     fontWeight: "600",
-    color: WARNA.textMuted,
+    color: palette.teal[90],
+    textAlign: "center",
   },
 
   summaryNumber: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: "800",
-    color: WARNA.primary,
-  },
-
-  summaryDescription: {
-    fontSize: 11,
-    color: WARNA.textMuted,
+    color: WARNA.bg,
+    textAlign: "center",
+    marginBottom: 4,
   },
 
   // FILTER
