@@ -15,7 +15,6 @@ import { BannerJaringanOffline } from '@/components/praktikan/BannerKondisiPrese
 import {
   ambilNamaPraktikum,
   formatJamPresensi,
-  formatRentangJam,
   formatTanggalIndonesia,
   formatWaktuLengkapWib,
   usePraktikanStore,
@@ -29,7 +28,8 @@ import {
 import InfoModal from '@/components/ui/InfoModal';
 import HeaderPages from '@/components/ui/HeaderPages';
 import FilterChips from '@/components/ui/FilterChips';
-import { colors } from '@/constants/theme';
+import { SesiCard } from '@/components/sesi';
+import { colors, palette } from '@/constants/theme';
 import type { KategoriFinalIzin } from '@/data/firestoreType';
 import type {
   Pembayaran,
@@ -180,7 +180,7 @@ function cariJudulTagihan(
   };
 }
 
-function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
+function DetailKehadiran({ item }: { item: ItemRiwayatSesi }) {
   const {
     statusKehadiran,
     waktuPresensi,
@@ -200,12 +200,9 @@ function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
 
     return (
       <View style={styles.badgesWrapRow}>
-        <View style={styles.badgeHadir}>
-          <Text style={styles.badgeHadirText}>Hadir</Text>
-        </View>
         {catatanIzin ? (
           <Text style={styles.subStatusNote}>
-            {kategoriFinalIzin === 'sakit' ? 'Izin sakit disetujui' : 'Izin disetujui'}
+            {kategoriFinalIzin === 'sakit' ? 'Sakit disetujui' : 'Izin disetujui'}
           </Text>
         ) : null}
         {terlambat === true ? (
@@ -223,22 +220,17 @@ function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
   }
 
   if (statusKehadiran === 'izin_diterima') {
-    const labelIzin =
-      kategoriFinalIzin === 'sakit' ? 'Sakit Disetujui' : 'Izin Disetujui';
     return (
       <View style={styles.badgesWrapRow}>
-        <View style={styles.badgeIzin}>
-          <Text style={styles.badgeIzinText}>{labelIzin}</Text>
-        </View>
+        <Text style={styles.subStatusNote}>
+          {kategoriFinalIzin === 'sakit' ? 'Sakit disetujui' : 'Izin disetujui'}
+        </Text>
       </View>
     );
   }
 
   return (
     <View style={styles.badgesWrapRow}>
-      <View style={styles.badgeTidakHadir}>
-        <Text style={styles.badgeTidakHadirText}>Tidak hadir</Text>
-      </View>
       {statusIzinMentah === 'ditolak' ? (
         <Text style={styles.subStatusNote}>Izin ditolak</Text>
       ) : statusIzinMentah === 'menunggu' ? (
@@ -256,40 +248,31 @@ function RiwayatKehadiranCard({
   onPress: () => void;
 }) {
   const { sesi, namaPraktikum } = item;
+  const badge =
+    item.statusKehadiran === 'hadir'
+      ? { label: 'Hadir', tone: 'sukses' as const }
+      : item.statusKehadiran === 'izin_diterima'
+        ? { label: 'Izin diterima', tone: 'sukses' as const }
+        : { label: 'Tidak hadir', tone: 'gagal' as const };
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Buka detail ${namaPraktikum} pertemuan ${sesi.pertemuanKe}`}
+    <SesiCard
+      variant="praktikan"
+      sesi={sesi}
+      namaPraktikum={namaPraktikum}
+      badge={badge}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      <View style={styles.cardTopRow}>
-        <View style={styles.titleBlock}>
-          <Text style={styles.courseTitle}>
-            {namaPraktikum} · Pert. {sesi.pertemuanKe}
-          </Text>
-          <Text style={styles.sessionSubMeta}>
-            Kelas {sesi.kelas} · {sesi.lab}
-          </Text>
-        </View>
-        <Text style={styles.dateLabel}>
-          {formatTanggalIndonesia(sesi.tanggal)}
-        </Text>
-      </View>
-
-      <View style={styles.divider} />
-
-      <View style={styles.cardBottomRow}>
-        <AttendanceBadges item={item} />
-        <Text style={styles.scheduleClockText}>
-          {formatRentangJam(sesi.jamMulai, sesi.jamSelesai)}
-        </Text>
-      </View>
-      {item.catatanIzin ? (
-        <Text style={styles.subStatusNote}>Catatan izin: {item.catatanIzin}</Text>
-      ) : null}
-    </Pressable>
+      footer={
+        <>
+          <DetailKehadiran item={item} />
+          {item.catatanIzin ? (
+            <Text style={styles.subStatusNote}>
+              Catatan izin: {item.catatanIzin}
+            </Text>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -669,13 +652,6 @@ export default function RiwayatKehadiranScreen() {
 
   const headerKonten = (
     <View style={styles.headerContainer}>
-      <View style={styles.titleSection}>
-        <Text style={styles.studentIdentity}>
-          {currentUser.nama || 'Praktikan'}
-          {currentUser.nim ? ` · NIM ${currentUser.nim}` : ''}
-        </Text>
-      </View>
-
       {pesanErrorGabungan ? (
         <BannerJaringanOffline
           pesan={pesanErrorGabungan}
@@ -683,18 +659,6 @@ export default function RiwayatKehadiranScreen() {
           onCobaLagi={muatUlangData}
         />
       ) : null}
-
-      <FilterChips
-        options={OPSI_SEGMEN.map((opsi) => ({
-          id: opsi.key,
-          label:
-            opsi.key === 'pembayaran' && tagihanMenunggu.length > 0
-              ? `${opsi.label} (${tagihanMenunggu.length > 99 ? '99+' : tagihanMenunggu.length})`
-              : opsi.label,
-        }))}
-        selected={segmenAktif}
-        onSelect={pilihSegmen}
-      />
 
       {segmenAktif !== 'pembayaran' ? (
         <View style={styles.summaryCard}>
@@ -734,7 +698,7 @@ export default function RiwayatKehadiranScreen() {
               {statistikKehadiran.terlambat} Terlambat
             </Text>
             <Text style={styles.statSeparator}>·</Text>
-            <Text style={styles.statText}>
+            <Text style={styles.statTextGreen}>
               {statistikKehadiran.izinSakit} Hadir berizin
             </Text>
             <Text style={styles.statSeparator}>·</Text>
@@ -744,6 +708,18 @@ export default function RiwayatKehadiranScreen() {
           </View>
         </View>
       ) : null}
+
+      <FilterChips
+        options={OPSI_SEGMEN.map((opsi) => ({
+          id: opsi.key,
+          label:
+            opsi.key === 'pembayaran' && tagihanMenunggu.length > 0
+              ? `${opsi.label} (${tagihanMenunggu.length > 99 ? '99+' : tagihanMenunggu.length})`
+              : opsi.label,
+        }))}
+        selected={segmenAktif}
+        onSelect={pilihSegmen}
+      />
     </View>
   );
 
@@ -1136,7 +1112,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   summaryCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 20,
@@ -1189,7 +1165,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   statTextAlert: {
-    color: colors.primary,
+    color: palette.pink[40],
+    fontSize: 12,
+    fontWeight: '800',
+  },
+    statTextGreen: {
+    color: palette.green[60],
     fontSize: 12,
     fontWeight: '800',
   },
