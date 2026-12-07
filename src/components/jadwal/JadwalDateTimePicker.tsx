@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  FlatList,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
 import { colors, palette } from "../../constants/theme";
 
@@ -24,7 +27,7 @@ const NAMA_BULAN = [
   "Desember",
 ];
 const JAM_MULAI_MIN = 7;
-const JAM_SELESAI_MAX = 23;
+const JAM_SELESAI_MAX = 22;
 const JAM = Array.from(
   { length: JAM_SELESAI_MAX - JAM_MULAI_MIN + 1 },
   (_, index) => String(index + JAM_MULAI_MIN).padStart(2, "0"),
@@ -35,7 +38,7 @@ const MENIT = Array.from({ length: 60 }, (_, index) =>
 const TINGGI_ITEM = 44;
 const PADDING_RODA = TINGGI_ITEM * 2;
 const TINGGI_RODA = TINGGI_ITEM * 5;
-const JUMLAH_ULANGAN = 5;
+const JUMLAH_ULANGAN = 3;
 const SALINAN_TENGAH = Math.floor(JUMLAH_ULANGAN / 2);
 
 export type ModePemilihTanggalWaktu = "tanggal" | "waktu";
@@ -193,6 +196,41 @@ export function JadwalDateTimePicker({
   );
 }
 
+type WheelItemData = {
+  id: string;
+  label: string;
+};
+
+const WheelRow = memo(function WheelRow({
+  label,
+  jarak,
+  onPress,
+}: {
+  label: string;
+  jarak: number;
+  onPress: () => void;
+}) {
+  const terpilih = jarak === 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.wheelItem}
+    >
+      <Text
+        style={[
+          styles.wheelNumber,
+          jarak === 1 && styles.wheelNumberNear,
+          jarak >= 2 && styles.wheelNumberFar,
+          terpilih && styles.wheelNumberSelected,
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+});
+
 function RodaAngka({
   items,
   value,
@@ -207,117 +245,163 @@ function RodaAngka({
   const indeksAwal = Math.max(0, items.indexOf(value));
   const indeksVirtualAwal = indeksTengahAwal + indeksAwal;
 
-  const daftarMelingkar = useMemo(
+  const daftarMelingkar = useMemo<WheelItemData[]>(
     () =>
-      Array.from(
-        { length: panjang * JUMLAH_ULANGAN },
-        (_, index) => items[index % panjang],
-      ),
+      Array.from({ length: panjang * JUMLAH_ULANGAN }, (_, index) => ({
+        id: `${index}-${items[index % panjang]}`,
+        label: items[index % panjang],
+      })),
     [items, panjang],
   );
 
-  const scrollRef = useRef<ScrollView>(null);
-  const offsetRef = useRef(indeksVirtualAwal * TINGGI_ITEM);
+  const listRef = useRef<FlatList<WheelItemData>>(null);
   const indeksVirtualAktifRef = useRef(indeksVirtualAwal);
-  const initializedRef = useRef(false);
   const sedangMomentumRef = useRef(false);
   const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [indeksVirtualAktif, setIndeksVirtualAktif] =
     useState(indeksVirtualAwal);
 
-  const posisikanAwal = () => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-    const y = indeksVirtualAwal * TINGGI_ITEM;
-    offsetRef.current = y;
-    scrollRef.current?.scrollTo({ y, animated: false });
-  };
-
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (initializedRef.current) return;
-      initializedRef.current = true;
-      const y = indeksVirtualAwal * TINGGI_ITEM;
-      offsetRef.current = y;
-      scrollRef.current?.scrollTo({ y, animated: false });
-    });
     return () => {
-      cancelAnimationFrame(frame);
       if (snapTimerRef.current) {
         clearTimeout(snapTimerRef.current);
       }
     };
-  }, [indeksVirtualAwal]);
+  }, []);
 
-  function clampVirtualIndex(y: number): number {
-    return Math.max(
-      0,
-      Math.min(daftarMelingkar.length - 1, Math.round(y / TINGGI_ITEM)),
-    );
-  }
+  const clampVirtualIndex = useCallback(
+    (y: number): number =>
+      Math.max(
+        0,
+        Math.min(daftarMelingkar.length - 1, Math.round(y / TINGGI_ITEM)),
+      ),
+    [daftarMelingkar.length],
+  );
 
-  function indeksAsliDariVirtual(indeksVirtual: number): number {
-    return ((indeksVirtual % panjang) + panjang) % panjang;
-  }
+  const indeksAsliDariVirtual = useCallback(
+    (indeksVirtual: number): number =>
+      ((indeksVirtual % panjang) + panjang) % panjang,
+    [panjang],
+  );
 
-  function recenterJikaPerlu(indeksVirtual: number) {
-    const salinanSaatIni = Math.floor(indeksVirtual / panjang);
-    if (salinanSaatIni === SALINAN_TENGAH) return;
+  const recenterJikaPerlu = useCallback(
+    (indeksVirtual: number) => {
+      const salinanSaatIni = Math.floor(indeksVirtual / panjang);
+      if (salinanSaatIni === SALINAN_TENGAH) return;
 
-    const indeksTarget = indeksTengahAwal + indeksAsliDariVirtual(indeksVirtual);
-    const yTarget = indeksTarget * TINGGI_ITEM;
-    offsetRef.current = yTarget;
-    indeksVirtualAktifRef.current = indeksTarget;
-    setIndeksVirtualAktif(indeksTarget);
-    scrollRef.current?.scrollTo({ y: yTarget, animated: false });
-  }
+      const indeksTarget =
+        indeksTengahAwal + indeksAsliDariVirtual(indeksVirtual);
+      const yTarget = indeksTarget * TINGGI_ITEM;
+      indeksVirtualAktifRef.current = indeksTarget;
+      setIndeksVirtualAktif(indeksTarget);
+      listRef.current?.scrollToOffset({ offset: yTarget, animated: false });
+    },
+    [indeksAsliDariVirtual, indeksTengahAwal, panjang],
+  );
 
-  function rapikanPosisi(ySaatIni: number) {
-    const indeks = clampVirtualIndex(ySaatIni);
-    const yPas = indeks * TINGGI_ITEM;
-    const nilaiTerpilih = items[indeksAsliDariVirtual(indeks)];
+  const selesaikanPosisi = useCallback(
+    (ySaatIni: number) => {
+      const indeks = clampVirtualIndex(ySaatIni);
+      const yPas = indeks * TINGGI_ITEM;
+      const nilaiTerpilih = items[indeksAsliDariVirtual(indeks)];
 
-    indeksVirtualAktifRef.current = indeks;
-    setIndeksVirtualAktif(indeks);
-    onChange(nilaiTerpilih);
+      if (indeks !== indeksVirtualAktifRef.current) {
+        indeksVirtualAktifRef.current = indeks;
+        setIndeksVirtualAktif(indeks);
+      }
+      onChange(nilaiTerpilih);
 
-    if (Math.abs(ySaatIni - yPas) > 0.5) {
-      offsetRef.current = yPas;
-      scrollRef.current?.scrollTo({ y: yPas, animated: true });
-      if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+      if (Math.abs(ySaatIni - yPas) > 1) {
+        listRef.current?.scrollToOffset({ offset: yPas, animated: true });
+        if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = setTimeout(() => {
+          recenterJikaPerlu(indeks);
+        }, 180);
+        return;
+      }
+
+      recenterJikaPerlu(indeks);
+    },
+    [clampVirtualIndex, indeksAsliDariVirtual, items, onChange, recenterJikaPerlu],
+  );
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = event.nativeEvent.contentOffset.y;
+      const indeks = clampVirtualIndex(y);
+      if (indeks === indeksVirtualAktifRef.current) return;
+
+      indeksVirtualAktifRef.current = indeks;
+      setIndeksVirtualAktif(indeks);
+      onChange(items[indeksAsliDariVirtual(indeks)]);
+    },
+    [clampVirtualIndex, indeksAsliDariVirtual, items, onChange],
+  );
+
+  const getItemLayout = useCallback(
+    (_: ArrayLike<WheelItemData> | null | undefined, index: number) => ({
+      length: TINGGI_ITEM,
+      offset: TINGGI_ITEM * index,
+      index,
+    }),
+    [],
+  );
+
+  const pilihItem = useCallback(
+    (index: number, label: string) => {
+      if (snapTimerRef.current) {
+        clearTimeout(snapTimerRef.current);
+      }
+      const yTujuan = index * TINGGI_ITEM;
+      indeksVirtualAktifRef.current = index;
+      setIndeksVirtualAktif(index);
+      onChange(label);
+      listRef.current?.scrollToOffset({ offset: yTujuan, animated: true });
       snapTimerRef.current = setTimeout(() => {
-        recenterJikaPerlu(indeks);
-      }, 180);
-      return;
-    }
+        recenterJikaPerlu(index);
+      }, 240);
+    },
+    [onChange, recenterJikaPerlu],
+  );
 
-    recenterJikaPerlu(indeks);
-  }
-
-  function handleScroll(y: number) {
-    offsetRef.current = y;
-    const indeks = clampVirtualIndex(y);
-    if (indeks === indeksVirtualAktifRef.current) return;
-
-    indeksVirtualAktifRef.current = indeks;
-    setIndeksVirtualAktif(indeks);
-    onChange(items[indeksAsliDariVirtual(indeks)]);
-  }
+  const renderItem = useCallback(
+    ({ item, index }: { item: WheelItemData; index: number }) => {
+      const jarak = Math.min(2, Math.abs(index - indeksVirtualAktif));
+      return (
+        <WheelRow
+          label={item.label}
+          jarak={jarak}
+          onPress={() => pilihItem(index, item.label)}
+        />
+      );
+    },
+    [indeksVirtualAktif, pilihItem],
+  );
 
   return (
-    <ScrollView
-      ref={scrollRef}
+    <FlatList
+      ref={listRef}
+      data={daftarMelingkar}
+      keyExtractor={(item) => item.id}
+      renderItem={renderItem}
+      getItemLayout={getItemLayout}
+      initialScrollIndex={indeksVirtualAwal}
+      extraData={indeksVirtualAktif}
       style={styles.wheelColumn}
       contentContainerStyle={styles.wheelContent}
       showsVerticalScrollIndicator={false}
       snapToInterval={TINGGI_ITEM}
       snapToAlignment="start"
-      decelerationRate="fast"
+      decelerationRate={Platform.OS === "ios" ? "fast" : 0.985}
+      disableIntervalMomentum={false}
       bounces={false}
       overScrollMode="never"
       nestedScrollEnabled
-      onLayout={posisikanAwal}
-      onScroll={(event) => handleScroll(event.nativeEvent.contentOffset.y)}
+      windowSize={5}
+      initialNumToRender={11}
+      maxToRenderPerBatch={11}
+      removeClippedSubviews={Platform.OS === "android"}
+      onScroll={handleScroll}
       scrollEventThrottle={16}
       onScrollBeginDrag={() => {
         sedangMomentumRef.current = false;
@@ -333,62 +417,26 @@ function RodaAngka({
       }}
       onScrollEndDrag={(event) => {
         const y = event.nativeEvent.contentOffset.y;
-        offsetRef.current = y;
+        const velocityY = Math.abs(event.nativeEvent.velocity?.y ?? 0);
         if (snapTimerRef.current) {
           clearTimeout(snapTimerRef.current);
         }
-        snapTimerRef.current = setTimeout(() => {
-          if (!sedangMomentumRef.current) {
-            rapikanPosisi(offsetRef.current);
-          }
-        }, 60);
+        if (velocityY < 0.05) {
+          snapTimerRef.current = setTimeout(() => {
+            if (!sedangMomentumRef.current) {
+              selesaikanPosisi(y);
+            }
+          }, 120);
+        }
       }}
       onMomentumScrollEnd={(event) => {
         sedangMomentumRef.current = false;
         if (snapTimerRef.current) {
           clearTimeout(snapTimerRef.current);
         }
-        rapikanPosisi(event.nativeEvent.contentOffset.y);
+        selesaikanPosisi(event.nativeEvent.contentOffset.y);
       }}
-    >
-      {daftarMelingkar.map((item, index) => {
-        const jarak = Math.abs(index - indeksVirtualAktif);
-        const terpilih = jarak === 0;
-
-        return (
-          <Pressable
-            key={`${index}-${item}`}
-            accessibilityRole="button"
-            onPress={() => {
-              if (snapTimerRef.current) {
-                clearTimeout(snapTimerRef.current);
-              }
-              const yTujuan = index * TINGGI_ITEM;
-              offsetRef.current = yTujuan;
-              indeksVirtualAktifRef.current = index;
-              setIndeksVirtualAktif(index);
-              onChange(item);
-              scrollRef.current?.scrollTo({ y: yTujuan, animated: true });
-              snapTimerRef.current = setTimeout(() => {
-                recenterJikaPerlu(index);
-              }, 220);
-            }}
-            style={styles.wheelItem}
-          >
-            <Text
-              style={[
-                styles.wheelNumber,
-                jarak === 1 && styles.wheelNumberNear,
-                jarak >= 2 && styles.wheelNumberFar,
-                terpilih && styles.wheelNumberSelected,
-              ]}
-            >
-              {item}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    />
   );
 }
 
@@ -451,7 +499,7 @@ function JadwalDateTimePickerContent({
   }
 
   function simpanWaktu() {
-    if (jamTerbaruRef.current === "23" && menitTerbaruRef.current !== "00") {
+    if (jamTerbaruRef.current === "22" && menitTerbaruRef.current !== "00") {
       return;
     }
     onConfirm(`${jamTerbaruRef.current}:${menitTerbaruRef.current}`);
@@ -467,7 +515,7 @@ function JadwalDateTimePickerContent({
   const tanggalTidakValid =
     mode === "tanggal" && (tanggalTerpilih < today || tanggalAkhirPekan);
   const waktuDiLuarBatas =
-    mode === "waktu" && jam === "23" && menit !== "00";
+    mode === "waktu" && jam === "22" && menit !== "00";
   const konfirmasiNonaktif = tanggalTidakValid || waktuDiLuarBatas;
 
   return (

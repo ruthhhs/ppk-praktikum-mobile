@@ -38,6 +38,7 @@ const SESI_PENDING_ID = "sesi-belum-dibuka";
 const SESI_OTHER_ID = "sesi-kelas-lain";
 
 const JADWAL_ID = "jadwal-a";
+const JADWAL_PENDING_ID = "jadwal-belum-dibuka";
 const PRAKTIKAN_UID = "praktikan-1";
 const PRAKTIKAN_OTHER_UID = "praktikan-2";
 
@@ -189,6 +190,18 @@ beforeEach(async () => {
     await setDoc(doc(db, "jadwal", JADWAL_ID), {
       kelasId: KELAS_ID,
       pertemuanKe: 1,
+      tanggal: "2026-11-28",
+      jamMulai: "08:00",
+      jamSelesai: "10:00",
+      lokasi: "Lab B",
+      mulaiAt,
+      selesaiAt,
+      aktif: true,
+    });
+
+    await setDoc(doc(db, "jadwal", JADWAL_PENDING_ID), {
+      kelasId: KELAS_ID,
+      pertemuanKe: 2,
       tanggal: "2026-11-28",
       jamMulai: "08:00",
       jamSelesai: "10:00",
@@ -663,6 +676,28 @@ test("Aslab pemilik kelas dapat membuat jadwal", async () => {
 });
 
 test("Asprak dapat membuka sesi kelasnya", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertSucceeds(
+    bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID),
+  );
+});
+
+test("Asprak dapat membuka sesi setelah mulai memakai waktu jadwal, bukan timestamp sesi lama", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const sekarang = Date.now();
+
+    await updateDoc(doc(db, "jadwal", JADWAL_PENDING_ID), {
+      mulaiAt: new Date(sekarang - 5 * 60_000),
+      selesaiAt: new Date(sekarang + 30 * 60_000),
+    });
+    await updateDoc(doc(db, "sesi", SESI_PENDING_ID), {
+      mulaiAt: new Date(sekarang - 60 * 60_000),
+      selesaiAt: new Date(sekarang - 30 * 60_000),
+    });
+  });
+
   const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
 
   await assertSucceeds(

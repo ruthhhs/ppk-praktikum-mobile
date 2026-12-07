@@ -33,7 +33,6 @@ import {
   SesiLainSedangDibukaError,
   SesiTidakDapatDitutupError,
   bukaSesiDenganKode,
-  validasiDanSinkronkanWaktuSesiDiServer,
   tutupSesi,
 } from "../../services/firebase/sesiJadwal";
 import { rentangJadwalJakarta } from "../../services/validasi/sesi";
@@ -90,6 +89,24 @@ function getErrorMessage(error: unknown): string {
 
   const code = getFirestoreErrorCode(error);
   return code === "unknown" ? "Terjadi kesalahan yang tidak diketahui." : code;
+}
+
+function rentangJadwalTersinkron(jadwal: JadwalDoc) {
+  const rentang = rentangJadwalJakarta(jadwal);
+  const mulaiAt = jadwal.mulaiAt?.toDate();
+  const selesaiAt = jadwal.selesaiAt?.toDate();
+
+  if (
+    !rentang ||
+    !mulaiAt ||
+    !selesaiAt ||
+    mulaiAt.getTime() !== rentang.mulai.getTime() ||
+    selesaiAt.getTime() !== rentang.selesai.getTime()
+  ) {
+    return null;
+  }
+
+  return rentang;
 }
 
 type RawSesiItem = SesiDoc & {
@@ -563,7 +580,7 @@ export function AsistenWorkflowStoreProvider({
     kodePresensiMap,
   ]);
 
-  // Jadwal aktif milik kelas saya yang belum dipakai sesi dibuka/ditutup/terlewat.
+  // Jadwal aktif milik kelas saya yang belum dibuka, ditutup, atau terlewat.
   const jadwalSiap = useMemo<JadwalSiap[]>(() => {
     const dipakai = new Set(
       sesiSaya
@@ -737,102 +754,6 @@ export function AsistenWorkflowStoreProvider({
     }
   }
 
-  // "Hapus" = arsipkan (aktif:false). Rules melarang delete pada sesi dan kodePresensi.
-  async function hapusSesi(id: string): Promise<Result> {
-    const authError = requireAsprak();
-    if (authError) return authError;
-
-    const item = sesi.find((entry) => entry.id === id);
-    if (!item) return { success: false, message: "Sesi tidak ditemukan." };
-
-    if (item.status !== "belum_dibuka") {
-      return {
-        success: false,
-        message: "Hanya sesi berstatus belum dibuka yang dapat dihapus.",
-      };
-    }
-
-    try {
-      // Check attendance history
-      const attendees = await readCollection(firestoreRefs.presensi(id));
-      if (attendees.length > 0) {
-        return {
-          success: false,
-          message: "Sesi memiliki riwayat presensi; sesi tidak dapat dihapus.",
-        };
-      }
-
-      // Check permission request history
-      const requests = await readCollection(firestoreRefs.pengajuanIzin(id));
-      if (requests.length > 0) {
-        return {
-          success: false,
-          message: "Sesi memiliki pengajuan izin; sesi tidak dapat dihapus.",
-        };
-      }
-
-      // Hanya field `aktif` yang boleh berubah (validSessionArchive di Rules)
-      await updateDocument(firestoreRefs.sesiDoc(id), { aktif: false } as any);
-
-      return { success: true, message: "Sesi berhasil dihapus." };
-    } catch (error) {
-      return {
-        success: false,
-        message: `Gagal menghapus sesi (${getFirestoreErrorCode(error)}).`,
-      };
-    }
-  }
-
-  async function sinkronkanWaktuSesiJikaPerlu(
-    sesiId: string,
-    sesiSaatIni?: Pick<RawSesiItem, "mulaiAt" | "selesaiAt">,
-    rentangJadwal?: { mulai: Date; selesai: Date },
-    wajibValidasiServer = false,
-  ): Promise<boolean> {
-    const mulaiSesi = sesiSaatIni?.mulaiAt?.toDate?.();
-    const selesaiSesi = sesiSaatIni?.selesaiAt?.toDate?.();
-    const punyaWaktuSesi = Boolean(
-      mulaiSesi &&
-      selesaiSesi &&
-      selesaiSesi.getTime() > mulaiSesi.getTime(),
-    );
-    const waktuCocokDenganJadwal =
-      punyaWaktuSesi &&
-      (!rentangJadwal ||
-        (mulaiSesi!.getTime() === rentangJadwal.mulai.getTime() &&
-          selesaiSesi!.getTime() === rentangJadwal.selesai.getTime()));
-
-    if (waktuCocokDenganJadwal) {
-      return true;
-    }
-
-    try {
-      await validasiDanSinkronkanWaktuSesiDiServer(sesiId);
-      return true;
-    } catch (syncError) {
-      if (wajibValidasiServer) {
-        throw syncError;
-      }
-
-      if (syncError instanceof SesiDiLuarJadwalError) {
-        throw syncError;
-      }
-
-      if (punyaWaktuSesi) {
-        console.warn(
-          "[PERINGATAN SINKRONISASI SESI] Lanjut dengan waktu sesi tersimpan:",
-          syncError,
-        );
-        return false;
-      }
-
-      throw new SesiDiLuarJadwalError(
-        "Waktu sesi belum tersinkron dengan server. Minta Aslab memperbarui jadwal sesi ini.",
-        "WAKTU_SESI_TIDAK_VALID",
-      );
-    }
-  }
-
   async function buka(
     id: string,
     kode: string,
@@ -860,28 +781,30 @@ export function AsistenWorkflowStoreProvider({
     const sesiLainDibuka = periksaSesiLainDibuka(id);
     if (sesiLainDibuka) return sesiLainDibuka;
 
-    const rawSesiItem = sesiSaya.find((entry) => entry.id === id);
     const jadwalTerkait = item.jadwalId
-      ? jadwalList.find((j) => j.id === item.jadwalId)
+      ? jadwalList.find((jadwal) => jadwal.id === item.jadwalId)
       : undefined;
-    const rentangJadwal = jadwalTerkait
-      ? rentangJadwalJakarta(jadwalTerkait) ?? undefined
-      : undefined;
+    if (
+      !jadwalTerkait ||
+      !jadwalTerkait.aktif ||
+      jadwalTerkait.kelasId !== item.kelasId ||
+      !rentangJadwalTersinkron(jadwalTerkait)
+    ) {
+      return {
+        success: false,
+        message:
+          "Jadwal aktif tidak ditemukan atau waktu server belum sinkron. Muat ulang jadwal dan coba lagi.",
+      };
+    }
 
     pembukaanSesiBerlangsungRef.current = true;
     try {
-      const gunakanValidasiWaktuFirestore = await sinkronkanWaktuSesiJikaPerlu(
-        id,
-        rawSesiItem,
-        rentangJadwal,
-        Boolean(item.jadwalId),
-      );
       await bukaSesiDenganKode({
         sesiId: id,
         asprakUid: currentUser.id,
         kode: kode.trim(),
         catatan: catatan?.trim() || item.catatan || "",
-        gunakanValidasiWaktuFirestore,
+        gunakanValidasiWaktuFirestore: true,
       });
 
       // Perubahan sesi di Firestore adalah transaksi utama.
@@ -980,7 +903,6 @@ export function AsistenWorkflowStoreProvider({
     const praktikum = praktikumList.find((p) => p.id === kelas.praktikumId);
 
     const sesiAda = sesi.find((s) => s.jadwalId === jadwalId);
-    const rawSesiAda = sesiSaya.find((s) => s.jadwalId === jadwalId);
     if (sesiAda && sesiAda.status !== "belum_dibuka") {
       return {
         success: false,
@@ -992,11 +914,12 @@ export function AsistenWorkflowStoreProvider({
     const sesiLainDibuka = periksaSesiLainDibuka(sesiAda?.id ?? "");
     if (sesiLainDibuka) return sesiLainDibuka;
 
-    const rentangJadwal = rentangJadwalJakarta(jadwal);
+    const rentangJadwal = rentangJadwalTersinkron(jadwal);
     if (!rentangJadwal) {
       return {
         success: false,
-        message: "Tanggal atau rentang jam jadwal tidak valid.",
+        message:
+          "Rentang jadwal tidak valid atau waktu server belum sinkron. Muat ulang jadwal dan coba lagi.",
       };
     }
 
@@ -1021,41 +944,21 @@ export function AsistenWorkflowStoreProvider({
     try {
       // Sesi belum_dibuka yang sudah ada dipakai ulang (mis. percobaan
       // sebelumnya putus di tengah), supaya tidak muncul sesi ganda.
-      let sesiId = sesiAda?.id;
-      if (!sesiId) {
-        try {
-          sesiId = await addDocument(firestoreRefs.sesi(), {
-            ...payload,
-            status: "belum_dibuka",
-            openedAt: null,
-            closedAt: null,
-          });
-        } catch (createError) {
-          if (getFirestoreErrorCode(createError).includes("permission-denied")) {
-            throw new SesiDiLuarJadwalError(
-              "Dokumen sesi belum tersedia untuk jadwal ini. Minta Aslab membuat ulang atau sinkronkan jadwal.",
-              "WAKTU_SESI_TIDAK_VALID",
-            );
-          }
-          throw createError;
-        }
-      }
+      const sesiId =
+        sesiAda?.id ??
+        (await addDocument(firestoreRefs.sesi(), {
+          ...payload,
+          status: "belum_dibuka",
+          openedAt: null,
+          closedAt: null,
+        }));
 
-      const waktuSesiDibuat = !sesiAda
-        ? { mulaiAt: payload.mulaiAt, selesaiAt: payload.selesaiAt }
-        : undefined;
-      const gunakanValidasiWaktuFirestore = await sinkronkanWaktuSesiJikaPerlu(
-        sesiId,
-        rawSesiAda ?? waktuSesiDibuat,
-        rentangJadwal,
-        true,
-      );
       await bukaSesiDenganKode({
         sesiId,
         asprakUid: currentUser.id,
         kode: kode.trim(),
         catatan: catatanBersih,
-        gunakanValidasiWaktuFirestore,
+        gunakanValidasiWaktuFirestore: true,
       });
       // Kegagalan notifikasi tidak membatalkan sesi yang sudah tersimpan.
       try {

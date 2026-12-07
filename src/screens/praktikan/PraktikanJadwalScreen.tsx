@@ -405,7 +405,7 @@ export default function PraktikanJadwalScreen() {
                     namaPraktikum={namaPraktikum}
                     onPress={() => bukaDetailSesi(sesiAktif.id)}
                     badge={badgeSesiAktif}
-                    keterangan={`${nilaiStatStatus}${sesiBentrokIds.has(sesiAktif.id) ? ' · Jadwal bentrok' : ''}`}
+                    keterangan={nilaiStatStatus}
                     footer={
                       <View style={styles.activeActionRow}>
                         <Pressable

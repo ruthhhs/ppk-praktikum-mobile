@@ -61,77 +61,6 @@ export class SesiTidakDapatDitutupError extends Error {
   }
 }
 
-export async function validasiDanSinkronkanWaktuSesiDiServer(
-  sesiId: string,
-): Promise<void> {
-  const pengguna = rnAuth.currentUser;
-  if (!pengguna) {
-    throw new Error("Sesi login tidak ditemukan. Silakan masuk kembali.");
-  }
-
-  const projectId = rnDb.app.options.projectId;
-  if (!projectId) {
-    throw new Error("Project Firebase belum dikonfigurasi.");
-  }
-
-  const token = await pengguna.getIdToken();
-  const response = await fetch(
-    `https://asia-southeast2-${projectId}.cloudfunctions.net/sinkronkanWaktuSesiSebelumBuka`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ sesiId }),
-    },
-  );
-
-  const isiRespons = await response.text();
-  let hasil: unknown;
-  try {
-    hasil = JSON.parse(isiRespons);
-  } catch {
-    const tipeKonten = response.headers.get("content-type") ?? "tidak diketahui";
-    throw new Error(
-      `Endpoint sinkronisasi waktu mengembalikan respons non-JSON (HTTP ${response.status}, ${tipeKonten}). Pastikan Cloud Function sinkronkanWaktuSesiSebelumBuka sudah di-deploy di asia-southeast2.`,
-    );
-  }
-
-  if (!response.ok) {
-    const pesan =
-      typeof hasil === "object" &&
-      hasil !== null &&
-      "message" in hasil &&
-      typeof hasil.message === "string"
-        ? hasil.message
-        : `Sinkronisasi waktu sesi gagal (${response.status}).`;
-
-    if (
-      response.status === 400 ||
-      response.status === 401 ||
-      response.status === 403 ||
-      response.status === 409
-    ) {
-      throw new SesiDiLuarJadwalError(
-        pesan,
-        response.status === 409 ? "DI_LUAR_JENDELA_WAKTU" : "WAKTU_SESI_TIDAK_VALID",
-      );
-    }
-
-    throw new Error(pesan);
-  }
-
-  if (
-    typeof hasil !== "object" ||
-    hasil === null ||
-    !("success" in hasil) ||
-    hasil.success !== true
-  ) {
-    throw new Error("Sinkronisasi waktu sesi tidak berhasil.");
-  }
-}
-
 async function pastikanTidakAdaSesiLainDibuka(
   asprakUid: string,
   sesiId: string,
@@ -253,7 +182,10 @@ export async function bukaSesiDenganKode(params: {
         throw new Error("Kelas sesi ini belum memiliki laboratorium.");
       }
 
-      if (!sesi.mulaiAt || !sesi.selesaiAt) {
+      if (
+        !params.gunakanValidasiWaktuFirestore &&
+        (!sesi.mulaiAt || !sesi.selesaiAt)
+      ) {
         throw new SesiDiLuarJadwalError(
           "Jadwal sesi belum memiliki waktu mulai dan selesai yang valid. Minta Aslab memperbarui jadwal.",
           "WAKTU_SESI_TIDAK_VALID",
@@ -306,7 +238,7 @@ export async function bukaSesiDenganKode(params: {
         : "";
     if (code.includes("permission-denied")) {
       throw new SesiDiLuarJadwalError(
-        "Sesi ditolak oleh aturan server. Pastikan tidak ada sesi lain yang sedang dibuka di lab yang sama, praktikum aktif, dan waktu saat ini masih dalam jendela sesi.",
+        "Server menolak pembukaan sesi. Pastikan jadwal masih aktif dan belum berakhir, kelas serta praktikum aktif, dan tidak ada sesi lain yang sedang dibuka di laboratorium.",
         "DI_LUAR_JENDELA_WAKTU",
       );
     }
