@@ -61,6 +61,73 @@ export class SesiTidakDapatDitutupError extends Error {
   }
 }
 
+export async function validasiDanSinkronkanWaktuSesiDiServer(
+  sesiId: string,
+): Promise<void> {
+  const pengguna = rnAuth.currentUser;
+  if (!pengguna) {
+    throw new Error("Sesi login tidak ditemukan. Silakan masuk kembali.");
+  }
+
+  const projectId = rnDb.app.options.projectId;
+  if (!projectId) {
+    throw new Error("Project Firebase belum dikonfigurasi.");
+  }
+
+  const token = await pengguna.getIdToken();
+  const response = await fetch(
+    `https://asia-southeast2-${projectId}.cloudfunctions.net/sinkronkanWaktuSesiSebelumBuka`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ sesiId }),
+    },
+  );
+
+  let hasil: unknown;
+  try {
+    hasil = await response.json();
+  } catch {
+    throw new Error("Respons sinkronisasi waktu sesi tidak valid.");
+  }
+
+  if (!response.ok) {
+    const pesan =
+      typeof hasil === "object" &&
+      hasil !== null &&
+      "message" in hasil &&
+      typeof hasil.message === "string"
+        ? hasil.message
+        : `Sinkronisasi waktu sesi gagal (${response.status}).`;
+
+    if (
+      response.status === 400 ||
+      response.status === 401 ||
+      response.status === 403 ||
+      response.status === 409
+    ) {
+      throw new SesiDiLuarJadwalError(
+        pesan,
+        response.status === 409 ? "DI_LUAR_JENDELA_WAKTU" : "WAKTU_SESI_TIDAK_VALID",
+      );
+    }
+
+    throw new Error(pesan);
+  }
+
+  if (
+    typeof hasil !== "object" ||
+    hasil === null ||
+    !("success" in hasil) ||
+    hasil.success !== true
+  ) {
+    throw new Error("Sinkronisasi waktu sesi tidak berhasil.");
+  }
+}
+
 async function pastikanTidakAdaSesiLainDibuka(
   asprakUid: string,
   sesiId: string,
@@ -93,6 +160,7 @@ export async function bukaSesiDenganKode(params: {
   asprakUid: string;
   kode: string;
   catatan: string;
+  waktuSudahDivalidasiServer?: boolean;
 }): Promise<void> {
   const asprakUid = rnAuth.currentUser?.uid;
   if (!asprakUid) {
@@ -113,117 +181,133 @@ export async function bukaSesiDenganKode(params: {
 
   await pastikanTidakAdaSesiLainDibuka(asprakUid, params.sesiId);
 
-  await runTransaction(rnDb, async (transaction) => {
-    const sesiRef = firestoreRefs.sesiDoc(params.sesiId);
-    const lockAsprakRef = firestoreRefs.kunciSesiAsprak(asprakUid);
+  try {
+    await runTransaction(rnDb, async (transaction) => {
+      const sesiRef = firestoreRefs.sesiDoc(params.sesiId);
+      const lockAsprakRef = firestoreRefs.kunciSesiAsprak(asprakUid);
 
-    const [sesiSnap, lockAsprakSnap] = await Promise.all([
-      transaction.get(sesiRef),
-      transaction.get(lockAsprakRef),
-    ]);
+      const [sesiSnap, lockAsprakSnap] = await Promise.all([
+        transaction.get(sesiRef),
+        transaction.get(lockAsprakRef),
+      ]);
 
-    if (!sesiSnap.exists()) {
-      throw new Error("Data sesi tidak ditemukan.");
-    }
+      if (!sesiSnap.exists()) {
+        throw new Error("Data sesi tidak ditemukan.");
+      }
 
-    const sesi = sesiSnap.data() as SesiDoc & {
-      aktif?: boolean;
-      tanggal?: string;
-      jamMulai?: string;
-      jamSelesai?: string;
-    };
+      const sesi = sesiSnap.data() as SesiDoc & {
+        aktif?: boolean;
+        tanggal?: string;
+        jamMulai?: string;
+        jamSelesai?: string;
+      };
 
-    if (sesi.aktif === false) {
+      if (sesi.aktif === false) {
+        throw new SesiDiLuarJadwalError(
+          "Sesi ini sudah tidak aktif.",
+          "SESI_TIDAK_AKTIF",
+        );
+      }
+      if (sesi.terlewat === true) {
+        throw new SesiDiLuarJadwalError(
+          "Sesi yang sudah terlewat tidak dapat dibuka lagi.",
+          "SESI_TERLEWAT",
+        );
+      }
+      if (sesi.status !== "belum_dibuka") {
+        throw new SesiDiLuarJadwalError(
+          "Hanya sesi yang belum dibuka yang dapat dimulai.",
+          "STATUS_SESI_TIDAK_VALID",
+        );
+      }
+      if (lockAsprakSnap.exists()) {
+        throw new SesiLainSedangDibukaError();
+      }
+
+      const kelasSnap = await transaction.get(firestoreRefs.kelasDoc(sesi.kelasId));
+      if (!kelasSnap.exists()) {
+        throw new Error("Kelas sesi tidak ditemukan.");
+      }
+
+      const kelas = kelasSnap.data();
+      if (
+        !kelas ||
+        !Array.isArray(kelas.asistenUids) ||
+        !kelas.asistenUids.includes(asprakUid)
+      ) {
+        throw new Error("Anda tidak memiliki akses untuk membuka sesi ini.");
+      }
+      if (kelas.aktif !== true) {
+        throw new SesiDiLuarJadwalError(
+          "Kelas sesi sudah tidak aktif.",
+          "KELAS_TIDAK_AKTIF",
+        );
+      }
+
+      const laboratoriumId = kelas.labId?.trim();
+      if (!laboratoriumId) {
+        throw new Error("Kelas sesi ini belum memiliki laboratorium.");
+      }
+
+      if (!sesi.mulaiAt || !sesi.selesaiAt) {
+        throw new SesiDiLuarJadwalError(
+          "Jadwal sesi belum memiliki waktu mulai dan selesai yang valid. Minta Aslab memperbarui jadwal.",
+          "WAKTU_SESI_TIDAK_VALID",
+        );
+      }
+
+      if (!params.waktuSudahDivalidasiServer) {
+        const jendela = statusJendelaSesi(
+          {
+            mulaiAt: sesi.mulaiAt,
+            selesaiAt: sesi.selesaiAt,
+            terlewat: sesi.terlewat,
+            tanggal: sesi.tanggal,
+            jamMulai: sesi.jamMulai,
+            jamSelesai: sesi.jamSelesai,
+          },
+          new Date(),
+        );
+        if (!jendela.bisaDibuka) {
+          throw new SesiDiLuarJadwalError(
+            jendela.alasan,
+            "DI_LUAR_JENDELA_WAKTU",
+          );
+        }
+      }
+
+      transaction.update(sesiRef, {
+        status: "dibuka",
+        openedAt: serverTimestamp(),
+        dibukaPada: serverTimestamp(),
+        catatan: params.catatan,
+      });
+      transaction.set(lockAsprakRef, {
+        sesiId: params.sesiId,
+        dibukaPada: serverTimestamp(),
+      });
+      transaction.set(firestoreRefs.kunciSesiLaboratorium(laboratoriumId), {
+        sesiId: params.sesiId,
+        dibukaPada: serverTimestamp(),
+      });
+      transaction.set(firestoreRefs.kodePresensi(params.sesiId), {
+        kode: params.kode,
+        updatedAt: serverTimestamp(),
+      });
+    });
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : "";
+    if (code.includes("permission-denied")) {
       throw new SesiDiLuarJadwalError(
-        "Sesi ini sudah tidak aktif.",
-        "SESI_TIDAK_AKTIF",
-      );
-    }
-    if (sesi.terlewat === true) {
-      throw new SesiDiLuarJadwalError(
-        "Sesi yang sudah terlewat tidak dapat dibuka lagi.",
-        "SESI_TERLEWAT",
-      );
-    }
-    if (sesi.status !== "belum_dibuka") {
-      throw new SesiDiLuarJadwalError(
-        "Hanya sesi yang belum dibuka yang dapat dimulai.",
-        "STATUS_SESI_TIDAK_VALID",
-      );
-    }
-    if (lockAsprakSnap.exists()) {
-      throw new SesiLainSedangDibukaError();
-    }
-
-    const kelasSnap = await transaction.get(firestoreRefs.kelasDoc(sesi.kelasId));
-    if (!kelasSnap.exists()) {
-      throw new Error("Kelas sesi tidak ditemukan.");
-    }
-
-    const kelas = kelasSnap.data();
-    if (
-      !kelas ||
-      !Array.isArray(kelas.asistenUids) ||
-      !kelas.asistenUids.includes(asprakUid)
-    ) {
-      throw new Error("Anda tidak memiliki akses untuk membuka sesi ini.");
-    }
-    if (kelas.aktif !== true) {
-      throw new SesiDiLuarJadwalError(
-        "Kelas sesi sudah tidak aktif.",
-        "KELAS_TIDAK_AKTIF",
-      );
-    }
-
-    const laboratoriumId = kelas.labId?.trim();
-    if (!laboratoriumId) {
-      throw new Error("Kelas sesi ini belum memiliki laboratorium.");
-    }
-
-    if (!sesi.mulaiAt || !sesi.selesaiAt) {
-      throw new SesiDiLuarJadwalError(
-        "Jadwal sesi belum memiliki waktu mulai dan selesai yang valid. Hubungi Aslab untuk memperbarui jadwal.",
-        "WAKTU_SESI_TIDAK_VALID",
-      );
-    }
-
-    const jendela = statusJendelaSesi(
-      {
-        mulaiAt: sesi.mulaiAt,
-        selesaiAt: sesi.selesaiAt,
-        terlewat: sesi.terlewat,
-        tanggal: sesi.tanggal,
-        jamMulai: sesi.jamMulai,
-        jamSelesai: sesi.jamSelesai,
-      },
-      new Date(),
-    );
-    if (!jendela.bisaDibuka) {
-      throw new SesiDiLuarJadwalError(
-        jendela.alasan,
+        "Sesi ditolak oleh aturan server. Pastikan tidak ada sesi lain yang sedang dibuka di lab yang sama, praktikum aktif, dan waktu saat ini masih dalam jendela sesi.",
         "DI_LUAR_JENDELA_WAKTU",
       );
     }
-
-    transaction.update(sesiRef, {
-      status: "dibuka",
-      openedAt: serverTimestamp(),
-      dibukaPada: serverTimestamp(),
-      catatan: params.catatan,
-    });
-    transaction.set(lockAsprakRef, {
-      sesiId: params.sesiId,
-      dibukaPada: serverTimestamp(),
-    });
-    transaction.set(firestoreRefs.kunciSesiLaboratorium(laboratoriumId), {
-      sesiId: params.sesiId,
-      dibukaPada: serverTimestamp(),
-    });
-    transaction.set(firestoreRefs.kodePresensi(params.sesiId), {
-      kode: params.kode,
-      updatedAt: serverTimestamp(),
-    });
-  });
+    throw error;
+  }
 }
 
 export async function tutupSesi(params: {

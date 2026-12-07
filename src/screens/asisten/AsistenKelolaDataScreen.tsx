@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import HeaderPages from '@/components/ui/HeaderPages';
 import FilterChips from '@/components/ui/FilterChips';
-import { colors } from "../../constants/theme";
+import { colors, palette } from "../../constants/theme";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
 import {
   JadwalDateTimeField,
@@ -90,6 +90,9 @@ function errorMessage(error: unknown) {
   }
   if (code.includes("unavailable")) {
     return "Firestore tidak tersedia. Periksa koneksi internet.";
+  }
+  if (code === "unknown" && error instanceof Error && error.message.trim()) {
+    return error.message;
   }
   return `Operasi Firestore gagal (${code}).`;
 }
@@ -824,9 +827,11 @@ export default function AsistenKelolaDataScreen() {
             </ScrollView>
 
             {formError ? (
-              <Text accessibilityRole="alert" style={styles.errorText}>
-                {formError}
-              </Text>
+              <View accessibilityRole="alert" style={styles.formErrorBanner}>
+                <Text style={styles.formErrorBannerText}>
+                  {formError}
+                </Text>
+              </View>
             ) : null}
 
             <View style={styles.inline}>
@@ -1102,6 +1107,20 @@ const styles = StyleSheet.create({
   },
   inline: { flexDirection: "row", gap: 9, marginTop: 12 },
   errorText: { color: colors.primary, fontSize: 12, marginTop: 8 },
+  formErrorBanner: {
+    marginTop: 8,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: palette.pink[95],
+    borderWidth: 1,
+    borderColor: palette.pink[80],
+  },
+  formErrorBannerText: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 18,
+  },
   modalButton: {
     flex: 1,
     alignItems: "center",

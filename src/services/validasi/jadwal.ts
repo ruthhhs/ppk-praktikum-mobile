@@ -12,6 +12,7 @@ export type KodeValidasiJadwal =
   | "JADWAL_ACUAN_TIDAK_VALID"
   | "TANGGAL_TIDAK_VALID"
   | "TANGGAL_LAMPAU"
+  | "HARI_TIDAK_VALID"
   | "JADWAL_SUDAH_DIMULAI"
   | "JAM_TIDAK_VALID"
   | "DURASI_TIDAK_VALID"
@@ -95,6 +96,21 @@ function tanggalJakarta(date: Date): string {
   return waktuJakarta.toISOString().slice(0, 10);
 }
 
+function apakahAkhirPekan(tanggal: string): boolean {
+  const cocok = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal);
+  if (!cocok) return false;
+
+  const tahun = Number(cocok[1]);
+  const bulan = Number(cocok[2]);
+  const hari = Number(cocok[3]);
+  const hariDalamMinggu = new Date(
+    Date.UTC(tahun, bulan - 1, hari),
+  ).getUTCDay();
+
+  // 0 = Minggu, 6 = Sabtu
+  return hariDalamMinggu === 0 || hariDalamMinggu === 6;
+}
+
 function pastikanTanggalTidakLampau(tanggal: string, sekarang: Date): void {
   if (!tanggalValid(tanggal)) {
     throw new ValidasiError(
@@ -107,6 +123,13 @@ function pastikanTanggalTidakLampau(tanggal: string, sekarang: Date): void {
     throw new ValidasiError(
       "TANGGAL_LAMPAU",
       "Jadwal tidak dapat dibuat pada tanggal yang sudah lewat.",
+    );
+  }
+
+  if (apakahAkhirPekan(tanggal)) {
+    throw new ValidasiError(
+      "HARI_TIDAK_VALID",
+      "Jadwal praktikum hanya tersedia pada hari Senin sampai Jumat.",
     );
   }
 }
@@ -122,6 +145,18 @@ function pastikanRentangJamValid(
     throw new ValidasiError(
       "JAM_TIDAK_VALID",
       "Jam harus menggunakan format 24 jam HH:mm.",
+    );
+  }
+
+  if (
+    mulai < BATAS_JADWAL.jamMulaiMinimumMenit ||
+    mulai > BATAS_JADWAL.jamSelesaiMaksimumMenit ||
+    selesai < BATAS_JADWAL.jamMulaiMinimumMenit ||
+    selesai > BATAS_JADWAL.jamSelesaiMaksimumMenit
+  ) {
+    throw new ValidasiError(
+      "JAM_TIDAK_VALID",
+      `Jam jadwal praktikum hanya diperbolehkan antara ${BATAS_JADWAL.jamMulaiMinimum} sampai ${BATAS_JADWAL.jamSelesaiMaksimum}.`,
     );
   }
 

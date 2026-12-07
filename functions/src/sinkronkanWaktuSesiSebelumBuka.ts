@@ -168,14 +168,16 @@ export const sinkronkanWaktuSesiSebelumBuka = onRequest(
 
         const mulaiAt = Timestamp.fromDate(mulai);
         const selesaiAt = Timestamp.fromDate(selesai);
+        const batasAwalBuka = mulaiAt.toMillis() - 15 * 60_000;
         const sekarang = Timestamp.now().toMillis();
         if (
-          sekarang < mulaiAt.toMillis() ||
+          sekarang < batasAwalBuka ||
           sekarang >= selesaiAt.toMillis()
         ) {
           throw new PermintaanSinkronisasiError(
             409,
-            "Sesi hanya dapat dibuka dalam rentang waktu jadwal.",
+            "Sesi hanya dapat dibuka mulai 15 menit sebelum jadwal " +
+              "hingga waktu sesi berakhir.",
           );
         }
 
