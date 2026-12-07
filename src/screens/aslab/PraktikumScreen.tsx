@@ -16,6 +16,7 @@ import FilterChips from "../../components/ui/FilterChips";
 import HeaderPages from "../../components/ui/HeaderPages";
 
 import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
+import { palette } from "../../constants/theme";
 
 import type { PraktikumDoc } from "../../data/firestoreType";
 import { useAuth } from "../../hooks/useAuth";
@@ -856,6 +857,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
+    paddingHorizontal: 4,
   },
 
   sectionHeading: {
@@ -883,7 +885,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 14,
     borderRadius: 16,
-    backgroundColor: WARNA.primary,
+    backgroundColor: palette.pink[100],
+    borderWidth: 2,
+    borderColor: WARNA.primary,
     gap: 12,
   },
 
@@ -893,13 +897,13 @@ const styles = StyleSheet.create({
   },
 
   csvManagementTitle: {
-    color: WARNA.bg,
+    color: WARNA.primary,
     fontSize: 16,
     fontWeight: "800",
   },
 
   csvManagementDescription: {
-    color: WARNA.bg,
+    color: WARNA.primary,
     fontSize: 12,
     lineHeight: 18,
   },
