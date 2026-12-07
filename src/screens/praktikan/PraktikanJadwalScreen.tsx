@@ -228,7 +228,7 @@ export default function PraktikanJadwalScreen() {
   const bukaDetailSesi = (sesiId: string) => {
     router.push({
       pathname: '/praktikan/detail-sesi',
-      params: { sesiId },
+      params: { sesiId, returnTo: 'beranda' },
     });
   };
 
@@ -243,7 +243,7 @@ export default function PraktikanJadwalScreen() {
   };
 
   const bukaTagihanRiwayat = () => {
-    router.push('/praktikan/riwayat?tab=pembayaran' as Href);
+    router.push('/praktikan/pembayaran' as Href);
   };
 
   const handleSubmitIzinModal = async (
@@ -362,7 +362,7 @@ export default function PraktikanJadwalScreen() {
                 </Text>
                 <View style={styles.tagihanCtaPill}>
                   <Text style={styles.tagihanCtaText}>
-                    Lihat & Bayar di Riwayat
+                    Lihat & Bayar di Pembayaran
                   </Text>
                 </View>
               </Pressable>
