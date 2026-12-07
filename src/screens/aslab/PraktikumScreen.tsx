@@ -591,19 +591,6 @@ export default function PraktikumScreen() {
           </View>
         )}
 
-        {/* SUMMARY */}
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryCopy}>
-            <Text style={styles.summaryLabel}>PRAKTIKUM AKTIF</Text>
-
-            <Text style={styles.summaryDescription}>
-              Jumlah praktikum yang sedang aktif
-            </Text>
-          </View>
-
-          <Text style={styles.summaryNumber}>{activeCount}</Text>
-        </View>
-
         <Pressable
           accessibilityRole="button"
           onPress={handleManageCsv}
@@ -886,41 +873,6 @@ const styles = StyleSheet.create({
     color: WARNA.textMuted,
     fontSize: 11,
     lineHeight: 17,
-  },
-
-  // SUMMARY
-  summaryCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 18,
-    borderRadius: 16,
-    backgroundColor: WARNA.surface,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-  },
-
-  summaryCopy: {
-    flex: 1,
-    gap: 5,
-  },
-
-  summaryLabel: {
-    color: WARNA.textMuted,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
-  },
-
-  summaryDescription: {
-    color: WARNA.textMuted,
-    fontSize: 11,
-  },
-
-  summaryNumber: {
-    color: WARNA.primary,
-    fontSize: 32,
-    fontWeight: "800",
   },
 
   csvManagementButton: {
