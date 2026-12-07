@@ -91,6 +91,24 @@ function getErrorMessage(error: unknown): string {
   return code === "unknown" ? "Terjadi kesalahan yang tidak diketahui." : code;
 }
 
+function rentangJadwalTersinkron(jadwal: JadwalDoc) {
+  const rentang = rentangJadwalJakarta(jadwal);
+  const mulaiAt = jadwal.mulaiAt?.toDate();
+  const selesaiAt = jadwal.selesaiAt?.toDate();
+
+  if (
+    !rentang ||
+    !mulaiAt ||
+    !selesaiAt ||
+    mulaiAt.getTime() !== rentang.mulai.getTime() ||
+    selesaiAt.getTime() !== rentang.selesai.getTime()
+  ) {
+    return null;
+  }
+
+  return rentang;
+}
+
 type RawSesiItem = SesiDoc & {
   id: string;
   aktif?: boolean; // false = sesi diarsipkan (pengganti hapus, Rules melarang delete)
@@ -562,11 +580,15 @@ export function AsistenWorkflowStoreProvider({
     kodePresensiMap,
   ]);
 
-  // Jadwal aktif milik kelas saya yang belum dipakai sesi dibuka/ditutup.
+  // Jadwal aktif milik kelas saya yang belum dibuka, ditutup, atau terlewat.
   const jadwalSiap = useMemo<JadwalSiap[]>(() => {
     const dipakai = new Set(
-      sesi
-        .filter((s) => s.jadwalId && s.status !== "belum_dibuka")
+      sesiSaya
+        .filter(
+          (s) =>
+            s.jadwalId &&
+            (s.status !== "belum_dibuka" || s.terlewat === true),
+        )
         .map((s) => s.jadwalId),
     );
     return jadwalList
@@ -594,7 +616,7 @@ export function AsistenWorkflowStoreProvider({
           a.tanggal.localeCompare(b.tanggal) ||
           a.jamMulai.localeCompare(b.jamMulai),
       );
-  }, [jadwalList, kelasSaya, praktikumList, sesi]);
+  }, [jadwalList, kelasSaya, praktikumList, sesiSaya]);
 
   // 5. Construct Pengajuan list across my sessions
   const pengajuan = useMemo<PengajuanIzin[]>(() => {
@@ -759,6 +781,22 @@ export function AsistenWorkflowStoreProvider({
     const sesiLainDibuka = periksaSesiLainDibuka(id);
     if (sesiLainDibuka) return sesiLainDibuka;
 
+    const jadwalTerkait = item.jadwalId
+      ? jadwalList.find((jadwal) => jadwal.id === item.jadwalId)
+      : undefined;
+    if (
+      !jadwalTerkait ||
+      !jadwalTerkait.aktif ||
+      jadwalTerkait.kelasId !== item.kelasId ||
+      !rentangJadwalTersinkron(jadwalTerkait)
+    ) {
+      return {
+        success: false,
+        message:
+          "Jadwal aktif tidak ditemukan atau waktu server belum sinkron. Muat ulang jadwal dan coba lagi.",
+      };
+    }
+
     pembukaanSesiBerlangsungRef.current = true;
     try {
       await bukaSesiDenganKode({
@@ -766,6 +804,7 @@ export function AsistenWorkflowStoreProvider({
         asprakUid: currentUser.id,
         kode: kode.trim(),
         catatan: catatan?.trim() || item.catatan || "",
+        gunakanValidasiWaktuFirestore: true,
       });
 
       // Perubahan sesi di Firestore adalah transaksi utama.
@@ -875,11 +914,12 @@ export function AsistenWorkflowStoreProvider({
     const sesiLainDibuka = periksaSesiLainDibuka(sesiAda?.id ?? "");
     if (sesiLainDibuka) return sesiLainDibuka;
 
-    const rentangJadwal = rentangJadwalJakarta(jadwal);
+    const rentangJadwal = rentangJadwalTersinkron(jadwal);
     if (!rentangJadwal) {
       return {
         success: false,
-        message: "Tanggal atau rentang jam jadwal tidak valid.",
+        message:
+          "Rentang jadwal tidak valid atau waktu server belum sinkron. Muat ulang jadwal dan coba lagi.",
       };
     }
 
@@ -918,6 +958,7 @@ export function AsistenWorkflowStoreProvider({
         asprakUid: currentUser.id,
         kode: kode.trim(),
         catatan: catatanBersih,
+        gunakanValidasiWaktuFirestore: true,
       });
       // Kegagalan notifikasi tidak membatalkan sesi yang sudah tersimpan.
       try {

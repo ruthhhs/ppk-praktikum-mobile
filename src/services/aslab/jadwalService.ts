@@ -313,13 +313,11 @@ export async function ubahJadwal(
   if (!jadwalSaatIni) {
     throw new Error("Jadwal tidak ditemukan.");
   }
-  const mulaiSaatIni = jadwalSaatIni.mulaiAt?.toDate();
-  if (!mulaiSaatIni) {
-    throw new Error(
-      "Waktu jadwal belum tersinkron. Muat ulang atau hubungi Aslab.",
-    );
-  }
-  if (mulaiSaatIni.getTime() <= Date.now()) {
+  const mulaiSaatIni =
+    jadwalSaatIni.mulaiAt?.toDate() ??
+    rentangJadwalJakarta(jadwalSaatIni)?.mulai ??
+    null;
+  if (mulaiSaatIni && mulaiSaatIni.getTime() <= Date.now()) {
     throw new Error("Jadwal yang sudah dimulai tidak dapat diubah.");
   }
 

@@ -20,7 +20,7 @@ import {
 import {
   JadwalDateTimeField,
   JadwalDateTimePicker,
-  tanggalHariIniJakarta,
+  tanggalKerjaTerdekatJakarta,
 } from "../../components/jadwal/JadwalDateTimePicker";
 
 import type { JadwalDoc } from "../../data/firestoreType";
@@ -28,7 +28,6 @@ import { LABORATORIUM_TETAP } from "../../data/lokasi";
 import {
   firestoreRefs,
   readDocument,
-  type WithId,
 } from "../../services/firebase/firestore";
 
 import {
@@ -125,6 +124,10 @@ function errorMessage(error: unknown) {
 
   if (code.includes("failed-precondition")) {
     return "Operasi gagal. Periksa konfigurasi query atau index Firestore.";
+  }
+
+  if (code === "unknown" && error instanceof Error && error.message.trim()) {
+    return error.message;
   }
 
   return `Operasi Firestore gagal (${code}).`;
@@ -455,7 +458,6 @@ export default function JadwalKelasScreen({
         setLoading(false);
       },
       (reason) => {
-        console.error("[ERROR JADWAL KELAS]", reason);
         setError(errorMessage(reason));
         setLoading(false);
       },
@@ -548,7 +550,7 @@ export default function JadwalKelasScreen({
     setPickerTarget(null);
     setGenerateDraft({
       ...EMPTY_GENERATE,
-      tanggalMulai: tanggalHariIniJakarta(),
+      tanggalMulai: tanggalKerjaTerdekatJakarta(),
     });
     setGenerateOpen(true);
   }
@@ -613,13 +615,7 @@ export default function JadwalKelasScreen({
       setFeedback("Jadwal dan sesi berhasil dibuat.");
       setGenerateDraft(EMPTY_GENERATE);
     } catch (reason) {
-      console.error("[ERROR GENERATE JADWAL]", reason);
-
-      setGenerateError(
-        reason instanceof Error
-          ? reason.message
-          : errorMessage(reason),
-      );
+      setGenerateError(errorMessage(reason));
     } finally {
       setBusy(false);
     }
@@ -679,13 +675,7 @@ export default function JadwalKelasScreen({
       setPickerTarget(null);
       setFeedback("Jadwal berhasil diperbarui.");
     } catch (reason) {
-      console.error("[ERROR EDIT JADWAL]", reason);
-
-      setEditError(
-        reason instanceof Error
-          ? reason.message
-          : errorMessage(reason),
-      );
+      setEditError(errorMessage(reason));
     } finally {
       setBusy(false);
     }
@@ -716,7 +706,6 @@ export default function JadwalKelasScreen({
 
       setPendingAction(null);
     } catch (reason) {
-      console.error("[ERROR NONAKTIFKAN JADWAL]", reason);
       setConfirmError(errorMessage(reason));
     } finally {
       setBusy(false);
@@ -908,7 +897,7 @@ export default function JadwalKelasScreen({
 
             <Text style={styles.modalDescription}>
               Jadwal akan dibuat berurutan pada hari Senin sampai
-              Jumat. Sabtu dan Minggu akan dilewati.
+              Jumat pukul 07:00–22:00. Sabtu dan Minggu akan dilewati.
             </Text>
 
             <ScrollView
@@ -973,9 +962,11 @@ export default function JadwalKelasScreen({
               />
 
               {generateError ? (
-                <Text style={styles.errorText}>
-                  {generateError}
-                </Text>
+                <View accessibilityRole="alert" style={styles.errorBanner}>
+                  <Text style={styles.errorText}>
+                    {generateError}
+                  </Text>
+                </View>
               ) : null}
 
               <View style={styles.modalActions}>
@@ -1080,9 +1071,11 @@ export default function JadwalKelasScreen({
               />
 
               {editError ? (
-                <Text style={styles.errorText}>
-                  {editError}
-                </Text>
+                <View accessibilityRole="alert" style={styles.errorBanner}>
+                  <Text style={styles.errorText}>
+                    {editError}
+                  </Text>
+                </View>
               ) : null}
 
               <View style={styles.modalActions}>
@@ -1135,9 +1128,11 @@ export default function JadwalKelasScreen({
             </Text>
 
             {confirmError ? (
-              <Text style={styles.errorText}>
-                {confirmError}
-              </Text>
+              <View accessibilityRole="alert" style={styles.errorBanner}>
+                <Text style={styles.errorText}>
+                  {confirmError}
+                </Text>
+              </View>
             ) : null}
 
             <View style={styles.modalActions}>

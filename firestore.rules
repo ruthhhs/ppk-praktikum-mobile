@@ -14,6 +14,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/kelas/$(kelasId);
     }
 
+    function schedulePath(jadwalId) {
+      return /databases/$(database)/documents/jadwal/$(jadwalId);
+    }
+
     function praktikumPath(praktikumId) {
       return /databases/$(database)/documents/praktikum/$(praktikumId);
     }
@@ -101,11 +105,12 @@ service cloud.firestore {
         && praktikum.get('aktif', false) == true;
     }
 
-    function sesiDalamJendelaBuka(sesi) {
-      let mulaiAt = sesi.get('mulaiAt', null);
-      let selesaiAt = sesi.get('selesaiAt', null);
+    function sesiDalamJendelaBuka(jadwal) {
+      let mulaiAt = jadwal.get('mulaiAt', null);
+      let selesaiAt = jadwal.get('selesaiAt', null);
       return mulaiAt is timestamp
         && selesaiAt is timestamp
+        && mulaiAt < selesaiAt
         && request.time >= mulaiAt - duration.value(15, 'm')
         && request.time < selesaiAt;
     }
@@ -152,13 +157,16 @@ service cloud.firestore {
 
     function validSessionStateTransition(sesiId) {
       let labId = get(classPath(resource.data.kelasId)).data.get('labId', '');
+      let jadwal = get(schedulePath(resource.data.jadwalId)).data;
 
       return (
       resource.data.status == 'belum_dibuka'
         && resource.data.get('aktif', true) != false
         && resource.data.get('terlewat', false) == false
         && kelasDanPraktikumAktif(resource.data.kelasId)
-        && sesiDalamJendelaBuka(resource.data)
+        && jadwal.get('kelasId', '') == resource.data.kelasId
+        && jadwal.get('aktif', false) == true
+        && sesiDalamJendelaBuka(jadwal)
         && labId is string
         && labId.size() > 0
         && !exists(labSessionLockPath(labId))

@@ -175,10 +175,12 @@ export function statusJendelaSesi(
   }
 
   const { mulai, selesai } = rentang;
-  if (now.getTime() < mulai.getTime()) {
+  const batasAwalBuka =
+    mulai.getTime() - BATAS_JADWAL.toleransiBukaSebelumMulaiMenit * 60_000;
+  if (now.getTime() < batasAwalBuka) {
     return {
       bisaDibuka: false,
-      alasan: "Sesi belum dapat dibuka sebelum waktu mulai jadwal.",
+      alasan: `Sesi hanya dapat dibuka mulai ${BATAS_JADWAL.toleransiBukaSebelumMulaiMenit} menit sebelum waktu mulai jadwal.`,
       waktuMulai: mulai,
       waktuSelesai: selesai,
     };

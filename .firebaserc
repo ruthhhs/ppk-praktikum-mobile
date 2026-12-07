@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "sip-sprint-2-kelompok-6"
-  }
+    "default": "sip-sprint-2-kelompok-6",
+    "sip": "sip-sprint-2-kelompok-6"
+  },
+  "targets": {},
+  "etags": {}
 }

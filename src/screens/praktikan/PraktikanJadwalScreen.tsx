@@ -40,7 +40,6 @@ import {
   isNativeFirebaseConfigured,
 } from '@/services/firebase';
 import { pantauNotifikasi } from '@/services/firebase/firestore';
-import { periksaBentrokJadwal } from '@/services/validasi/sesi';
 
 export type { Praktikum, Presensi, Role, Sesi, SesiStatus, User };
 
@@ -192,21 +191,6 @@ export default function PraktikanJadwalScreen() {
         `${a.tanggal}T${a.jamMulai}`.localeCompare(`${b.tanggal}T${b.jamMulai}`),
       );
   }, [sesi]);
-
-  const sesiBentrokIds = useMemo(() => {
-    const hasil = new Set<string>();
-    for (let i = 0; i < daftarSesiAktif.length; i += 1) {
-      for (let j = i + 1; j < daftarSesiAktif.length; j += 1) {
-        const pertama = daftarSesiAktif[i];
-        const kedua = daftarSesiAktif[j];
-        if (periksaBentrokJadwal(pertama, kedua) === 'bentrok') {
-          hasil.add(pertama.id);
-          hasil.add(kedua.id);
-        }
-      }
-    }
-    return hasil;
-  }, [daftarSesiAktif]);
 
   const daftarSesiTerfilter = useMemo(() => {
     const hasil = sesi.filter((item) => item.status === filterAktif);
@@ -421,7 +405,7 @@ export default function PraktikanJadwalScreen() {
                     namaPraktikum={namaPraktikum}
                     onPress={() => bukaDetailSesi(sesiAktif.id)}
                     badge={badgeSesiAktif}
-                    keterangan={`${nilaiStatStatus}${sesiBentrokIds.has(sesiAktif.id) ? ' · Jadwal bentrok' : ''}`}
+                    keterangan={nilaiStatStatus}
                     footer={
                       <View style={styles.activeActionRow}>
                         <Pressable

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, LogBox, StyleSheet, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
   DefaultTheme,
@@ -12,6 +12,8 @@ import type { Role } from '@/data/types';
 import { AppProvider } from '../context/AppContext';
 import { AuthProvider } from '../context/Auth.Context';
 import { useAuth } from '../hooks/useAuth';
+
+LogBox.ignoreAllLogs(true);
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({

@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  FlatList,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
-import { colors } from "../../constants/theme";
+import { colors, palette } from "../../constants/theme";
 
 const NAMA_HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const NAMA_BULAN = [
@@ -23,8 +26,11 @@ const NAMA_BULAN = [
   "November",
   "Desember",
 ];
-const JAM = Array.from({ length: 24 }, (_, index) =>
-  String(index).padStart(2, "0"),
+const JAM_MULAI_MIN = 7;
+const JAM_SELESAI_MAX = 22;
+const JAM = Array.from(
+  { length: JAM_SELESAI_MAX - JAM_MULAI_MIN + 1 },
+  (_, index) => String(index + JAM_MULAI_MIN).padStart(2, "0"),
 );
 const MENIT = Array.from({ length: 60 }, (_, index) =>
   String(index).padStart(2, "0"),
@@ -32,6 +38,8 @@ const MENIT = Array.from({ length: 60 }, (_, index) =>
 const TINGGI_ITEM = 44;
 const PADDING_RODA = TINGGI_ITEM * 2;
 const TINGGI_RODA = TINGGI_ITEM * 5;
+const JUMLAH_ULANGAN = 3;
+const SALINAN_TENGAH = Math.floor(JUMLAH_ULANGAN / 2);
 
 export type ModePemilihTanggalWaktu = "tanggal" | "waktu";
 
@@ -56,6 +64,27 @@ export function tanggalHariIniJakarta(): string {
   return new Date(Date.now() + 7 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
+}
+
+function apakahAkhirPekan(date: Date): boolean {
+  const hari = date.getDay();
+  return hari === 0 || hari === 6;
+}
+
+function apakahAkhirPekanString(value: string): boolean {
+  const date = parseTanggal(value);
+  return date ? apakahAkhirPekan(date) : false;
+}
+
+export function tanggalKerjaTerdekatJakarta(): string {
+  const today = tanggalHariIniJakarta();
+  const date = parseTanggal(today);
+  if (!date) return today;
+
+  while (apakahAkhirPekan(date)) {
+    date.setDate(date.getDate() + 1);
+  }
+  return tanggalKeString(date);
 }
 
 function parseTanggal(value: string): Date | null {
@@ -95,7 +124,20 @@ function formatTanggal(value: string): string {
 
 function parseWaktu(value: string): { jam: string; menit: string } {
   const cocok = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
-  return cocok ? { jam: cocok[1], menit: cocok[2] } : { jam: "08", menit: "00" };
+  if (!cocok) return { jam: "08", menit: "00" };
+
+  const jamAngka = Number(cocok[1]);
+  if (jamAngka < JAM_MULAI_MIN) {
+    return { jam: String(JAM_MULAI_MIN).padStart(2, "0"), menit: "00" };
+  }
+  if (
+    jamAngka > JAM_SELESAI_MAX ||
+    (jamAngka === JAM_SELESAI_MAX && cocok[2] !== "00")
+  ) {
+    return { jam: String(JAM_SELESAI_MAX).padStart(2, "0"), menit: "00" };
+  }
+
+  return { jam: cocok[1], menit: cocok[2] };
 }
 
 export function JadwalDateTimeField({
@@ -154,6 +196,250 @@ export function JadwalDateTimePicker({
   );
 }
 
+type WheelItemData = {
+  id: string;
+  label: string;
+};
+
+const WheelRow = memo(function WheelRow({
+  label,
+  jarak,
+  onPress,
+}: {
+  label: string;
+  jarak: number;
+  onPress: () => void;
+}) {
+  const terpilih = jarak === 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.wheelItem}
+    >
+      <Text
+        style={[
+          styles.wheelNumber,
+          jarak === 1 && styles.wheelNumberNear,
+          jarak >= 2 && styles.wheelNumberFar,
+          terpilih && styles.wheelNumberSelected,
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+});
+
+function RodaAngka({
+  items,
+  value,
+  onChange,
+}: {
+  items: readonly string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const panjang = items.length;
+  const indeksTengahAwal = SALINAN_TENGAH * panjang;
+  const indeksAwal = Math.max(0, items.indexOf(value));
+  const indeksVirtualAwal = indeksTengahAwal + indeksAwal;
+
+  const daftarMelingkar = useMemo<WheelItemData[]>(
+    () =>
+      Array.from({ length: panjang * JUMLAH_ULANGAN }, (_, index) => ({
+        id: `${index}-${items[index % panjang]}`,
+        label: items[index % panjang],
+      })),
+    [items, panjang],
+  );
+
+  const listRef = useRef<FlatList<WheelItemData>>(null);
+  const indeksVirtualAktifRef = useRef(indeksVirtualAwal);
+  const sedangMomentumRef = useRef(false);
+  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [indeksVirtualAktif, setIndeksVirtualAktif] =
+    useState(indeksVirtualAwal);
+
+  useEffect(() => {
+    return () => {
+      if (snapTimerRef.current) {
+        clearTimeout(snapTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clampVirtualIndex = useCallback(
+    (y: number): number =>
+      Math.max(
+        0,
+        Math.min(daftarMelingkar.length - 1, Math.round(y / TINGGI_ITEM)),
+      ),
+    [daftarMelingkar.length],
+  );
+
+  const indeksAsliDariVirtual = useCallback(
+    (indeksVirtual: number): number =>
+      ((indeksVirtual % panjang) + panjang) % panjang,
+    [panjang],
+  );
+
+  const recenterJikaPerlu = useCallback(
+    (indeksVirtual: number) => {
+      const salinanSaatIni = Math.floor(indeksVirtual / panjang);
+      if (salinanSaatIni === SALINAN_TENGAH) return;
+
+      const indeksTarget =
+        indeksTengahAwal + indeksAsliDariVirtual(indeksVirtual);
+      const yTarget = indeksTarget * TINGGI_ITEM;
+      indeksVirtualAktifRef.current = indeksTarget;
+      setIndeksVirtualAktif(indeksTarget);
+      listRef.current?.scrollToOffset({ offset: yTarget, animated: false });
+    },
+    [indeksAsliDariVirtual, indeksTengahAwal, panjang],
+  );
+
+  const selesaikanPosisi = useCallback(
+    (ySaatIni: number) => {
+      const indeks = clampVirtualIndex(ySaatIni);
+      const yPas = indeks * TINGGI_ITEM;
+      const nilaiTerpilih = items[indeksAsliDariVirtual(indeks)];
+
+      if (indeks !== indeksVirtualAktifRef.current) {
+        indeksVirtualAktifRef.current = indeks;
+        setIndeksVirtualAktif(indeks);
+      }
+      onChange(nilaiTerpilih);
+
+      if (Math.abs(ySaatIni - yPas) > 1) {
+        listRef.current?.scrollToOffset({ offset: yPas, animated: true });
+        if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = setTimeout(() => {
+          recenterJikaPerlu(indeks);
+        }, 180);
+        return;
+      }
+
+      recenterJikaPerlu(indeks);
+    },
+    [clampVirtualIndex, indeksAsliDariVirtual, items, onChange, recenterJikaPerlu],
+  );
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = event.nativeEvent.contentOffset.y;
+      const indeks = clampVirtualIndex(y);
+      if (indeks === indeksVirtualAktifRef.current) return;
+
+      indeksVirtualAktifRef.current = indeks;
+      setIndeksVirtualAktif(indeks);
+      onChange(items[indeksAsliDariVirtual(indeks)]);
+    },
+    [clampVirtualIndex, indeksAsliDariVirtual, items, onChange],
+  );
+
+  const getItemLayout = useCallback(
+    (_: ArrayLike<WheelItemData> | null | undefined, index: number) => ({
+      length: TINGGI_ITEM,
+      offset: TINGGI_ITEM * index,
+      index,
+    }),
+    [],
+  );
+
+  const pilihItem = useCallback(
+    (index: number, label: string) => {
+      if (snapTimerRef.current) {
+        clearTimeout(snapTimerRef.current);
+      }
+      const yTujuan = index * TINGGI_ITEM;
+      indeksVirtualAktifRef.current = index;
+      setIndeksVirtualAktif(index);
+      onChange(label);
+      listRef.current?.scrollToOffset({ offset: yTujuan, animated: true });
+      snapTimerRef.current = setTimeout(() => {
+        recenterJikaPerlu(index);
+      }, 240);
+    },
+    [onChange, recenterJikaPerlu],
+  );
+
+  const renderItem = useCallback(
+    ({ item, index }: { item: WheelItemData; index: number }) => {
+      const jarak = Math.min(2, Math.abs(index - indeksVirtualAktif));
+      return (
+        <WheelRow
+          label={item.label}
+          jarak={jarak}
+          onPress={() => pilihItem(index, item.label)}
+        />
+      );
+    },
+    [indeksVirtualAktif, pilihItem],
+  );
+
+  return (
+    <FlatList
+      ref={listRef}
+      data={daftarMelingkar}
+      keyExtractor={(item) => item.id}
+      renderItem={renderItem}
+      getItemLayout={getItemLayout}
+      initialScrollIndex={indeksVirtualAwal}
+      extraData={indeksVirtualAktif}
+      style={styles.wheelColumn}
+      contentContainerStyle={styles.wheelContent}
+      showsVerticalScrollIndicator={false}
+      snapToInterval={TINGGI_ITEM}
+      snapToAlignment="start"
+      decelerationRate={Platform.OS === "ios" ? "fast" : 0.985}
+      disableIntervalMomentum={false}
+      bounces={false}
+      overScrollMode="never"
+      nestedScrollEnabled
+      windowSize={5}
+      initialNumToRender={11}
+      maxToRenderPerBatch={11}
+      removeClippedSubviews={Platform.OS === "android"}
+      onScroll={handleScroll}
+      scrollEventThrottle={16}
+      onScrollBeginDrag={() => {
+        sedangMomentumRef.current = false;
+        if (snapTimerRef.current) {
+          clearTimeout(snapTimerRef.current);
+        }
+      }}
+      onMomentumScrollBegin={() => {
+        sedangMomentumRef.current = true;
+        if (snapTimerRef.current) {
+          clearTimeout(snapTimerRef.current);
+        }
+      }}
+      onScrollEndDrag={(event) => {
+        const y = event.nativeEvent.contentOffset.y;
+        const velocityY = Math.abs(event.nativeEvent.velocity?.y ?? 0);
+        if (snapTimerRef.current) {
+          clearTimeout(snapTimerRef.current);
+        }
+        if (velocityY < 0.05) {
+          snapTimerRef.current = setTimeout(() => {
+            if (!sedangMomentumRef.current) {
+              selesaikanPosisi(y);
+            }
+          }, 120);
+        }
+      }}
+      onMomentumScrollEnd={(event) => {
+        sedangMomentumRef.current = false;
+        if (snapTimerRef.current) {
+          clearTimeout(snapTimerRef.current);
+        }
+        selesaikanPosisi(event.nativeEvent.contentOffset.y);
+      }}
+    />
+  );
+}
+
 function JadwalDateTimePickerContent({
   mode,
   value,
@@ -161,8 +447,9 @@ function JadwalDateTimePickerContent({
   onConfirm,
 }: Omit<PickerProps, "visible">) {
   const today = tanggalHariIniJakarta();
+  const defaultTanggal = tanggalKerjaTerdekatJakarta();
   const initialDate =
-    parseTanggal(value) ?? parseTanggal(today) ?? new Date();
+    parseTanggal(value) ?? parseTanggal(defaultTanggal) ?? new Date();
   const initialWaktu = parseWaktu(value);
   const [tanggalTerpilih, setTanggalTerpilih] = useState(() =>
     tanggalKeString(initialDate),
@@ -172,21 +459,8 @@ function JadwalDateTimePickerContent({
   });
   const [jam, setJam] = useState(initialWaktu.jam);
   const [menit, setMenit] = useState(initialWaktu.menit);
-  const jamRef = useRef<ScrollView>(null);
-  const menitRef = useRef<ScrollView>(null);
-  const offsetJam = useRef(Number(initialWaktu.jam) * TINGGI_ITEM);
-  const offsetMenit = useRef(Number(initialWaktu.menit) * TINGGI_ITEM);
-
-  useEffect(() => {
-    if (mode !== "waktu") return;
-
-    const frame = requestAnimationFrame(() => {
-      jamRef.current?.scrollTo({ y: offsetJam.current, animated: false });
-      menitRef.current?.scrollTo({ y: offsetMenit.current, animated: false });
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [mode]);
+  const jamTerbaruRef = useRef(initialWaktu.jam);
+  const menitTerbaruRef = useRef(initialWaktu.menit);
 
   const calendarCells = useMemo(() => {
     const offset = new Date(
@@ -217,30 +491,18 @@ function JadwalDateTimePickerContent({
     );
   }
 
-  function pilihIndeks(
-    offset: number,
-    maksimum: number,
-    setter: (value: string) => void,
-  ): number {
-    const index = Math.max(
-      0,
-      Math.min(maksimum, Math.round(offset / TINGGI_ITEM)),
-    );
-    setter(String(index).padStart(2, "0"));
-    return index;
-  }
-
   function simpanTanggal() {
-    if (tanggalTerpilih < today) return;
+    if (tanggalTerpilih < today || apakahAkhirPekanString(tanggalTerpilih)) {
+      return;
+    }
     onConfirm(tanggalTerpilih);
   }
 
   function simpanWaktu() {
-    const jamIndex = pilihIndeks(offsetJam.current, 23, setJam);
-    const menitIndex = pilihIndeks(offsetMenit.current, 59, setMenit);
-    onConfirm(
-      `${String(jamIndex).padStart(2, "0")}:${String(menitIndex).padStart(2, "0")}`,
-    );
+    if (jamTerbaruRef.current === "22" && menitTerbaruRef.current !== "00") {
+      return;
+    }
+    onConfirm(`${jamTerbaruRef.current}:${menitTerbaruRef.current}`);
   }
 
   const bulanMinimum = today.slice(0, 7);
@@ -248,8 +510,13 @@ function JadwalDateTimePickerContent({
     bulanTampil.getMonth() + 1,
   ).padStart(2, "0")}`;
   const bulanSebelumnyaNonaktif = bulanTampilKey <= bulanMinimum;
+  const tanggalAkhirPekan =
+    mode === "tanggal" && apakahAkhirPekanString(tanggalTerpilih);
   const tanggalTidakValid =
-    mode === "tanggal" && tanggalTerpilih < today;
+    mode === "tanggal" && (tanggalTerpilih < today || tanggalAkhirPekan);
+  const waktuDiLuarBatas =
+    mode === "waktu" && jam === "22" && menit !== "00";
+  const konfirmasiNonaktif = tanggalTidakValid || waktuDiLuarBatas;
 
   return (
     <View style={styles.modalCard}>
@@ -297,6 +564,10 @@ function JadwalDateTimePickerContent({
                 </Pressable>
               </View>
 
+              <Text style={styles.hint}>
+                Hanya hari kerja (Senin–Jumat) yang dapat dipilih.
+              </Text>
+
               <View style={styles.calendarGrid}>
                 {NAMA_HARI.map((hari) => (
                   <Text key={hari} style={styles.weekday}>
@@ -314,7 +585,7 @@ function JadwalDateTimePickerContent({
                     day,
                   );
                   const iso = tanggalKeString(date);
-                  const disabled = iso < today;
+                  const disabled = iso < today || apakahAkhirPekan(date);
                   const selected = iso === tanggalTerpilih;
 
                   return (
@@ -344,11 +615,19 @@ function JadwalDateTimePickerContent({
                   );
                 })}
               </View>
+
+              {tanggalAkhirPekan ? (
+                <View style={styles.pickerErrorBanner}>
+                  <Text style={styles.pickerErrorText}>
+                    Sabtu dan Minggu tidak tersedia. Pilih hari Senin sampai Jumat.
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ) : (
             <View>
               <Text style={styles.hint}>
-                Geser angka untuk memilih jam dan menit.
+                Geser ke atas atau bawah untuk memilih jam (07:00–22:00) dan menit.
               </Text>
               <View style={styles.wheelLabels}>
                 <Text style={styles.wheelLabel}>JAM</Text>
@@ -356,115 +635,34 @@ function JadwalDateTimePickerContent({
               </View>
               <View style={styles.wheelContainer}>
                 <View pointerEvents="none" style={styles.wheelSelection} />
-                <ScrollView
-                  ref={jamRef}
-                  style={styles.wheelColumn}
-                  contentContainerStyle={styles.wheelContent}
-                  showsVerticalScrollIndicator={false}
-                  snapToInterval={TINGGI_ITEM}
-                  decelerationRate="fast"
-                  bounces={false}
-                  nestedScrollEnabled
-                  onScroll={(event) => {
-                    offsetJam.current = event.nativeEvent.contentOffset.y;
+                <RodaAngka
+                  items={JAM}
+                  value={jam}
+                  onChange={(nilai) => {
+                    jamTerbaruRef.current = nilai;
+                    setJam(nilai);
                   }}
-                  scrollEventThrottle={16}
-                  onScrollEndDrag={(event) =>
-                    pilihIndeks(
-                      event.nativeEvent.contentOffset.y,
-                      23,
-                      setJam,
-                    )
-                  }
-                  onMomentumScrollEnd={(event) =>
-                    pilihIndeks(
-                      event.nativeEvent.contentOffset.y,
-                      23,
-                      setJam,
-                    )
-                  }
-                >
-                  {JAM.map((item) => (
-                    <Pressable
-                      key={item}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setJam(item);
-                        const offset = Number(item) * TINGGI_ITEM;
-                        offsetJam.current = offset;
-                        jamRef.current?.scrollTo({ y: offset, animated: false });
-                      }}
-                      style={styles.wheelItem}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelNumber,
-                          jam === item && styles.wheelNumberSelected,
-                        ]}
-                      >
-                        {item}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
+                />
 
                 <Text style={styles.colon}>:</Text>
 
-                <ScrollView
-                  ref={menitRef}
-                  style={styles.wheelColumn}
-                  contentContainerStyle={styles.wheelContent}
-                  showsVerticalScrollIndicator={false}
-                  snapToInterval={TINGGI_ITEM}
-                  decelerationRate="fast"
-                  bounces={false}
-                  nestedScrollEnabled
-                  onScroll={(event) => {
-                    offsetMenit.current = event.nativeEvent.contentOffset.y;
+                <RodaAngka
+                  items={MENIT}
+                  value={menit}
+                  onChange={(nilai) => {
+                    menitTerbaruRef.current = nilai;
+                    setMenit(nilai);
                   }}
-                  scrollEventThrottle={16}
-                  onScrollEndDrag={(event) =>
-                    pilihIndeks(
-                      event.nativeEvent.contentOffset.y,
-                      59,
-                      setMenit,
-                    )
-                  }
-                  onMomentumScrollEnd={(event) =>
-                    pilihIndeks(
-                      event.nativeEvent.contentOffset.y,
-                      59,
-                      setMenit,
-                    )
-                  }
-                >
-                  {MENIT.map((item) => (
-                    <Pressable
-                      key={item}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setMenit(item);
-                        const offset = Number(item) * TINGGI_ITEM;
-                        offsetMenit.current = offset;
-                        menitRef.current?.scrollTo({
-                          y: offset,
-                          animated: false,
-                        });
-                      }}
-                      style={styles.wheelItem}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelNumber,
-                          menit === item && styles.wheelNumberSelected,
-                        ]}
-                      >
-                        {item}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
+                />
               </View>
+
+              {waktuDiLuarBatas ? (
+                <View style={styles.pickerErrorBanner}>
+                  <Text style={styles.pickerErrorText}>
+                    Jam praktikum hanya tersedia pukul 07:00 - 22:00. Untuk pukul 22, pilih menit 00.
+                  </Text>
+                </View>
+              ) : null}
             </View>
           )}
 
@@ -478,13 +676,13 @@ function JadwalDateTimePickerContent({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: tanggalTidakValid }}
-              disabled={tanggalTidakValid}
+              accessibilityState={{ disabled: konfirmasiNonaktif }}
+              disabled={konfirmasiNonaktif}
               onPress={mode === "tanggal" ? simpanTanggal : simpanWaktu}
               style={[
                 styles.actionButton,
                 styles.confirmButton,
-                tanggalTidakValid && styles.disabled,
+                konfirmasiNonaktif && styles.disabled,
               ]}
             >
               <Text style={styles.confirmText}>
@@ -610,29 +808,48 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  wheelNumber: { color: colors.textMuted, fontSize: 20, fontWeight: "600" },
+  wheelNumber: {
+    color: colors.textMuted,
+    fontSize: 19,
+    lineHeight: 24,
+    fontWeight: "600",
+    includeFontPadding: false,
+    textAlignVertical: "center",
+    fontVariant: ["tabular-nums"],
+  },
+  wheelNumberNear: {
+    opacity: 0.72,
+  },
+  wheelNumberFar: {
+    fontSize: 17,
+    opacity: 0.35,
+  },
   wheelNumberSelected: {
     color: colors.primary,
-    fontSize: 26,
-    fontWeight: "900",
+    fontSize: 24,
+    lineHeight: 28,
+    fontWeight: "800",
+    opacity: 1,
   },
   colon: {
     color: colors.text,
-    fontSize: 24,
+    fontSize: 22,
+    lineHeight: 28,
     fontWeight: "800",
-    marginHorizontal: 5,
+    marginHorizontal: 6,
+    includeFontPadding: false,
   },
   wheelSelection: {
     position: "absolute",
     top: TINGGI_ITEM * 2,
-    left: 20,
-    right: 20,
+    left: 24,
+    right: 24,
     height: TINGGI_ITEM,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    borderTopWidth: 1.5,
+    borderBottomWidth: 1.5,
     borderColor: colors.primary,
     backgroundColor: colors.surface,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   actions: { flexDirection: "row", gap: 9, marginTop: 16 },
   actionButton: {
@@ -647,4 +864,18 @@ const styles = StyleSheet.create({
   confirmButton: { backgroundColor: colors.primary },
   cancelText: { color: colors.text, fontWeight: "700" },
   confirmText: { color: colors.bg, fontSize: 12, fontWeight: "700" },
+  pickerErrorBanner: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: palette.pink[95],
+    borderWidth: 1,
+    borderColor: palette.pink[80],
+  },
+  pickerErrorText: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 17,
+  },
 });
