@@ -47,7 +47,7 @@ export const palette = {
     80: "#FFB1C6",
     90: "#FFD9E1",
     95: "#FFECEF",
-    100: "#FFFFFF",
+    100: "#fffbfb",
   },
   blue: {
     0: "#000000",

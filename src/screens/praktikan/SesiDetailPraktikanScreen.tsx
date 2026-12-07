@@ -32,10 +32,10 @@ import {
   type SesiStatus,
   type User,
 } from '@/components/praktikan/praktikanStore';
-import { StatusBadgeSesi } from '@/components/sesi';
+import { SesiCard } from '@/components/sesi';
 import InfoModal from '@/components/ui/InfoModal';
 import HeaderPages from '@/components/ui/HeaderPages';
-import { colors } from '@/constants/theme';
+import { colors, palette } from '@/constants/theme';
 
 export type { Praktikum, Presensi, Role, Sesi, SesiStatus, User };
 
@@ -45,15 +45,6 @@ function bersihkanPesanJaringan(pesan: string | null): string | null {
     return 'Perangkat sedang offline atau jaringan tidak stabil. Periksa koneksi internet lalu coba lagi.';
   }
   return pesan.replace(/\s*\([^)]*\)\.?$/, '.');
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
-  );
 }
 
 export default function SesiDetailPraktikanScreen() {
@@ -108,7 +99,7 @@ export default function SesiDetailPraktikanScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/praktikan/beranda' as Href);
+      router.replace('/praktikan/riwayat' as Href);
     }
   };
 
@@ -303,37 +294,14 @@ export default function SesiDetailPraktikanScreen() {
           />
         ) : null}
 
-        <View style={styles.card}>
-          <View style={styles.cardTopRow}>
-            <View style={styles.titleColumn}>
-              <Text style={styles.courseTitle}>{namaPraktikum}</Text>
-              <Text style={styles.courseSubTitle}>
-                Pertemuan {sesiAktif.pertemuanKe} · Kelas {sesiAktif.kelas}
-              </Text>
-            </View>
-            <StatusBadgeSesi status={sesiAktif.status} />
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoList}>
-            <InfoRow label="Laboratorium" value={sesiAktif.lab} />
-            <InfoRow
-              label="Tanggal"
-              value={formatTanggalIndonesia(sesiAktif.tanggal)}
-            />
-            <InfoRow
-              label="Waktu"
-              value={formatRentangJam(
-                sesiAktif.jamMulai,
-                sesiAktif.jamSelesai,
-              )}
-            />
-            {sesiAktif.catatan ? (
-              <InfoRow label="Catatan Sesi" value={sesiAktif.catatan} />
-            ) : null}
-          </View>
-        </View>
+        <SesiCard
+          variant="praktikan"
+          sesi={sesiAktif}
+          namaPraktikum={namaPraktikum}
+          keterangan={
+            sesiAktif.catatan ? `Catatan sesi: ${sesiAktif.catatan}` : undefined
+          }
+        />
 
         <View
           style={[
@@ -355,19 +323,6 @@ export default function SesiDetailPraktikanScreen() {
                   ? ` · Saran AI: ${izinSaya.kategoriAI}`
                   : ''}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Lihat seluruh riwayat izin"
-                onPress={() => router.push('/praktikan/izin' as Href)}
-                style={({ pressed }) => [
-                  styles.secondaryOutlineBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.secondaryOutlineBtnText}>
-                  Lihat Riwayat Izin
-                </Text>
-              </Pressable>
             </View>
           ) : bisaAjukanIzin ? (
             <Pressable
@@ -507,16 +462,16 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
+    backgroundColor: palette.pink[100],
+    borderColor: palette.pink[90],
     borderWidth: 1,
     borderRadius: 20,
     padding: 18,
     gap: 12,
   },
   cardHighlighted: {
-    backgroundColor: colors.highlight,
-    borderColor: colors.text,
+    backgroundColor: palette.green[100],
+    borderColor: palette.green[90],
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -570,7 +525,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   statusBody: {
-    color: colors.text,
+    color: colors.textMuted,
     fontSize: 14,
     lineHeight: 20,
   },
@@ -585,7 +540,7 @@ const styles = StyleSheet.create({
   },
   izinDetailLabel: {
     color: colors.textMuted,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
   izinDetailReason: {
@@ -596,7 +551,7 @@ const styles = StyleSheet.create({
   },
   izinMetaText: {
     color: colors.textMuted,
-    fontSize: 12,
+    fontSize: 11,
     lineHeight: 18,
     fontWeight: '600',
   },

@@ -1112,11 +1112,11 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   summaryCard: {
-    backgroundColor: colors.bg,
-    borderColor: colors.border,
+    backgroundColor: palette.pink[100],
+    borderColor: palette.pink[90],
     borderWidth: 1,
     borderRadius: 20,
-    padding: 18,
+    padding: 20,
     gap: 10,
   },
   summaryHeaderRow: {
@@ -1160,7 +1160,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statText: {
-    color: colors.text,
+    color: colors.textMuted,
     fontSize: 12,
     fontWeight: '700',
   },
