@@ -32,10 +32,10 @@ import {
   type SesiStatus,
   type User,
 } from '@/components/praktikan/praktikanStore';
-import { StatusBadgeSesi } from '@/components/sesi';
+import { SesiCard } from '@/components/sesi';
 import InfoModal from '@/components/ui/InfoModal';
 import HeaderPages from '@/components/ui/HeaderPages';
-import { colors } from '@/constants/theme';
+import { colors, palette } from '@/constants/theme';
 
 export type { Praktikum, Presensi, Role, Sesi, SesiStatus, User };
 
@@ -45,15 +45,6 @@ function bersihkanPesanJaringan(pesan: string | null): string | null {
     return 'Perangkat sedang offline atau jaringan tidak stabil. Periksa koneksi internet lalu coba lagi.';
   }
   return pesan.replace(/\s*\([^)]*\)\.?$/, '.');
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
-  );
 }
 
 export default function SesiDetailPraktikanScreen() {
@@ -71,10 +62,17 @@ export default function SesiDetailPraktikanScreen() {
     muatUlangData,
   } = usePraktikanStore();
 
-  const params = useLocalSearchParams<{ sesiId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    sesiId?: string | string[];
+    returnTo?: string | string[];
+  }>();
   const paramSesiId = Array.isArray(params.sesiId)
     ? params.sesiId[0]
     : params.sesiId;
+  const returnTo = Array.isArray(params.returnTo)
+    ? params.returnTo[0]
+    : params.returnTo;
+  const halamanAsal = returnTo === 'beranda' ? 'beranda' : 'riwayat';
 
   const [formIzinTerbuka, setFormIzinTerbuka] = useState(false);
   const [pesanSuksesIzin, setPesanSuksesIzin] = useState<string | null>(null);
@@ -104,13 +102,15 @@ export default function SesiDetailPraktikanScreen() {
     [error],
   );
 
-  const kembaliKeBeranda = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/praktikan/beranda' as Href);
-    }
+  const kembaliKeAsal = () => {
+    router.replace(
+      (halamanAsal === 'beranda'
+        ? '/praktikan/beranda'
+        : '/praktikan/riwayat') as Href,
+    );
   };
+  const labelKembali =
+    halamanAsal === 'beranda' ? 'Kembali ke Beranda' : 'Kembali ke Riwayat';
 
   const handlePresensiSekarang = () => {
     if (!isAuthenticated) {
@@ -166,7 +166,7 @@ export default function SesiDetailPraktikanScreen() {
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeAsal} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -194,7 +194,7 @@ export default function SesiDetailPraktikanScreen() {
   if (isLoading && !sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeAsal} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -212,7 +212,7 @@ export default function SesiDetailPraktikanScreen() {
   if (!sesiAktif) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
+        <HeaderPages title="Detail Sesi" onBackPress={kembaliKeAsal} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
@@ -235,13 +235,13 @@ export default function SesiDetailPraktikanScreen() {
             ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={kembaliKeBeranda}
+              onPress={kembaliKeAsal}
               style={({ pressed }) => [
                 styles.primaryButton,
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.primaryButtonText}>Kembali ke Beranda</Text>
+              <Text style={styles.primaryButtonText}>{labelKembali}</Text>
             </Pressable>
           </View>
         </View>
@@ -288,7 +288,7 @@ export default function SesiDetailPraktikanScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <HeaderPages title="Detail Sesi" onBackPress={kembaliKeBeranda} />
+      <HeaderPages title="Detail Sesi" onBackPress={kembaliKeAsal} />
 
       <ScrollView
         style={styles.scrollArea}
@@ -303,37 +303,14 @@ export default function SesiDetailPraktikanScreen() {
           />
         ) : null}
 
-        <View style={styles.card}>
-          <View style={styles.cardTopRow}>
-            <View style={styles.titleColumn}>
-              <Text style={styles.courseTitle}>{namaPraktikum}</Text>
-              <Text style={styles.courseSubTitle}>
-                Pertemuan {sesiAktif.pertemuanKe} · Kelas {sesiAktif.kelas}
-              </Text>
-            </View>
-            <StatusBadgeSesi status={sesiAktif.status} />
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoList}>
-            <InfoRow label="Laboratorium" value={sesiAktif.lab} />
-            <InfoRow
-              label="Tanggal"
-              value={formatTanggalIndonesia(sesiAktif.tanggal)}
-            />
-            <InfoRow
-              label="Waktu"
-              value={formatRentangJam(
-                sesiAktif.jamMulai,
-                sesiAktif.jamSelesai,
-              )}
-            />
-            {sesiAktif.catatan ? (
-              <InfoRow label="Catatan Sesi" value={sesiAktif.catatan} />
-            ) : null}
-          </View>
-        </View>
+        <SesiCard
+          variant="praktikan"
+          sesi={sesiAktif}
+          namaPraktikum={namaPraktikum}
+          keterangan={
+            sesiAktif.catatan ? `Catatan sesi: ${sesiAktif.catatan}` : undefined
+          }
+        />
 
         <View
           style={[
@@ -355,19 +332,6 @@ export default function SesiDetailPraktikanScreen() {
                   ? ` · Saran AI: ${izinSaya.kategoriAI}`
                   : ''}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Lihat seluruh riwayat izin"
-                onPress={() => router.push('/praktikan/izin' as Href)}
-                style={({ pressed }) => [
-                  styles.secondaryOutlineBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.secondaryOutlineBtnText}>
-                  Lihat Riwayat Izin
-                </Text>
-              </Pressable>
             </View>
           ) : bisaAjukanIzin ? (
             <Pressable
@@ -507,16 +471,16 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
+    backgroundColor: palette.pink[100],
+    borderColor: palette.pink[90],
     borderWidth: 1,
     borderRadius: 20,
     padding: 18,
     gap: 12,
   },
   cardHighlighted: {
-    backgroundColor: colors.highlight,
-    borderColor: colors.text,
+    backgroundColor: palette.green[100],
+    borderColor: palette.green[90],
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -570,7 +534,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   statusBody: {
-    color: colors.text,
+    color: colors.textMuted,
     fontSize: 14,
     lineHeight: 20,
   },
@@ -585,7 +549,7 @@ const styles = StyleSheet.create({
   },
   izinDetailLabel: {
     color: colors.textMuted,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
   izinDetailReason: {
@@ -596,7 +560,7 @@ const styles = StyleSheet.create({
   },
   izinMetaText: {
     color: colors.textMuted,
-    fontSize: 12,
+    fontSize: 11,
     lineHeight: 18,
     fontWeight: '600',
   },

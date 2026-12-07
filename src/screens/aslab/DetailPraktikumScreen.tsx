@@ -1,4 +1,3 @@
-
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
@@ -13,6 +12,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import HeaderPages from "../../components/ui/HeaderPages";
 
 import type { KelasDoc, WithId } from "../../data/firestoreType";
 import type { LaboratoriumDoc } from "../../data/lokasi";
@@ -21,18 +21,15 @@ import type { UserProfile } from "../../data/types";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
 
 import {
-  pantauKelasPraktikum,
   pantauDaftarAsprak,
+  pantauKelasPraktikum,
   tambahKelas,
   ubahKelas,
   ubahStatusKelas,
 } from "../../services/aslab/kelasService";
 import { pantauLaboratorium } from "../../services/firebase/firestore";
 
-import {
-  globalStyles,
-  WARNA as BASE_WARNA,
-} from "../../styles/global";
+import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 
 type Props = {
   praktikumId: string;
@@ -61,8 +58,9 @@ export default function DetailPraktikumScreen({
 
   const [kelasList, setKelasList] = useState<WithId<KelasDoc>[]>([]);
   const [daftarAsprak, setDaftarAsprak] = useState<WithId<UserProfile>[]>([]);
-  const [daftarLaboratorium, setDaftarLaboratorium] =
-    useState<WithId<LaboratoriumDoc>[]>([]);
+  const [daftarLaboratorium, setDaftarLaboratorium] = useState<
+    WithId<LaboratoriumDoc>[]
+  >([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,8 +69,7 @@ export default function DetailPraktikumScreen({
   // STATE FILTER
   // =========================
 
-  const [filterStatus, setFilterStatus] =
-    useState<FilterStatus>("semua");
+  const [filterStatus, setFilterStatus] = useState<FilterStatus>("semua");
 
   const [kataKunci, setKataKunci] = useState("");
 
@@ -83,8 +80,9 @@ export default function DetailPraktikumScreen({
   const [modalVisible, setModalVisible] = useState(false);
   const [sedangMenyimpan, setSedangMenyimpan] = useState(false);
 
-  const [kelasTerpilih, setKelasTerpilih] =
-    useState<WithId<KelasDoc> | null>(null);
+  const [kelasTerpilih, setKelasTerpilih] = useState<WithId<KelasDoc> | null>(
+    null,
+  );
 
   const [namaKelas, setNamaKelas] = useState("");
   const [labId, setLabId] = useState("");
@@ -164,12 +162,13 @@ export default function DetailPraktikumScreen({
 
   const jumlahAktif = kelasList.filter((kelas) => kelas.aktif).length;
 
-  const jumlahNonaktif = kelasList.filter(
-    (kelas) => !kelas.aktif,
-  ).length;
+  const jumlahNonaktif = kelasList.filter((kelas) => !kelas.aktif).length;
 
   const laboratoriumTersedia = useMemo(() => {
-    const pilihan = new Map<string, { id: string; nama: string; deskripsi?: string }>(
+    const pilihan = new Map<
+      string,
+      { id: string; nama: string; deskripsi?: string }
+    >(
       LABORATORIUM_TETAP.map((lab) => [
         lab.id,
         { id: lab.id, nama: lab.nama, deskripsi: lab.deskripsi },
@@ -177,9 +176,10 @@ export default function DetailPraktikumScreen({
     );
 
     daftarLaboratorium
-      .filter((lab) => (
-        lab.aktif && (!lab.praktikumId || lab.praktikumId === praktikumId)
-      ))
+      .filter(
+        (lab) =>
+          lab.aktif && (!lab.praktikumId || lab.praktikumId === praktikumId),
+      )
       .forEach((lab) => pilihan.set(lab.id, lab));
 
     return Array.from(pilihan.values());
@@ -295,10 +295,7 @@ export default function DetailPraktikumScreen({
     } catch (err) {
       console.error("[ERROR SIMPAN KELAS]", err);
 
-      Alert.alert(
-        "Gagal",
-        "Terjadi kesalahan saat menyimpan data kelas.",
-      );
+      Alert.alert("Gagal", "Terjadi kesalahan saat menyimpan data kelas.");
     } finally {
       setSedangMenyimpan(false);
     }
@@ -329,10 +326,7 @@ export default function DetailPraktikumScreen({
             } catch (err) {
               console.error("[ERROR STATUS KELAS]", err);
 
-              Alert.alert(
-                "Gagal",
-                "Status kelas gagal diperbarui.",
-              );
+              Alert.alert("Gagal", "Status kelas gagal diperbarui.");
             }
           },
         },
@@ -347,9 +341,7 @@ export default function DetailPraktikumScreen({
   function getNamaLab(id?: string) {
     if (!id) return "Laboratorium belum dipilih";
 
-    const lab = laboratoriumTersedia.find(
-      (item) => item.id === id,
-    );
+    const lab = laboratoriumTersedia.find((item) => item.id === id);
 
     return lab?.nama || "Laboratorium tidak ditemukan";
   }
@@ -359,11 +351,18 @@ export default function DetailPraktikumScreen({
   // =========================
 
   function getNamaAsprak(uid: string) {
-    const asprak = daftarAsprak.find(
-      (item) => item.uid === uid,
-    );
+    const asprak = daftarAsprak.find((item) => item.uid === uid);
 
     return asprak?.nama || "Asprak tidak ditemukan";
+  }
+
+  function kembaliKePraktikum() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace("/aslab/praktikum");
   }
 
   // =========================
@@ -372,29 +371,13 @@ export default function DetailPraktikumScreen({
 
   return (
     <View style={styles.container}>
-      {/* HEADER */}
-      <View style={styles.header}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && globalStyles.buttonPressed,
-          ]}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.backText}>‹</Text>
-        </Pressable>
-
-        <View style={styles.headerContent}>
-          <Text style={styles.headerEyebrow}>MANAJEMEN PRAKTIKUM</Text>
-          <Text style={styles.headerTitle}>Detail Praktikum</Text>
-          <Text style={styles.headerSubtitle}>{praktikumNama}</Text>
-        </View>
-      </View>
+      <HeaderPages title="Detail Praktikum" onBackPress={kembaliKePraktikum} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <Text style={styles.headerSubtitle}>{praktikumNama}</Text>
         {/* RINGKASAN */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryHeading}>
@@ -412,18 +395,14 @@ export default function DetailPraktikumScreen({
 
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
-              <Text style={styles.summaryNumber}>
-                {kelasList.length}
-              </Text>
+              <Text style={styles.summaryNumber}>{kelasList.length}</Text>
               <Text style={styles.summaryLabel}>Total Kelas</Text>
             </View>
 
             <View style={styles.summaryDivider} />
 
             <View style={styles.summaryItem}>
-              <Text
-                style={[styles.summaryNumber, { color: WARNA.success }]}
-              >
+              <Text style={[styles.summaryNumber, { color: WARNA.success }]}>
                 {jumlahAktif}
               </Text>
               <Text style={styles.summaryLabel}>Aktif</Text>
@@ -432,9 +411,7 @@ export default function DetailPraktikumScreen({
             <View style={styles.summaryDivider} />
 
             <View style={styles.summaryItem}>
-              <Text
-                style={[styles.summaryNumber, { color: WARNA.danger }]}
-              >
+              <Text style={[styles.summaryNumber, { color: WARNA.danger }]}>
                 {jumlahNonaktif}
               </Text>
               <Text style={styles.summaryLabel}>Nonaktif</Text>
@@ -518,9 +495,7 @@ export default function DetailPraktikumScreen({
         {loading ? (
           <View style={styles.centerContent}>
             <ActivityIndicator size="large" color={WARNA.primary} />
-            <Text style={styles.loadingText}>
-              Memuat data kelas...
-            </Text>
+            <Text style={styles.loadingText}>Memuat data kelas...</Text>
           </View>
         ) : error ? (
           <View style={styles.emptyCard}>
@@ -550,9 +525,7 @@ export default function DetailPraktikumScreen({
                   <View
                     style={[
                       styles.statusBadge,
-                      kelas.aktif
-                        ? styles.statusAktif
-                        : styles.statusNonaktif,
+                      kelas.aktif ? styles.statusAktif : styles.statusNonaktif,
                     ]}
                   >
                     <View
@@ -569,9 +542,7 @@ export default function DetailPraktikumScreen({
                       style={[
                         styles.statusText,
                         {
-                          color: kelas.aktif
-                            ? WARNA.success
-                            : WARNA.danger,
+                          color: kelas.aktif ? WARNA.success : WARNA.danger,
                         },
                       ]}
                     >
@@ -583,9 +554,7 @@ export default function DetailPraktikumScreen({
 
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Laboratorium</Text>
-                <Text style={styles.infoValue}>
-                  {getNamaLab(kelas.labId)}
-                </Text>
+                <Text style={styles.infoValue}>{getNamaLab(kelas.labId)}</Text>
               </View>
 
               <View style={styles.infoRow}>
@@ -610,9 +579,7 @@ export default function DetailPraktikumScreen({
                     ))}
                   </View>
                 ) : (
-                  <Text style={styles.emptyAsprak}>
-                    Belum ada Asprak
-                  </Text>
+                  <Text style={styles.emptyAsprak}>Belum ada Asprak</Text>
                 )}
               </View>
 
@@ -641,9 +608,7 @@ export default function DetailPraktikumScreen({
                     style={[
                       styles.statusButtonText,
                       {
-                        color: kelas.aktif
-                          ? WARNA.danger
-                          : WARNA.success,
+                        color: kelas.aktif ? WARNA.danger : WARNA.success,
                       },
                     ]}
                   >
@@ -663,6 +628,7 @@ export default function DetailPraktikumScreen({
                     params: {
                       kelasId: kelas.id,
                       praktikumId,
+                      praktikumNama,
                       kelasNama: kelas.nama,
                     },
                   })
@@ -690,9 +656,7 @@ export default function DetailPraktikumScreen({
 
             <View style={styles.modalHeader}>
               <View style={styles.modalHeadingText}>
-                <Text style={styles.modalEyebrow}>
-                  MANAJEMEN KELAS
-                </Text>
+                <Text style={styles.modalEyebrow}>MANAJEMEN KELAS</Text>
                 <Text style={styles.modalTitle}>
                   {kelasTerpilih ? "Edit Kelas" : "Tambah Kelas"}
                 </Text>
@@ -851,9 +815,7 @@ export default function DetailPraktikumScreen({
                 style={({ pressed }) => [
                   styles.saveButton,
                   sedangMenyimpan && styles.buttonDisabled,
-                  pressed &&
-                    !sedangMenyimpan &&
-                    globalStyles.buttonPressed,
+                  pressed && !sedangMenyimpan && globalStyles.buttonPressed,
                 ]}
                 onPress={handleSimpanKelas}
                 disabled={sedangMenyimpan}
@@ -893,54 +855,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: WARNA.bg,
-  },
-
-  // HEADER
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: WARNA.bg,
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: WARNA.border,
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: WARNA.soft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 14,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-  },
-
-  backText: {
-    color: WARNA.text,
-    fontSize: 30,
-    lineHeight: 34,
-    marginTop: -3,
-  },
-
-  headerContent: {
-    flex: 1,
-  },
-
-  headerEyebrow: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.2,
-    color: WARNA.primary,
-    marginBottom: 3,
-  },
-
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: "800",
-    color: WARNA.text,
   },
 
   headerSubtitle: {

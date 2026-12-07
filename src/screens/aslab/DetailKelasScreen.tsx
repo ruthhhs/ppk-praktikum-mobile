@@ -1,6 +1,6 @@
-
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import HeaderPages from "../../components/ui/HeaderPages";
 
 import {
   ActivityIndicator,
@@ -12,17 +12,11 @@ import {
   Text,
   TextInput,
   View,
-} from 'react-native';
+} from "react-native";
 
-import type {
-  KelasDoc,
-  PesertaDoc,
-  WithId,
-} from '../../data/firestoreType';
+import type { KelasDoc, PesertaDoc, WithId } from "../../data/firestoreType";
 
-import type {
-  UserProfile,
-} from '../../data/types';
+import type { UserProfile } from "../../data/types";
 
 import {
   ambilDetailKelas,
@@ -34,60 +28,57 @@ import {
   pindahkanPraktikan,
   simpanAsprakKelas,
   tambahBanyakPraktikan,
-} from '../../services/aslab/pesertaService';
+} from "../../services/aslab/pesertaService";
 
-import {
-  globalStyles,
-  WARNA as BASE_WARNA,
-} from '../../styles/global';
+import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 
 const WARNA = {
   ...BASE_WARNA,
-  soft: '#F5F8F6',
-  success: '#287A57',
-  successSoft: '#E8F4EC',
-  danger: '#B83B52',
-  dangerSoft: '#FBECEF',
-  disabled: '#B7C0BE',
+  soft: "#F5F8F6",
+  success: "#287A57",
+  successSoft: "#E8F4EC",
+  danger: "#B83B52",
+  dangerSoft: "#FBECEF",
+  disabled: "#B7C0BE",
 };
 
-type Tab = 'praktikan' | 'asprak';
+type Tab = "praktikan" | "asprak";
 
 type Props = {
   kelasId: string;
   praktikumId: string;
+  praktikumNama: string;
   kelasNama: string;
 };
 
 export default function DetailKelasScreen({
   kelasId,
   praktikumId,
+  praktikumNama,
   kelasNama,
 }: Props) {
   // =========================
   // STATE UTAMA
   // =========================
 
-  const [tabAktif, setTabAktif] = useState<Tab>('praktikan');
+  const [tabAktif, setTabAktif] = useState<Tab>("praktikan");
 
-  const [pesertaList, setPesertaList] =
-    useState<WithId<PesertaDoc>[]>([]);
+  const [pesertaList, setPesertaList] = useState<WithId<PesertaDoc>[]>([]);
 
-  const [daftarPraktikan, setDaftarPraktikan] =
-    useState<WithId<UserProfile>[]>([]);
+  const [daftarPraktikan, setDaftarPraktikan] = useState<WithId<UserProfile>[]>(
+    [],
+  );
 
-  const [daftarAsprak, setDaftarAsprak] =
-    useState<WithId<UserProfile>[]>([]);
+  const [daftarAsprak, setDaftarAsprak] = useState<WithId<UserProfile>[]>([]);
 
-  const [kelasTujuan, setKelasTujuan] =
-    useState<WithId<KelasDoc>[]>([]);
+  const [kelasTujuan, setKelasTujuan] = useState<WithId<KelasDoc>[]>([]);
 
   const [asistenUids, setAsistenUids] = useState<string[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
   const [menyimpan, setMenyimpan] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   // =========================
   // STATE MODAL
@@ -96,16 +87,15 @@ export default function DetailKelasScreen({
   const [modalTambah, setModalTambah] = useState(false);
   const [modalPindah, setModalPindah] = useState(false);
 
-  const [praktikanTerpilih, setPraktikanTerpilih] =
-    useState<string[]>([]);
+  const [praktikanTerpilih, setPraktikanTerpilih] = useState<string[]>([]);
 
   const [pesertaDipindahkan, setPesertaDipindahkan] =
     useState<WithId<PesertaDoc> | null>(null);
 
-  const [kelasTujuanId, setKelasTujuanId] = useState('');
+  const [kelasTujuanId, setKelasTujuanId] = useState("");
 
-  const [pencarian, setPencarian] = useState('');
-  const [pencarianPraktikan, setPencarianPraktikan] = useState('');
+  const [pencarian, setPencarian] = useState("");
+  const [pencarianPraktikan, setPencarianPraktikan] = useState("");
 
   // =========================
   // LOAD DATA
@@ -117,14 +107,9 @@ export default function DetailKelasScreen({
     async function loadData() {
       try {
         setLoadingData(true);
-        setError('');
+        setError("");
 
-        const [
-          praktikan,
-          asprak,
-          kelas,
-          kelasTujuanData,
-        ] = await Promise.all([
+        const [praktikan, asprak, kelas, kelasTujuanData] = await Promise.all([
           ambilSemuaPraktikan(),
           ambilSemuaAsprak(),
           ambilDetailKelas(kelasId),
@@ -137,14 +122,12 @@ export default function DetailKelasScreen({
         setDaftarAsprak(asprak);
         setAsistenUids(kelas?.asistenUids || []);
 
-        setKelasTujuan(
-          kelasTujuanData.filter((item) => item.id !== kelasId),
-        );
+        setKelasTujuan(kelasTujuanData.filter((item) => item.id !== kelasId));
       } catch (err) {
-        console.error('[ERROR LOAD B3]', err);
+        console.error("[ERROR LOAD B3]", err);
 
         if (masihAktif) {
-          setError('Gagal mengambil data kelas.');
+          setError("Gagal mengambil data kelas.");
         }
       } finally {
         if (masihAktif) {
@@ -164,10 +147,10 @@ export default function DetailKelasScreen({
         setLoading(false);
       },
       (err) => {
-        console.error('[ERROR PESERTA]', err);
+        console.error("[ERROR PESERTA]", err);
 
         if (masihAktif) {
-          setError('Gagal mengambil daftar praktikan.');
+          setError("Gagal mengambil daftar praktikan.");
           setLoading(false);
         }
       },
@@ -194,19 +177,15 @@ export default function DetailKelasScreen({
       return (
         peserta.nama.toLowerCase().includes(keyword) ||
         peserta.uid.toLowerCase().includes(keyword) ||
-        (peserta.nim || '').toLowerCase().includes(keyword)
+        (peserta.nim || "").toLowerCase().includes(keyword)
       );
     });
   }, [pesertaAktif, pencarian]);
 
   const praktikanTersedia = useMemo(() => {
-    const anggotaAktif = new Set(
-      pesertaAktif.map((peserta) => peserta.uid),
-    );
+    const anggotaAktif = new Set(pesertaAktif.map((peserta) => peserta.uid));
 
-    return daftarPraktikan.filter(
-      (user) => !anggotaAktif.has(user.uid),
-    );
+    return daftarPraktikan.filter((user) => !anggotaAktif.has(user.uid));
   }, [daftarPraktikan, pesertaAktif]);
 
   const praktikanTersediaTersaring = useMemo(() => {
@@ -216,8 +195,8 @@ export default function DetailKelasScreen({
     return praktikanTersedia.filter(
       (user) =>
         user.nama.toLowerCase().includes(keyword) ||
-        (user.nim || '').toLowerCase().includes(keyword) ||
-        (user.email || '').toLowerCase().includes(keyword),
+        (user.nim || "").toLowerCase().includes(keyword) ||
+        (user.email || "").toLowerCase().includes(keyword),
     );
   }, [praktikanTersedia, pencarianPraktikan]);
 
@@ -241,37 +220,34 @@ export default function DetailKelasScreen({
 
   async function handleTambahPraktikan() {
     if (praktikanTerpilih.length === 0) {
-      Alert.alert('Perhatian', 'Pilih minimal satu praktikan.');
+      Alert.alert("Perhatian", "Pilih minimal satu praktikan.");
       return;
     }
 
-    const dataTerpilih = daftarPraktikan.filter(
-      (user) => praktikanTerpilih.includes(user.uid),
+    const dataTerpilih = daftarPraktikan.filter((user) =>
+      praktikanTerpilih.includes(user.uid),
     );
 
     try {
       setMenyimpan(true);
 
-      await tambahBanyakPraktikan(
-        kelasId,
-        dataTerpilih,
-      );
+      await tambahBanyakPraktikan(kelasId, dataTerpilih);
 
       setModalTambah(false);
       setPraktikanTerpilih([]);
 
       Alert.alert(
-        'Berhasil',
+        "Berhasil",
         `${dataTerpilih.length} praktikan berhasil ditambahkan.`,
       );
     } catch (err) {
-      console.error('[ERROR TAMBAH PESERTA]', err);
+      console.error("[ERROR TAMBAH PESERTA]", err);
 
       Alert.alert(
-        'Gagal',
+        "Gagal",
         err instanceof Error
           ? err.message
-          : 'Praktikan gagal ditambahkan. Periksa kembali data kelas.',
+          : "Praktikan gagal ditambahkan. Periksa kembali data kelas.",
       );
     } finally {
       setMenyimpan(false);
@@ -282,38 +258,30 @@ export default function DetailKelasScreen({
   // NONAKTIFKAN PRAKTIKAN
   // =========================
 
-  function handleKeluarkanPeserta(
-    peserta: WithId<PesertaDoc>,
-  ) {
+  function handleKeluarkanPeserta(peserta: WithId<PesertaDoc>) {
     Alert.alert(
-      'Nonaktifkan Praktikan',
+      "Nonaktifkan Praktikan",
       `Nonaktifkan ${peserta.nama} dari kelas ini?`,
       [
         {
-          text: 'Batal',
-          style: 'cancel',
+          text: "Batal",
+          style: "cancel",
         },
         {
-          text: 'Nonaktifkan',
-          style: 'destructive',
+          text: "Nonaktifkan",
+          style: "destructive",
           onPress: async () => {
             try {
-              await keluarkanPraktikan(
-                kelasId,
-                peserta.uid,
-              );
+              await keluarkanPraktikan(kelasId, peserta.uid);
 
               Alert.alert(
-                'Berhasil',
-                'Keanggotaan praktikan berhasil dinonaktifkan.',
+                "Berhasil",
+                "Keanggotaan praktikan berhasil dinonaktifkan.",
               );
             } catch (err) {
-              console.error('[ERROR NONAKTIF PESERTA]', err);
+              console.error("[ERROR NONAKTIF PESERTA]", err);
 
-              Alert.alert(
-                'Gagal',
-                'Gagal menonaktifkan praktikan.',
-              );
+              Alert.alert("Gagal", "Gagal menonaktifkan praktikan.");
             }
           },
         },
@@ -325,19 +293,17 @@ export default function DetailKelasScreen({
   // BUKA MODAL PINDAH KELAS
   // =========================
 
-  function bukaModalPindah(
-    peserta: WithId<PesertaDoc>,
-  ) {
+  function bukaModalPindah(peserta: WithId<PesertaDoc>) {
     if (kelasTujuan.length === 0) {
       Alert.alert(
-        'Tidak Ada Kelas Tujuan',
-        'Belum ada kelas aktif lain dalam praktikum ini.',
+        "Tidak Ada Kelas Tujuan",
+        "Belum ada kelas aktif lain dalam praktikum ini.",
       );
       return;
     }
 
     setPesertaDipindahkan(peserta);
-    setKelasTujuanId('');
+    setKelasTujuanId("");
     setModalPindah(true);
   }
 
@@ -347,54 +313,45 @@ export default function DetailKelasScreen({
 
   async function handlePindahKelas() {
     if (!pesertaDipindahkan || !kelasTujuanId) {
-      Alert.alert('Perhatian', 'Pilih kelas tujuan terlebih dahulu.');
+      Alert.alert("Perhatian", "Pilih kelas tujuan terlebih dahulu.");
       return;
     }
 
-    const tujuan = kelasTujuan.find(
-      (kelas) => kelas.id === kelasTujuanId,
-    );
+    const tujuan = kelasTujuan.find((kelas) => kelas.id === kelasTujuanId);
 
     if (!tujuan) return;
 
     Alert.alert(
-      'Konfirmasi Pindah Kelas',
+      "Konfirmasi Pindah Kelas",
       `Pindahkan ${pesertaDipindahkan.nama} ke ${tujuan.nama}?`,
       [
         {
-          text: 'Batal',
-          style: 'cancel',
+          text: "Batal",
+          style: "cancel",
         },
         {
-          text: 'Pindahkan',
+          text: "Pindahkan",
           onPress: async () => {
             try {
               setMenyimpan(true);
 
-              await pindahkanPraktikan(
-                kelasId,
-                kelasTujuanId,
-                {
-                  uid: pesertaDipindahkan.uid,
-                  nama: pesertaDipindahkan.nama,
-                },
-              );
+              await pindahkanPraktikan(kelasId, kelasTujuanId, {
+                uid: pesertaDipindahkan.uid,
+                nama: pesertaDipindahkan.nama,
+              });
 
               setModalPindah(false);
               setPesertaDipindahkan(null);
 
-              Alert.alert(
-                'Berhasil',
-                'Praktikan berhasil dipindahkan.',
-              );
+              Alert.alert("Berhasil", "Praktikan berhasil dipindahkan.");
             } catch (err) {
-              console.error('[ERROR PINDAH KELAS]', err);
+              console.error("[ERROR PINDAH KELAS]", err);
 
               Alert.alert(
-                'Gagal',
+                "Gagal",
                 err instanceof Error
                   ? err.message
-                  : 'Praktikan gagal dipindahkan. Periksa kembali kelas tujuan.',
+                  : "Praktikan gagal dipindahkan. Periksa kembali kelas tujuan.",
               );
             } finally {
               setMenyimpan(false);
@@ -427,27 +384,33 @@ export default function DetailKelasScreen({
     try {
       setMenyimpan(true);
 
-      await simpanAsprakKelas(
-        kelasId,
-        asistenUids,
-      );
+      await simpanAsprakKelas(kelasId, asistenUids);
 
-      Alert.alert(
-        'Berhasil',
-        'Penugasan Asprak berhasil diperbarui.',
-      );
+      Alert.alert("Berhasil", "Penugasan Asprak berhasil diperbarui.");
     } catch (err) {
-      console.error('[ERROR SIMPAN ASPRAK]', err);
+      console.error("[ERROR SIMPAN ASPRAK]", err);
 
       Alert.alert(
-        'Gagal',
+        "Gagal",
         err instanceof Error
           ? err.message
-          : 'Penugasan Asprak gagal diperbarui.',
+          : "Penugasan Asprak gagal diperbarui.",
       );
     } finally {
       setMenyimpan(false);
     }
+  }
+
+  function kembaliKeDetailPraktikum() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace({
+      pathname: "/aslab/detail-praktikum",
+      params: { praktikumId, praktikumNama },
+    });
   }
 
   // =========================
@@ -456,38 +419,25 @@ export default function DetailKelasScreen({
 
   if (loadingData && loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator
-          size="large"
-          color={WARNA.primary}
+      <View style={styles.container}>
+        <HeaderPages
+          title="Detail Kelas"
+          onBackPress={kembaliKeDetailPraktikum}
         />
-        <Text style={styles.loadingText}>
-          Memuat detail kelas...
-        </Text>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={WARNA.primary} />
+          <Text style={styles.loadingText}>Memuat detail kelas...</Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {/* HEADER */}
-      <View style={styles.header}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && globalStyles.buttonPressed,
-          ]}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.backText}>‹</Text>
-        </Pressable>
-
-        <View style={{ flex: 1 }}>
-          <Text style={styles.eyebrow}>MANAJEMEN PRAKTIKUM</Text>
-          <Text style={styles.headerTitle}>Detail Kelas</Text>
-          <Text style={styles.headerSubtitle}>{kelasNama}</Text>
-        </View>
-      </View>
+      <HeaderPages
+        title="Detail Kelas"
+        onBackPress={kembaliKeDetailPraktikum}
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -505,38 +455,32 @@ export default function DetailKelasScreen({
 
           <View style={styles.summaryRow}>
             <View style={styles.statBox}>
-              <Text style={styles.summaryNumber}>
-                {pesertaAktif.length}
-              </Text>
+              <Text style={styles.summaryNumber}>{pesertaAktif.length}</Text>
               <Text style={styles.summaryLabel}>Praktikan Aktif</Text>
             </View>
 
             <View style={styles.statDivider} />
 
             <View style={styles.statBox}>
-              <Text style={styles.summaryNumber}>
-                {asistenUids.length}
-              </Text>
+              <Text style={styles.summaryNumber}>{asistenUids.length}</Text>
               <Text style={styles.summaryLabel}>Asprak</Text>
             </View>
           </View>
         </View>
 
         <Pressable
-        style={styles.jadwalButton}
-        onPress={() =>
+          style={styles.jadwalButton}
+          onPress={() =>
             router.push({
-            pathname: "/aslab/jadwal-kelas",
-            params: {
+              pathname: "/aslab/jadwal-kelas",
+              params: {
                 kelasId,
                 kelasNama,
-            },
+              },
             })
-        }
+          }
         >
-        <Text style={styles.jadwalButtonText}>
-            Kelola Jadwal Kelas
-        </Text>
+          <Text style={styles.jadwalButtonText}>Kelola Jadwal Kelas</Text>
         </Pressable>
 
         {/* TAB */}
@@ -544,15 +488,15 @@ export default function DetailKelasScreen({
           <Pressable
             style={({ pressed }) => [
               styles.tabButton,
-              tabAktif === 'praktikan' && styles.tabActive,
+              tabAktif === "praktikan" && styles.tabActive,
               pressed && globalStyles.buttonPressed,
             ]}
-            onPress={() => setTabAktif('praktikan')}
+            onPress={() => setTabAktif("praktikan")}
           >
             <Text
               style={[
                 styles.tabText,
-                tabAktif === 'praktikan' && styles.tabTextActive,
+                tabAktif === "praktikan" && styles.tabTextActive,
               ]}
             >
               Praktikan
@@ -560,7 +504,7 @@ export default function DetailKelasScreen({
             <Text
               style={[
                 styles.tabCount,
-                tabAktif === 'praktikan' && styles.tabTextActive,
+                tabAktif === "praktikan" && styles.tabTextActive,
               ]}
             >
               {pesertaAktif.length}
@@ -570,15 +514,15 @@ export default function DetailKelasScreen({
           <Pressable
             style={({ pressed }) => [
               styles.tabButton,
-              tabAktif === 'asprak' && styles.tabActive,
+              tabAktif === "asprak" && styles.tabActive,
               pressed && globalStyles.buttonPressed,
             ]}
-            onPress={() => setTabAktif('asprak')}
+            onPress={() => setTabAktif("asprak")}
           >
             <Text
               style={[
                 styles.tabText,
-                tabAktif === 'asprak' && styles.tabTextActive,
+                tabAktif === "asprak" && styles.tabTextActive,
               ]}
             >
               Asprak
@@ -586,7 +530,7 @@ export default function DetailKelasScreen({
             <Text
               style={[
                 styles.tabCount,
-                tabAktif === 'asprak' && styles.tabTextActive,
+                tabAktif === "asprak" && styles.tabTextActive,
               ]}
             >
               {asistenUids.length}
@@ -601,7 +545,7 @@ export default function DetailKelasScreen({
         ) : null}
 
         {/* TAB PRAKTIKAN */}
-        {tabAktif === 'praktikan' && (
+        {tabAktif === "praktikan" && (
           <>
             <Pressable
               style={({ pressed }) => [
@@ -610,13 +554,11 @@ export default function DetailKelasScreen({
               ]}
               onPress={() => {
                 setPraktikanTerpilih([]);
-                setPencarianPraktikan('');
+                setPencarianPraktikan("");
                 setModalTambah(true);
               }}
             >
-              <Text style={styles.primaryButtonText}>
-                + Tambah Praktikan
-              </Text>
+              <Text style={styles.primaryButtonText}>+ Tambah Praktikan</Text>
             </Pressable>
 
             <TextInput
@@ -647,11 +589,10 @@ export default function DetailKelasScreen({
             ) : pesertaTersaring.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyIcon}>○</Text>
-                <Text style={styles.emptyTitle}>
-                  Belum ada praktikan
-                </Text>
+                <Text style={styles.emptyTitle}>Belum ada praktikan</Text>
                 <Text style={styles.emptyDescription}>
-                  Tambahkan praktikan ke kelas ini untuk mulai mengelola anggota.
+                  Tambahkan praktikan ke kelas ini untuk mulai mengelola
+                  anggota.
                 </Text>
               </View>
             ) : (
@@ -659,7 +600,7 @@ export default function DetailKelasScreen({
                 <View key={peserta.uid} style={styles.memberCard}>
                   <View style={styles.memberInfo}>
                     <Text style={styles.memberName}>
-                      {peserta.nama || 'Tanpa nama'}
+                      {peserta.nama || "Tanpa nama"}
                     </Text>
 
                     <Text style={styles.memberSub}>
@@ -690,9 +631,7 @@ export default function DetailKelasScreen({
                       ]}
                       onPress={() => handleKeluarkanPeserta(peserta)}
                     >
-                      <Text style={styles.removeButtonText}>
-                        Nonaktifkan
-                      </Text>
+                      <Text style={styles.removeButtonText}>Nonaktifkan</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -702,13 +641,11 @@ export default function DetailKelasScreen({
         )}
 
         {/* TAB ASPRAK */}
-        {tabAktif === 'asprak' && (
+        {tabAktif === "asprak" && (
           <>
             <View style={styles.sectionHeader}>
               <View>
-                <Text style={styles.sectionTitle}>
-                  Penugasan Asprak
-                </Text>
+                <Text style={styles.sectionTitle}>Penugasan Asprak</Text>
                 <Text style={styles.sectionSubtitle}>
                   Atur asisten yang bertugas di kelas ini
                 </Text>
@@ -728,9 +665,7 @@ export default function DetailKelasScreen({
 
             {daftarAsprak.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>
-                  Belum ada Asprak
-                </Text>
+                <Text style={styles.emptyTitle}>Belum ada Asprak</Text>
                 <Text style={styles.emptyDescription}>
                   Belum ada akun Asprak yang tersedia.
                 </Text>
@@ -750,9 +685,7 @@ export default function DetailKelasScreen({
                     onPress={() => toggleAsprak(asprak.uid)}
                   >
                     <View style={styles.memberInfo}>
-                      <Text style={styles.memberName}>
-                        {asprak.nama}
-                      </Text>
+                      <Text style={styles.memberName}>{asprak.nama}</Text>
 
                       <Text style={styles.memberSub}>
                         {asprak.nim || asprak.email || asprak.uid}
@@ -771,9 +704,7 @@ export default function DetailKelasScreen({
                         selected && styles.checkboxSelected,
                       ]}
                     >
-                      {selected && (
-                        <Text style={styles.checkboxCheck}>✓</Text>
-                      )}
+                      {selected && <Text style={styles.checkboxCheck}>✓</Text>}
                     </View>
                   </Pressable>
                 );
@@ -852,8 +783,8 @@ export default function DetailKelasScreen({
               {praktikanTersediaTersaring.length === 0 ? (
                 <Text style={styles.emptyDescription}>
                   {praktikanTersedia.length === 0
-                    ? 'Tidak ada praktikan yang tersedia untuk ditambahkan.'
-                    : 'Tidak ada praktikan yang sesuai pencarian.'}
+                    ? "Tidak ada praktikan yang tersedia untuk ditambahkan."
+                    : "Tidak ada praktikan yang sesuai pencarian."}
                 </Text>
               ) : (
                 praktikanTersediaTersaring.map((user) => {
@@ -870,9 +801,7 @@ export default function DetailKelasScreen({
                       onPress={() => togglePraktikan(user.uid)}
                     >
                       <View style={styles.memberInfo}>
-                        <Text style={styles.memberName}>
-                          {user.nama}
-                        </Text>
+                        <Text style={styles.memberName}>{user.nama}</Text>
 
                         <Text style={styles.memberSub}>
                           {user.nim || user.email || user.uid}
@@ -941,9 +870,7 @@ export default function DetailKelasScreen({
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.eyebrow}>KELOLA ANGGOTA</Text>
-                <Text style={styles.modalTitle}>
-                  Pindahkan Praktikan
-                </Text>
+                <Text style={styles.modalTitle}>Pindahkan Praktikan</Text>
               </View>
 
               <Pressable
@@ -958,9 +885,7 @@ export default function DetailKelasScreen({
               Praktikan: {pesertaDipindahkan?.nama}
             </Text>
 
-            <Text style={styles.fieldLabel}>
-              Pilih Kelas Tujuan
-            </Text>
+            <Text style={styles.fieldLabel}>Pilih Kelas Tujuan</Text>
 
             <ScrollView style={styles.modalList}>
               {kelasTujuan.map((kelas) => {
@@ -977,16 +902,11 @@ export default function DetailKelasScreen({
                     onPress={() => setKelasTujuanId(kelas.id)}
                   >
                     <View style={styles.memberInfo}>
-                      <Text style={styles.memberName}>
-                        {kelas.nama}
-                      </Text>
+                      <Text style={styles.memberName}>{kelas.nama}</Text>
                     </View>
 
                     <View
-                      style={[
-                        styles.radio,
-                        selected && styles.radioSelected,
-                      ]}
+                      style={[styles.radio, selected && styles.radioSelected]}
                     />
                   </Pressable>
                 );
@@ -1040,8 +960,8 @@ const styles = StyleSheet.create({
 
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     backgroundColor: WARNA.bg,
   },
 
@@ -1052,8 +972,8 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 24,
     paddingVertical: 16,
     backgroundColor: WARNA.bg,
@@ -1068,22 +988,22 @@ const styles = StyleSheet.create({
     backgroundColor: WARNA.surface,
     borderWidth: 1,
     borderColor: WARNA.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: 14,
-    },
- jadwalButton: {
+  },
+  jadwalButton: {
     backgroundColor: "#6B3F35",
     padding: 13,
     borderRadius: 10,
     alignItems: "center",
     marginVertical: 12,
-    },
- jadwalButtonText: {
+  },
+  jadwalButtonText: {
     color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 14,
-    },
+  },
 
   backText: {
     fontSize: 30,
@@ -1094,7 +1014,7 @@ const styles = StyleSheet.create({
 
   eyebrow: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 1.2,
     color: WARNA.primary,
     marginBottom: 5,
@@ -1102,7 +1022,7 @@ const styles = StyleSheet.create({
 
   headerTitle: {
     fontSize: 19,
-    fontWeight: '800',
+    fontWeight: "800",
     color: WARNA.text,
   },
 
@@ -1128,7 +1048,7 @@ const styles = StyleSheet.create({
 
   summaryTitle: {
     fontSize: 19,
-    fontWeight: '800',
+    fontWeight: "800",
     color: WARNA.text,
     marginTop: 5,
   },
@@ -1141,8 +1061,8 @@ const styles = StyleSheet.create({
   },
 
   summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginTop: 20,
     gap: 22,
   },
@@ -1159,7 +1079,7 @@ const styles = StyleSheet.create({
 
   summaryNumber: {
     fontSize: 25,
-    fontWeight: '800',
+    fontWeight: "800",
     color: WARNA.primary,
   },
 
@@ -1167,11 +1087,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: WARNA.textMuted,
     marginTop: 4,
-    fontWeight: '600',
+    fontWeight: "600",
   },
 
   tabContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     backgroundColor: WARNA.soft,
     borderRadius: 13,
     padding: 5,
@@ -1181,9 +1101,9 @@ const styles = StyleSheet.create({
 
   tabButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 7,
     paddingVertical: 12,
     borderRadius: 10,
@@ -1196,13 +1116,13 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 13,
     color: WARNA.textMuted,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 
   tabCount: {
     fontSize: 11,
     color: WARNA.textMuted,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   tabTextActive: {
@@ -1215,14 +1135,14 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 16,
     paddingVertical: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 2,
   },
   primaryButtonText: {
     color: WARNA.surface,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   searchInput: {
@@ -1237,9 +1157,9 @@ const styles = StyleSheet.create({
   },
 
   sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginTop: 3,
     marginBottom: 2,
     gap: 8,
@@ -1247,7 +1167,7 @@ const styles = StyleSheet.create({
 
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: "800",
     color: WARNA.text,
   },
 
@@ -1269,7 +1189,7 @@ const styles = StyleSheet.create({
   countBadgeText: {
     color: WARNA.text,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   memberCard: {
@@ -1279,9 +1199,9 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     padding: 15,
     marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
 
   memberCardSelected: {
@@ -1297,7 +1217,7 @@ const styles = StyleSheet.create({
   memberName: {
     color: WARNA.text,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   memberSub: {
@@ -1307,9 +1227,9 @@ const styles = StyleSheet.create({
   },
 
   activeBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
     gap: 5,
     backgroundColor: WARNA.successSoft,
     borderRadius: 20,
@@ -1328,11 +1248,11 @@ const styles = StyleSheet.create({
   activeBadgeText: {
     color: WARNA.success,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   memberActions: {
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
     gap: 7,
   },
 
@@ -1348,7 +1268,7 @@ const styles = StyleSheet.create({
   moveButtonText: {
     color: WARNA.text,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   removeButton: {
@@ -1363,7 +1283,7 @@ const styles = StyleSheet.create({
   removeButtonText: {
     color: WARNA.danger,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   checkbox: {
@@ -1372,8 +1292,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: WARNA.border,
     borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   checkboxSelected: {
@@ -1383,14 +1303,14 @@ const styles = StyleSheet.create({
 
   checkboxCheck: {
     color: WARNA.surface,
-    fontWeight: '800',
+    fontWeight: "800",
     fontSize: 14,
   },
 
   selectedLabel: {
     color: WARNA.success,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: "700",
     marginTop: 6,
   },
 
@@ -1410,14 +1330,14 @@ const styles = StyleSheet.create({
 
   selectedCount: {
     color: WARNA.primary,
-    fontWeight: '800',
+    fontWeight: "800",
     fontSize: 12,
   },
 
   modalOverlay: {
     flex: 1,
     backgroundColor: WARNA.scrim,
-    justifyContent: 'flex-end',
+    justifyContent: "flex-end",
   },
 
   modalContent: {
@@ -1427,7 +1347,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 12,
     paddingBottom: 28,
-    maxHeight: '88%',
+    maxHeight: "88%",
   },
 
   modalHandle: {
@@ -1435,21 +1355,21 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 5,
     backgroundColor: WARNA.border,
-    alignSelf: 'center',
+    alignSelf: "center",
     marginBottom: 18,
   },
 
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 14,
   },
 
   modalTitle: {
     color: WARNA.text,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   closeButton: {
@@ -1457,14 +1377,14 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 10,
     backgroundColor: WARNA.soft,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   closeText: {
     fontSize: 15,
     color: WARNA.textMuted,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 
   modalList: {
@@ -1477,20 +1397,20 @@ const styles = StyleSheet.create({
     borderColor: WARNA.border,
     borderRadius: 13,
     paddingVertical: 13,
-    alignItems: 'center',
+    alignItems: "center",
     marginTop: 8,
   },
 
   cancelButtonText: {
     color: WARNA.text,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: "800",
   },
 
   fieldLabel: {
     color: WARNA.text,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
     marginBottom: 10,
   },
 
@@ -1511,10 +1431,10 @@ const styles = StyleSheet.create({
     backgroundColor: WARNA.bg,
     borderRadius: 15,
     padding: 25,
-    alignItems: 'center',
+    alignItems: "center",
     borderWidth: 1,
     borderColor: WARNA.border,
-    borderStyle: 'dashed',
+    borderStyle: "dashed",
   },
 
   emptyIcon: {
@@ -1525,7 +1445,7 @@ const styles = StyleSheet.create({
 
   emptyTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: "800",
     color: WARNA.text,
     marginBottom: 6,
   },
@@ -1533,7 +1453,7 @@ const styles = StyleSheet.create({
   emptyDescription: {
     fontSize: 12,
     color: WARNA.textMuted,
-    textAlign: 'center',
+    textAlign: "center",
     lineHeight: 19,
   },
 
@@ -1549,7 +1469,7 @@ const styles = StyleSheet.create({
   errorText: {
     color: WARNA.danger,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
   },
 
   disabledButton: {

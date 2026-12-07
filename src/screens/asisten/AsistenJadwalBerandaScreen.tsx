@@ -25,7 +25,6 @@ import {
 
 import {
   SesiCard,
-  SesiAktifCard,
   type DataSesi,
   type FilterSesi,
 } from "../../components/sesi";
@@ -399,6 +398,7 @@ export default function AsistenJadwalBerandaScreen() {
       case "jadwal":
         return (
           <SesiCard
+            variant="asprak"
             sesi={toDataSesi(
               item.jadwal,
               "belum_dibuka",
@@ -429,6 +429,7 @@ export default function AsistenJadwalBerandaScreen() {
       case "sesiBelum":
         return (
           <SesiCard
+            variant="asprak"
             sesi={item.sesi}
             namaPraktikum={item.sesi.praktikum}
             onPress={() =>
@@ -449,6 +450,7 @@ export default function AsistenJadwalBerandaScreen() {
       case "ditutup":
         return (
           <SesiCard
+            variant="asprak"
             sesi={item.sesi}
             namaPraktikum={item.sesi.praktikum}
             onPress={() =>
@@ -456,6 +458,7 @@ export default function AsistenJadwalBerandaScreen() {
                 pathname: RUTE_REKAP,
                 params: {
                   sesiId: item.sesi.id,
+                  returnTo: "beranda",
                 },
               })
             }
@@ -513,25 +516,25 @@ export default function AsistenJadwalBerandaScreen() {
 
       {/* SESI AKTIF */}
 
-      {sesiDibuka.map((item) => (
-        <SesiAktifCard
-          key={item.id}
-          sesi={item}
-          namaPraktikum={item.praktikum}
-          statTambahan={{
-            label: "Hadir",
-            nilai: `${item.hadir}/${item.total}`,
-          }}
-          onPress={() =>
-            router.push({
-              pathname: "/asisten/detail-sesi",
-              params: {
-                sesiId: item.id,
-              },
-            })
-          }
-        />
-      ))}
+      <View style={styles.activeSessions}>
+        {sesiDibuka.map((item) => (
+          <SesiCard
+            variant="asprak"
+            key={item.id}
+            sesi={item}
+            namaPraktikum={item.praktikum}
+            footer={<Kehadiran hadir={item.hadir} total={item.total} />}
+            onPress={() =>
+              router.push({
+                pathname: "/asisten/detail-sesi",
+                params: {
+                  sesiId: item.id,
+                },
+              })
+            }
+          />
+        ))}
+      </View>
 
       {/* KETIKA TIDAK ADA SESI AKTIF */}
 
@@ -584,6 +587,7 @@ export default function AsistenJadwalBerandaScreen() {
         data={loading || error ? [] : baris}
         keyExtractor={(item) => item.key}
         renderItem={renderBaris}
+        ItemSeparatorComponent={() => <View style={styles.cardSeparator} />}
         ListHeaderComponent={header}
         ListEmptyComponent={
           loading ? (
@@ -771,6 +775,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
+  },
+
+  activeSessions: {
+    gap: 12,
+  },
+
+  cardSeparator: {
+    height: 12,
   },
 
   sessionMeta: {

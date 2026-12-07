@@ -1,10 +1,10 @@
-
+import HeaderPages from "@/components/ui/HeaderPages";
 import {
   Timestamp,
   query as firestoreQuery,
   where,
 } from "@react-native-firebase/firestore";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -25,21 +25,27 @@ import {
   JadwalDateTimeField,
   JadwalDateTimePicker,
 } from "../../components/jadwal/JadwalDateTimePicker";
+import SesiCard from "../../components/sesi/SesiCard";
+import FilterChips from "../../components/ui/FilterChips";
+import type { DataSesi, FilterSesi } from "../../components/sesi/types";
+import { colors, palette } from "../../constants/theme";
 import type {
   JadwalDoc,
   KelasDoc,
   PraktikumDoc,
 } from "../../data/firestoreType";
+import { LABORATORIUM_TETAP } from "../../data/lokasi";
 import { useAuth } from "../../hooks/useAuth";
+import { kirimNotifikasi } from "../../services/backend";
 import {
   firestoreRefs,
   listenCollection,
   readCollection,
   updateDocument,
 } from "../../services/firebase/firestore";
-import { kirimNotifikasi } from "../../services/backend";
 import { validasiJadwal } from "../../services/validasi/jadwal";
 import { rentangJadwalJakarta } from "../../services/validasi/sesi";
+import { useAsistenWorkflowStore } from "./AsistenWorkflowStore";
 import { useDaftarPraktikan } from "./useDaftarPraktikan";
 
 type KelasData = Pick<
@@ -64,12 +70,6 @@ type PesertaData = {
   aktif: boolean;
 };
 
-type Tab = "kelas" | "jadwal";
-const OPSI_TAB = [
-  { id: 'kelas', label: 'Kelas Diampu' },
-  { id: 'jadwal', label: 'Jadwal' },
-] as const;
-
 type JadwalDraft = {
   tanggal: string;
   jamMulai: string;
@@ -78,6 +78,26 @@ type JadwalDraft = {
 };
 
 type PickerType = "tanggal" | "jamMulai" | "jamSelesai" | "lokasi" | null;
+
+const OPSI_FILTER_JADWAL = [
+  { id: "belum_dibuka", label: "Belum dibuka" },
+  { id: "ditutup", label: "Ditutup" },
+] as const;
+
+function isValidDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function validJam(value: string) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
 
 function errorMessage(error: unknown) {
   const code =
@@ -97,23 +117,6 @@ function errorMessage(error: unknown) {
   return `Operasi Firestore gagal (${code}).`;
 }
 
-function isValidDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
-function validJam(value: string) {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-}
-
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.infoRow}>
@@ -125,6 +128,13 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 export default function AsistenKelolaDataScreen() {
   const { user, role } = useAuth();
+  const { jadwalKelasId: jadwalKelasIdParam } = useLocalSearchParams<{
+    jadwalKelasId?: string | string[];
+  }>();
+  const requestedJadwalKelasId = Array.isArray(jadwalKelasIdParam)
+    ? jadwalKelasIdParam[0]
+    : jadwalKelasIdParam;
+  const { sesi: sesiAsisten, jadwalSiap } = useAsistenWorkflowStore();
   const uid = user?.uid;
 
   // Asprak tidak memiliki izin list /users; data peserta kelas sudah menyimpan nama & nim.
@@ -134,7 +144,6 @@ export default function AsistenKelolaDataScreen() {
     error: errorPraktikan,
   } = useDaftarPraktikan(false);
 
-  const [tab, setTab] = useState<Tab>("kelas");
   const praktikum: PraktikumData[] = [];
   const [kelas, setKelas] = useState<KelasData[]>([]);
   const [jadwal, setJadwal] = useState<JadwalData[]>([]);
@@ -143,12 +152,18 @@ export default function AsistenKelolaDataScreen() {
   >({});
 
   const [loading, setLoading] = useState(true);
+  const memuatData = role === "asprak" && Boolean(uid) && loading;
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
   const [selectedKelasId, setSelectedKelasId] = useState<string | null>(null);
   const [pesertaOpen, setPesertaOpen] = useState(false);
-
+  const [selectedJadwalKelasIdState, setSelectedJadwalKelasId] = useState<
+    string | null
+  >(requestedJadwalKelasId ?? null);
+  const selectedJadwalKelasId =
+    requestedJadwalKelasId ?? selectedJadwalKelasIdState;
+  const [filterJadwal, setFilterJadwal] = useState<FilterSesi>("belum_dibuka");
   const [editingJadwal, setEditingJadwal] = useState<JadwalData | null>(null);
   const [draft, setDraft] = useState<JadwalDraft>({
     tanggal: "",
@@ -156,7 +171,6 @@ export default function AsistenKelolaDataScreen() {
     jamSelesai: "",
     lokasi: "",
   });
-
   const [formError, setFormError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -165,14 +179,8 @@ export default function AsistenKelolaDataScreen() {
   // Asprak hanya membaca kelas yang ditugaskan kepadanya.
   useEffect(() => {
     if (role !== "asprak" || !uid) {
-      setLoading(false);
-      setKelas([]);
-      setJadwal([]);
       return undefined;
     }
-
-    setLoading(true);
-    setError("");
 
     const onError = (reason: unknown) => {
       setError(errorMessage(reason));
@@ -200,8 +208,7 @@ export default function AsistenKelolaDataScreen() {
       uid
         ? kelas.filter(
             (item) =>
-              Array.isArray(item.asistenUids) &&
-              item.asistenUids.includes(uid),
+              Array.isArray(item.asistenUids) && item.asistenUids.includes(uid),
           )
         : [],
     [kelas, uid],
@@ -213,13 +220,15 @@ export default function AsistenKelolaDataScreen() {
   );
 
   const kelasSayaIdKey = useMemo(
-    () => kelasSaya.map((item) => item.id).sort().join(","),
+    () =>
+      kelasSaya
+        .map((item) => item.id)
+        .sort()
+        .join(","),
     [kelasSaya],
   );
   useEffect(() => {
     if (!kelasSayaIdKey) {
-      setPesertaByKelas({});
-      setJadwal([]);
       return undefined;
     }
 
@@ -281,16 +290,35 @@ export default function AsistenKelolaDataScreen() {
 
   const selectedKelas =
     kelasSaya.find((item) => item.id === selectedKelasId) ?? null;
+  const selectedJadwalKelas =
+    kelasSaya.find((item) => item.id === selectedJadwalKelasId) ?? null;
+  const jadwalKelasTerpilih = jadwalSaya.filter(
+    (item) => item.kelasId === selectedJadwalKelasId,
+  );
+  const sesiDitutup = sesiAsisten
+    .filter(
+      (item) =>
+        item.status === "ditutup" && item.kelasId === selectedJadwalKelasId,
+    )
+    .sort(
+      (a, b) =>
+        b.tanggal.localeCompare(a.tanggal) ||
+        b.jamMulai.localeCompare(a.jamMulai),
+    );
+  const jadwalBelumDibuka = jadwalKelasTerpilih.filter((item) => {
+    const sesiTerkait = sesiAsisten.find((sesi) => sesi.jadwalId === item.id);
+    return sesiTerkait ? sesiTerkait.status === "belum_dibuka" : item.aktif;
+  });
 
   const pesertaTerpilih = useMemo(
     () =>
-      [...(selectedKelasId ? pesertaByKelas[selectedKelasId] ?? [] : [])].sort(
-        (a, b) => {
-          const namaA = petaByUid.get(a.uid)?.nama ?? a.nama;
-          const namaB = petaByUid.get(b.uid)?.nama ?? b.nama;
-          return namaA.localeCompare(namaB, "id-ID");
-        },
-      ),
+      [
+        ...(selectedKelasId ? (pesertaByKelas[selectedKelasId] ?? []) : []),
+      ].sort((a, b) => {
+        const namaA = petaByUid.get(a.uid)?.nama ?? a.nama;
+        const namaB = petaByUid.get(b.uid)?.nama ?? b.nama;
+        return namaA.localeCompare(namaB, "id-ID");
+      }),
     [pesertaByKelas, selectedKelasId, petaByUid],
   );
 
@@ -298,13 +326,8 @@ export default function AsistenKelolaDataScreen() {
 
   function namaPraktikum(praktikumId: string) {
     return (
-      praktikum.find((item) => item.id === praktikumId)?.nama ??
-      "Praktikum tidak ditemukan"
+      praktikum.find((item) => item.id === praktikumId)?.nama ?? "Praktikum"
     );
-  }
-
-  function namaKelas(kelasId: string) {
-    return kelasSaya.find((item) => item.id === kelasId)?.nama ?? "-";
   }
 
   function jumlahPeserta(kelasId: string) {
@@ -317,8 +340,13 @@ export default function AsistenKelolaDataScreen() {
       .includes(query),
   );
 
-  const jadwalFiltered = jadwalSaya.filter((item) =>
-    `${item.tanggal} ${item.lokasi} ${namaKelas(item.kelasId)} ${item.pertemuanKe}`
+  const jadwalFiltered = jadwalBelumDibuka.filter((item) =>
+    `${item.tanggal} ${item.lokasi} ${item.pertemuanKe}`
+      .toLocaleLowerCase("id-ID")
+      .includes(query),
+  );
+  const sesiDitutupFiltered = sesiDitutup.filter((item) =>
+    `${item.praktikum} ${item.pertemuanKe} ${item.kelas} ${item.tanggal} ${item.lab}`
       .toLocaleLowerCase("id-ID")
       .includes(query),
   );
@@ -333,17 +361,41 @@ export default function AsistenKelolaDataScreen() {
     setSelectedKelasId(null);
   }
 
+  function bukaJadwalKelas(kelasId: string) {
+    setSearch("");
+    setFeedback("");
+    setSelectedJadwalKelasId(kelasId);
+    router.setParams({ jadwalKelasId: kelasId });
+  }
+
+  function kembaliDariJadwal() {
+    setSearch("");
+    setFeedback("");
+    setSelectedJadwalKelasId(null);
+    router.setParams({ jadwalKelasId: undefined });
+  }
+
+  function bukaRekapSesi(sesiId: string) {
+    if (!selectedJadwalKelasId) return;
+    router.push({
+      pathname: "/asisten/rekap-sesi",
+      params: {
+        sesiId,
+        returnTo: "kelola-jadwal",
+        returnKelasId: selectedJadwalKelasId,
+      },
+    });
+  }
+
   function bukaEditJadwal(item: JadwalData) {
     setEditingJadwal(item);
     setPicker(null);
-
     setDraft({
       tanggal: item.tanggal,
       jamMulai: item.jamMulai,
       jamSelesai: item.jamSelesai,
       lokasi: item.lokasi,
     });
-
     setFormError("");
   }
 
@@ -357,19 +409,19 @@ export default function AsistenKelolaDataScreen() {
   }
 
   function konfirmasiPemilihTanggalWaktu(value: string) {
-    if (picker === "tanggal" || picker === "jamMulai" || picker === "jamSelesai") {
+    if (
+      picker === "tanggal" ||
+      picker === "jamMulai" ||
+      picker === "jamSelesai"
+    ) {
       ubahDraft(picker, value);
     }
-
     setPicker(null);
   }
 
-  // Simpan perubahan jadwal dan panggil backend notifikasi.
   async function simpanPerubahanJadwal() {
     if (!editingJadwal) return;
-
     const { tanggal, jamMulai, jamSelesai, lokasi } = draft;
-
     if (
       !isValidDate(tanggal) ||
       !validJam(jamMulai) ||
@@ -377,25 +429,20 @@ export default function AsistenKelolaDataScreen() {
       jamSelesai <= jamMulai ||
       !lokasi.trim()
     ) {
-      setFormError(
-        "Periksa kembali tanggal, rentang jam, dan laboratorium.",
-      );
+      setFormError("Periksa kembali tanggal, rentang jam, dan laboratorium.");
       return;
     }
 
     try {
       setBusy(true);
       setFormError("");
-
       const waktuMulaiSaatIni = editingJadwal.mulaiAt?.toDate();
-      if (!waktuMulaiSaatIni) {
+      if (!waktuMulaiSaatIni)
         throw new Error(
           "Waktu jadwal belum tersinkron. Muat ulang atau hubungi Aslab.",
         );
-      }
-      if (waktuMulaiSaatIni.getTime() <= Date.now()) {
+      if (waktuMulaiSaatIni.getTime() <= Date.now())
         throw new Error("Jadwal yang sudah dimulai tidak dapat diubah.");
-      }
 
       const kelasUntukValidasi = await Promise.all(
         kelasSaya.map(async (kelasItem) => {
@@ -429,12 +476,10 @@ export default function AsistenKelolaDataScreen() {
       const kelasTarget = kelasUntukValidasi.find(
         (item) => item.id === editingJadwal.kelasId,
       );
-      if (!kelasTarget) {
+      if (!kelasTarget)
         throw new Error("Kelas jadwal tidak dapat diverifikasi.");
-      }
-      if (!kelasTarget.aktif) {
+      if (!kelasTarget.aktif)
         throw new Error("Jadwal tidak dapat diubah pada kelas nonaktif.");
-      }
 
       validasiJadwal({
         jadwal: {
@@ -450,18 +495,10 @@ export default function AsistenKelolaDataScreen() {
         kelasTerkait: kelasUntukValidasi,
         sekarang: new Date(),
       });
-
-      const rentang = rentangJadwalJakarta({
-        tanggal,
-        jamMulai,
-        jamSelesai,
-      });
-      if (!rentang) {
+      const rentang = rentangJadwalJakarta({ tanggal, jamMulai, jamSelesai });
+      if (!rentang)
         throw new Error("Tanggal atau rentang jam jadwal tidak valid.");
-      }
 
-      // 1. Update jadwal di Firestore.
-      // Hanya tanggal, jam mulai, jam selesai, dan lokasi.
       await updateDocument(firestoreRefs.jadwalDoc(editingJadwal.id), {
         tanggal,
         jamMulai,
@@ -470,11 +507,7 @@ export default function AsistenKelolaDataScreen() {
         selesaiAt: Timestamp.fromDate(rentang.selesai),
         lokasi: lokasi.trim(),
       });
-
-      // 2. Panggil Supabase Edge Function untuk notifikasi.
       await kirimNotifikasi("jadwal_berubah", editingJadwal.id);
-
-      // 3. Tutup modal setelah proses selesai.
       setPicker(null);
       setEditingJadwal(null);
       setFeedback("Jadwal berhasil diperbarui.");
@@ -486,15 +519,26 @@ export default function AsistenKelolaDataScreen() {
   }
 
   function kembali() {
+    if (selectedJadwalKelasId) {
+      kembaliDariJadwal();
+      return;
+    }
     if (router.canGoBack()) router.back();
-    else router.replace('/asisten/beranda');
+    else router.replace("/asisten/beranda");
   }
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.pageHeader}>
-          <HeaderPages title="Kelola" onBackPress={kembali} />
+          <HeaderPages
+            title={
+              selectedJadwalKelas
+                ? `Jadwal ${namaPraktikum(selectedJadwalKelas.praktikumId)} ${selectedJadwalKelas.nama}`
+                : "Kelas yang Diampu"
+            }
+            onBackPress={kembali}
+          />
         </View>
 
         {error ? (
@@ -509,102 +553,109 @@ export default function AsistenKelolaDataScreen() {
           </Text>
         ) : null}
 
-        <View style={styles.tabs}>
-          <FilterChips
-            options={OPSI_TAB}
-            selected={tab}
-            onSelect={(nilai) => {
-              setTab(nilai);
-              setSearch("");
-            }}
-          />
-        </View>
-
-        <View style={styles.sectionHeader}>
-          <View style={styles.flex}>
-            <Text style={styles.sectionTitle}>
-              {tab === "kelas" ? "Kelas yang Diampu" : "Jadwal Praktikum"}
-            </Text>
-            <Text style={styles.helper}>
-              {tab === "kelas" ? kelasFiltered.length : jadwalFiltered.length}{" "}
-              data
-            </Text>
-          </View>
-        </View>
-
         <TextInput
-          accessibilityLabel="Cari data"
+          accessibilityLabel={
+            selectedJadwalKelas ? "Cari jadwal" : "Cari kelas"
+          }
           value={search}
           onChangeText={setSearch}
-          placeholder={tab === "kelas" ? "Cari kelas..." : "Cari jadwal..."}
+          placeholder={selectedJadwalKelas ? "Cari jadwal..." : "Cari kelas..."}
           placeholderTextColor={colors.textMuted}
           style={styles.input}
         />
 
-        {loading ? (
+        {memuatData ? (
           <View style={styles.state}>
             <ActivityIndicator color={colors.primary} />
             <Text style={styles.helper}>Memuat data...</Text>
           </View>
-        ) : tab === "kelas" ? (
-          kelasFiltered.length ? (
-            kelasFiltered.map((item) => (
-              <View key={item.id} style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.flex}>
-                    <Text style={styles.cardTitle}>Kelas {item.nama}</Text>
-                    <Text style={styles.cardDetail}>
-                      {namaPraktikum(item.praktikumId)}
-                    </Text>
-                  </View>
+        ) : selectedJadwalKelas ? (
+          <>
+            <View style={styles.filterContainer}>
+              <FilterChips
+                options={OPSI_FILTER_JADWAL}
+                selected={filterJadwal}
+                onSelect={setFilterJadwal}
+              />
+            </View>
+            <View style={styles.scheduleList}>
+              {filterJadwal === "belum_dibuka" ? (
+                jadwalFiltered.length ? (
+                  jadwalFiltered.map((item) => {
+                    const sesiTerkait = sesiAsisten.find(
+                      (sesi) => sesi.jadwalId === item.id,
+                    );
+                    const dataSesi: DataSesi = sesiTerkait ?? {
+                      id: item.id,
+                      pertemuanKe: item.pertemuanKe,
+                      kelas: selectedJadwalKelas.nama,
+                      lab: item.lokasi,
+                      tanggal: item.tanggal,
+                      jamMulai: item.jamMulai,
+                      jamSelesai: item.jamSelesai,
+                      status: "belum_dibuka",
+                    };
+                    const jadwalContext = jadwalSiap.find(
+                      (jadwalItem) => jadwalItem.id === item.id,
+                    );
 
-                  <Text
-                    style={[
-                      styles.badge,
-                      item.aktif ? styles.badgeActive : styles.badgeInactive,
-                    ]}
-                  >
-                    {item.aktif ? "Aktif" : "Nonaktif"}
-                  </Text>
-                </View>
-
-                <View style={styles.cardInfo}>
-                  <InfoRow
-                    label="Jumlah praktikan aktif"
-                    value={`${jumlahPeserta(item.id)} orang`}
+                    return (
+                      <SesiCard
+                        key={item.id}
+                        variant="asprak"
+                        sesi={dataSesi}
+                        namaPraktikum={
+                          sesiTerkait?.praktikum ??
+                          jadwalContext?.praktikum ??
+                          namaPraktikum(selectedJadwalKelas.praktikumId)
+                        }
+                        footer={
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => bukaEditJadwal(item)}
+                            style={styles.secondaryButton}
+                          >
+                            <Text style={styles.secondaryButtonText}>
+                              Kelola Jadwal
+                            </Text>
+                          </Pressable>
+                        }
+                      />
+                    );
+                  })
+                ) : (
+                  <EmptyState text="Belum ada jadwal yang belum dibuka." />
+                )
+              ) : sesiDitutupFiltered.length ? (
+                sesiDitutupFiltered.map((item) => (
+                  <SesiCard
+                    key={item.id}
+                    variant="asprak"
+                    sesi={item}
+                    namaPraktikum={item.praktikum}
+                    footer={
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => bukaRekapSesi(item.id)}
+                        style={styles.secondaryButton}
+                      >
+                        <Text style={styles.secondaryButtonText}>Rekap Sesi</Text>
+                      </Pressable>
+                    }
                   />
-                  <InfoRow
-                    label="Jadwal kelas"
-                    value={`${jadwalSaya.filter((j) => j.kelasId === item.id).length} pertemuan`}
-                  />
-                </View>
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => bukaPeserta(item.id)}
-                  style={styles.primaryButton}
-                >
-                  <Text style={styles.primaryButtonText}>Lihat Praktikan</Text>
-                </Pressable>
-              </View>
-            ))
-          ) : (
-            <EmptyState text="Belum ada kelas yang ditugaskan kepadamu." />
-          )
-        ) : jadwalFiltered.length ? (
-          jadwalFiltered.map((item) => (
+                ))
+              ) : (
+                <EmptyState text="Belum ada sesi yang ditutup untuk kelas ini." />
+              )}
+            </View>
+          </>
+        ) : kelasFiltered.length ? (
+          kelasFiltered.map((item) => (
             <View key={item.id} style={styles.card}>
               <View style={styles.cardHeader}>
                 <View style={styles.flex}>
                   <Text style={styles.cardTitle}>
-                    Pertemuan {item.pertemuanKe}
-                  </Text>
-                  <Text style={styles.cardDetail}>
-                    Kelas {namaKelas(item.kelasId)} ·{" "}
-                    {namaPraktikum(
-                      kelasSaya.find((k) => k.id === item.kelasId)
-                        ?.praktikumId ?? "",
-                    )}
+                    {namaPraktikum(item.praktikumId)} - Kelas {item.nama}
                   </Text>
                 </View>
 
@@ -619,25 +670,36 @@ export default function AsistenKelolaDataScreen() {
               </View>
 
               <View style={styles.cardInfo}>
-                <InfoRow label="Tanggal" value={item.tanggal} />
                 <InfoRow
-                  label="Waktu"
-                  value={`${item.jamMulai}–${item.jamSelesai}`}
+                  label="Jumlah praktikan aktif"
+                  value={`${jumlahPeserta(item.id)} orang`}
                 />
-                <InfoRow label="Lokasi" value={item.lokasi} />
+                <InfoRow
+                  label="Jadwal kelas"
+                  value={`${jadwalSaya.filter((j) => j.kelasId === item.id).length} pertemuan`}
+                />
               </View>
 
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => bukaEditJadwal(item)}
-                style={styles.primaryButton}
-              >
-                <Text style={styles.primaryButtonText}>Ubah Jadwal</Text>
-              </Pressable>
+              <View style={styles.actionRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => bukaPeserta(item.id)}
+                  style={[styles.secondaryButton, styles.actionButton]}
+                >
+                  <Text style={styles.secondaryButtonText}>Lihat Praktikan</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => bukaJadwalKelas(item.id)}
+                  style={[styles.primaryButton, styles.actionButton]}
+                >
+                  <Text style={styles.primaryButtonText}>Lihat Jadwal</Text>
+                </Pressable>
+              </View>
             </View>
           ))
         ) : (
-          <EmptyState text="Belum ada jadwal untuk kelas yang kamu ampu." />
+          <EmptyState text="Belum ada kelas yang ditugaskan kepadamu." />
         )}
       </ScrollView>
 
@@ -656,9 +718,7 @@ export default function AsistenKelolaDataScreen() {
             </Text>
 
             <Text style={[styles.helper, styles.modalSubtitle]}>
-              {selectedKelas
-                ? namaPraktikum(selectedKelas.praktikumId)
-                : ""}
+              {selectedKelas ? namaPraktikum(selectedKelas.praktikumId) : ""}
               {" · "}
               {pesertaTerpilih.filter((item) => item.aktif).length} praktikan
               aktif
@@ -691,7 +751,7 @@ export default function AsistenKelolaDataScreen() {
                           </Text>
 
                           <Text style={styles.memberDetail}>
-                            {profil?.nim ?? item.nim
+                            {(profil?.nim ?? item.nim)
                               ? `NIM ${profil?.nim ?? item.nim}`
                               : "NIM tidak tersedia"}
                           </Text>
@@ -729,7 +789,6 @@ export default function AsistenKelolaDataScreen() {
         </View>
       </Modal>
 
-      {/* Asprak hanya boleh mengubah tanggal, jam, dan lokasi jadwal. */}
       <Modal
         visible={!!editingJadwal}
         transparent
@@ -738,29 +797,16 @@ export default function AsistenKelolaDataScreen() {
       >
         <View style={styles.overlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.eyebrow}>UBAH JADWAL</Text>
+            <Text style={styles.eyebrow}>KELOLA JADWAL</Text>
             <Text style={styles.modalTitle}>
               Pertemuan {editingJadwal?.pertemuanKe ?? ""}
             </Text>
-
             <Text style={[styles.helper, styles.modalSubtitle]}>
-              Kelas {editingJadwal ? namaKelas(editingJadwal.kelasId) : ""}
+              {selectedJadwalKelas
+                ? `${namaPraktikum(selectedJadwalKelas.praktikumId)} ${selectedJadwalKelas.nama}`
+                : "-"}
             </Text>
-
-            <View style={styles.readOnlyBox}>
-              <Text style={styles.readOnlyLabel}>Nomor pertemuan</Text>
-              <Text style={styles.readOnlyValue}>
-                {editingJadwal?.pertemuanKe ?? "-"}
-              </Text>
-              <Text style={styles.readOnlyHint}>
-                Nomor pertemuan tidak dapat diubah oleh Asprak.
-              </Text>
-            </View>
-
-            <ScrollView
-              contentContainerStyle={styles.form}
-              nestedScrollEnabled
-            >
+            <ScrollView contentContainerStyle={styles.form} nestedScrollEnabled>
               <View style={styles.field}>
                 <JadwalDateTimeField
                   label="Tanggal"
@@ -777,7 +823,6 @@ export default function AsistenKelolaDataScreen() {
                 onClose={() => setPicker(null)}
                 onConfirm={konfirmasiPemilihTanggalWaktu}
               />
-
               <View style={styles.field}>
                 <JadwalDateTimeField
                   label="Jam mulai"
@@ -794,7 +839,6 @@ export default function AsistenKelolaDataScreen() {
                 onClose={() => setPicker(null)}
                 onConfirm={konfirmasiPemilihTanggalWaktu}
               />
-
               <View style={styles.field}>
                 <JadwalDateTimeField
                   label="Jam selesai"
@@ -811,7 +855,6 @@ export default function AsistenKelolaDataScreen() {
                 onClose={() => setPicker(null)}
                 onConfirm={konfirmasiPemilihTanggalWaktu}
               />
-
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>Laboratorium</Text>
                 <Pressable
@@ -825,7 +868,6 @@ export default function AsistenKelolaDataScreen() {
                 </Pressable>
               </View>
             </ScrollView>
-
             {formError ? (
               <View accessibilityRole="alert" style={styles.formErrorBanner}>
                 <Text style={styles.formErrorBannerText}>
@@ -833,7 +875,6 @@ export default function AsistenKelolaDataScreen() {
                 </Text>
               </View>
             ) : null}
-
             <View style={styles.inline}>
               <Pressable
                 accessibilityRole="button"
@@ -843,12 +884,15 @@ export default function AsistenKelolaDataScreen() {
               >
                 <Text style={styles.cancelText}>Batal</Text>
               </Pressable>
-
               <Pressable
                 accessibilityRole="button"
                 disabled={busy || picker !== null}
                 onPress={simpanPerubahanJadwal}
-                style={[styles.modalButton, styles.saveButton]}
+                style={[
+                  styles.modalButton,
+                  styles.saveButton,
+                  (busy || picker !== null) && styles.disabledButton,
+                ]}
               >
                 <Text style={styles.primaryButtonText}>
                   {busy ? "Menyimpan..." : "Simpan"}
@@ -877,7 +921,6 @@ export default function AsistenKelolaDataScreen() {
                 <Text style={styles.pickerClose}>✕</Text>
               </Pressable>
             </View>
-
             <View style={styles.pickerOptions}>
               {LABORATORIUM_TETAP.map((lab) => (
                 <Pressable
@@ -900,7 +943,6 @@ export default function AsistenKelolaDataScreen() {
                   >
                     {lab.nama}
                   </Text>
-
                   {draft.lokasi === lab.nama ? (
                     <Text style={styles.pickerCheck}>✓</Text>
                   ) : null}
@@ -910,7 +952,6 @@ export default function AsistenKelolaDataScreen() {
           </View>
         </View>
       </Modal>
-
     </SafeAreaView>
   );
 }
@@ -950,28 +991,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginBottom: 10,
   },
-  tabs: { marginBottom: 18 },
-  tab: {
-    flex: 1,
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-  },
-  tabSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  tabText: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
-  tabTextSelected: { color: colors.bg },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: "800" },
   flex: { flex: 1 },
   helper: { color: colors.textMuted, fontSize: 12 },
   input: {
@@ -983,12 +1002,14 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginBottom: 12,
   },
+  filterContainer: { marginBottom: 10 },
+  scheduleList: { gap: 10 },
   card: {
     padding: 14,
     borderRadius: 13,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     marginBottom: 10,
   },
   cardHeader: {
@@ -1006,7 +1027,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
   },
-  badgeActive: { backgroundColor: colors.highlight, color: colors.text },
+  badgeActive: { backgroundColor: palette.green[95], color: palette.green[50] },
   badgeInactive: {
     backgroundColor: colors.border,
     color: colors.textMuted,
@@ -1025,12 +1046,19 @@ const styles = StyleSheet.create({
     textAlign: "right",
     flex: 1,
   },
+  actionRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  actionButton: {
+    flex: 1,
+  },
   primaryButton: {
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.primary,
     paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingVertical: 9,
     borderRadius: 10,
   },
   primaryButtonText: {
@@ -1038,10 +1066,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
+  secondaryButton: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.bg,
+    borderColor: colors.primary,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  secondaryButtonText: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  disabledButton: {
+    opacity: 0.5,
+  },
   state: {
     alignItems: "center",
     padding: 32,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     borderRadius: 13,
     gap: 8,
   },
@@ -1081,22 +1127,6 @@ const styles = StyleSheet.create({
   statusActive: { color: colors.primary },
   statusInactive: { color: colors.textMuted },
   closeButton: { marginTop: 14 },
-  readOnlyBox: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 14,
-  },
-  readOnlyLabel: { color: colors.textMuted, fontSize: 11 },
-  readOnlyValue: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: "800",
-    marginTop: 4,
-  },
-  readOnlyHint: { color: colors.textMuted, fontSize: 10, marginTop: 4 },
   form: { paddingBottom: 4 },
   field: { marginBottom: 13 },
   fieldLabel: {
@@ -1140,7 +1170,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
   },
   pickerValue: { color: colors.text, fontSize: 13, fontWeight: "600" },
   pickerIcon: { color: colors.primary, fontSize: 18, fontWeight: "800" },
@@ -1161,7 +1191,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: 9,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

@@ -1,3 +1,4 @@
+import { Timestamp, query, where } from "@react-native-firebase/firestore";
 import {
   createContext,
   useContext,
@@ -7,11 +8,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  Timestamp,
-  query,
-  where,
-} from "@react-native-firebase/firestore";
 import type {
   JadwalDoc,
   KelasDoc,
@@ -28,10 +24,9 @@ import {
   firestoreRefs,
   listenCollection,
   listenDocument,
-  readCollection,
   readDocument,
   serverTimestamp,
-  updateDocument
+  updateDocument,
 } from "../../services/firebase/firestore";
 import {
   SesiDiLuarJadwalError,
@@ -130,7 +125,6 @@ type AsistenWorkflowStoreValue = {
   loading: boolean;
   error: string;
   simpanSesi: (draft: DraftSesi, id?: string) => Promise<Result>;
-  hapusSesi: (id: string) => Promise<Result>;
   buka: (id: string, kode: string, catatan?: string) => Promise<Result>;
   tutup: (id: string) => Promise<Result>;
   putuskanIzin: (
@@ -163,7 +157,10 @@ export function AsistenWorkflowStoreProvider({
     [],
   );
   const [kelasList, setKelasList] = useState<(KelasDoc & { id: string })[]>([]);
-  const praktikumList = useMemo<(PraktikumDoc & { id: string })[]>(() => [], []);
+  const praktikumList = useMemo<(PraktikumDoc & { id: string })[]>(
+    () => [],
+    [],
+  );
 
   const [presensiUidMap, setPresensiUidMap] = useState<
     Record<string, string[]>
@@ -285,7 +282,9 @@ export function AsistenWorkflowStoreProvider({
     }
 
     const onError = (reason: unknown) => {
-      setError(`Gagal memuat data dari Firestore (${getFirestoreErrorCode(reason)})`);
+      setError(
+        `Gagal memuat data dari Firestore (${getFirestoreErrorCode(reason)})`,
+      );
       setLoading(false);
     };
     const unsubs: (() => void)[] = [];
@@ -293,18 +292,20 @@ export function AsistenWorkflowStoreProvider({
       unsubs.push(
         listenCollection(
           query(firestoreRefs.jadwal(), where("kelasId", "==", kelasId)),
-          (items) => setJadwalList((current) => [
-            ...current.filter((item) => item.kelasId !== kelasId),
-            ...items,
-          ]),
+          (items) =>
+            setJadwalList((current) => [
+              ...current.filter((item) => item.kelasId !== kelasId),
+              ...items,
+            ]),
           onError,
         ),
         listenCollection(
           query(firestoreRefs.sesi(), where("kelasId", "==", kelasId)),
-          (items) => setRawSesi((current) => [
-            ...current.filter((item) => item.kelasId !== kelasId),
-            ...(items as RawSesiItem[]),
-          ]),
+          (items) =>
+            setRawSesi((current) => [
+              ...current.filter((item) => item.kelasId !== kelasId),
+              ...(items as RawSesiItem[]),
+            ]),
           onError,
         ),
       );
@@ -617,22 +618,22 @@ export function AsistenWorkflowStoreProvider({
 
   function periksaSesiLainDibuka(sesiId: string): Result | null {
     if (pembukaanSesiBerlangsungRef.current) {
-        return {
-          success: false,
-          message: "Pembukaan sesi lain sedang diproses. Tunggu hingga selesai.",
-        };
+      return {
+        success: false,
+        message: "Pembukaan sesi lain sedang diproses. Tunggu hingga selesai.",
+      };
     }
 
     const sesiDibuka = sesi.find(
-        (item) => item.id !== sesiId && item.status === "dibuka",
+      (item) => item.id !== sesiId && item.status === "dibuka",
     );
 
     return sesiDibuka
-        ? {
-            success: false,
-            message: "Tutup sesi yang sedang dibuka sebelum membuka sesi lain.",
-          }
-        : null;
+      ? {
+          success: false,
+          message: "Tutup sesi yang sedang dibuka sebelum membuka sesi lain.",
+        }
+      : null;
   }
 
   async function simpanSesi(draft: DraftSesi, id?: string): Promise<Result> {
@@ -1149,7 +1150,6 @@ export function AsistenWorkflowStoreProvider({
         loading,
         error,
         simpanSesi,
-        hapusSesi,
         buka,
         tutup,
         putuskanIzin,

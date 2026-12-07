@@ -17,12 +17,10 @@ import { HeaderBeranda } from '@/components/beranda/HeaderBeranda';
 import FilterChips from '@/components/ui/FilterChips';
 import {
   ambilNamaPraktikum,
-  formatJamPresensi,
   formatRentangJam,
   formatTanggalIndonesia,
   LABEL_STATUS_IZIN,
   usePraktikanStore,
-  type PengajuanIzinRingkas,
   type Praktikum,
   type Presensi,
   type Role,
@@ -31,7 +29,6 @@ import {
   type User,
 } from '@/components/praktikan/praktikanStore';
 import {
-  SesiAktifCard,
   SesiCard,
   type FilterSesi,
 } from '@/components/sesi';
@@ -62,64 +59,6 @@ function formatRupiah(nominal: number): string {
   } catch {
     return `Rp ${Math.round(nominal).toLocaleString('id-ID')}`;
   }
-}
-
-function FooterKartuSesi({
-  statusSesi,
-  sudahPresensi,
-  waktuPresensi,
-  izin,
-}: {
-  statusSesi: SesiStatus;
-  sudahPresensi: boolean;
-  waktuPresensi?: string;
-  izin?: PengajuanIzinRingkas;
-}) {
-  if (sudahPresensi) {
-    const jam = waktuPresensi ? formatJamPresensi(waktuPresensi) : '';
-    return (
-      <View style={styles.footerBadgeSuccess}>
-        <Text style={styles.footerBadgeSuccessText}>
-          Sudah presensi{jam && jam !== '-' ? ` · ${jam} WIB` : ''}
-        </Text>
-      </View>
-    );
-  }
-
-  if (izin?.status === 'diterima') {
-    return (
-      <View style={styles.footerBadgeSuccess}>
-        <Text style={styles.footerBadgeSuccessText}>Izin disetujui asprak</Text>
-      </View>
-    );
-  }
-
-  if (izin?.status === 'menunggu') {
-    return (
-      <View style={styles.footerBadgeNeutral}>
-        <Text style={styles.footerBadgeNeutralText}>
-          Pengajuan izin menunggu pemeriksaan
-        </Text>
-      </View>
-    );
-  }
-
-  if (izin?.status === 'ditolak') {
-    return (
-      <Text style={styles.footerRejectedText}>
-        Pengajuan izin ditolak ·{' '}
-        {statusSesi === 'ditutup' ? 'Tidak hadir' : 'Silakan hadir di kelas'}
-      </Text>
-    );
-  }
-
-  return (
-    <Text style={styles.footerMutedText}>
-      {statusSesi === 'belum_dibuka'
-        ? 'Menunggu sesi dibuka oleh asprak'
-        : 'Tidak tercatat presensi pada sesi ini'}
-    </Text>
-  );
 }
 
 function EmptySesiState({
@@ -273,7 +212,7 @@ export default function PraktikanJadwalScreen() {
   const bukaDetailSesi = (sesiId: string) => {
     router.push({
       pathname: '/praktikan/detail-sesi',
-      params: { sesiId },
+      params: { sesiId, returnTo: 'beranda' },
     });
   };
 
@@ -288,7 +227,7 @@ export default function PraktikanJadwalScreen() {
   };
 
   const bukaTagihanRiwayat = () => {
-    router.push('/praktikan/riwayat?tab=pembayaran' as Href);
+    router.push('/praktikan/pembayaran' as Href);
   };
 
   const handleSubmitIzinModal = async (
@@ -407,7 +346,7 @@ export default function PraktikanJadwalScreen() {
                 </Text>
                 <View style={styles.tagihanCtaPill}>
                   <Text style={styles.tagihanCtaText}>
-                    Lihat & Bayar di Riwayat
+                    Lihat & Bayar di Pembayaran
                   </Text>
                 </View>
               </Pressable>
@@ -448,14 +387,26 @@ export default function PraktikanJadwalScreen() {
                     ? `Izin: ${LABEL_STATUS_IZIN[izin.status]}`
                     : 'Ajukan Izin';
 
+                const badgeSesiAktif = sudahPresensi
+                  ? { label: 'Hadir', tone: 'sukses' as const }
+                  : izin?.status === 'diterima'
+                    ? { label: 'Izin diterima', tone: 'sukses' as const }
+                    : izin?.status === 'ditolak'
+                      ? { label: 'Izin ditolak', tone: 'gagal' as const }
+                      : izin?.status === 'menunggu'
+                        ? { label: 'Menunggu izin', tone: 'mendatang' as const }
+                        : { label: 'Dibuka', tone: 'sukses' as const };
+
                 return (
-                  <SesiAktifCard
+                  <SesiCard
+                    variant="praktikan"
                     key={sesiAktif.id}
                     sesi={sesiAktif}
                     namaPraktikum={namaPraktikum}
                     onPress={() => bukaDetailSesi(sesiAktif.id)}
-                    statTambahan={{ label: 'Status', nilai: nilaiStatStatus }}
-                    aksi={
+                    badge={badgeSesiAktif}
+                    keterangan={`${nilaiStatStatus}${sesiBentrokIds.has(sesiAktif.id) ? ' · Jadwal bentrok' : ''}`}
+                    footer={
                       <View style={styles.activeActionRow}>
                         <Pressable
                           accessibilityRole="button"
@@ -524,8 +475,22 @@ export default function PraktikanJadwalScreen() {
         }
         renderItem={({ item }) => {
           const dataPresensi = petaPresensiSaya.get(item.id);
+          const izin = pengajuanIzinMap[item.id];
+          const statusKehadiran =
+            item.status === 'belum_dibuka'
+              ? { label: 'Belum dibuka', tone: 'mendatang' as const }
+              : dataPresensi
+                ? { label: 'Hadir', tone: 'sukses' as const }
+                : izin?.status === 'diterima'
+                  ? { label: 'Izin diterima', tone: 'sukses' as const }
+                  : izin?.status === 'ditolak'
+                    ? { label: 'Izin ditolak', tone: 'gagal' as const }
+                    : izin?.status === 'menunggu'
+                      ? { label: 'Menunggu izin', tone: 'mendatang' as const }
+                      : { label: 'Tidak hadir', tone: 'gagal' as const };
           return (
             <SesiCard
+              variant="praktikan"
               sesi={item}
               namaPraktikum={ambilNamaPraktikum(
                 praktikum,
@@ -533,14 +498,7 @@ export default function PraktikanJadwalScreen() {
                 item.namaPraktikum,
               )}
               onPress={() => bukaDetailSesi(item.id)}
-              footer={
-                <FooterKartuSesi
-                  statusSesi={item.status}
-                  sudahPresensi={Boolean(dataPresensi)}
-                  waktuPresensi={dataPresensi?.waktu}
-                  izin={pengajuanIzinMap[item.id]}
-                />
-              }
+              badge={statusKehadiran}
             />
           );
         }}
@@ -743,44 +701,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   sectionCount: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  footerBadgeSuccess: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.highlight,
-    borderColor: colors.text,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  footerBadgeSuccessText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  footerBadgeNeutral: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  footerBadgeNeutralText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  footerRejectedText: {
-    color: colors.primary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  footerMutedText: {
     color: colors.textMuted,
     fontSize: 13,
     fontWeight: '600',

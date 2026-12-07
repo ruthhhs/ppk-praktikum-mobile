@@ -1,8 +1,14 @@
-import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
-import { HeaderNotifikasi } from '@/components/notifikasi/HeaderNotifikasi';
-import { ROLE_THEME, type RoleKey } from '@/constants/roleTheme';
-import { colors, Spacing } from '@/constants/theme';
+import { HeaderNotifikasi } from "@/components/notifikasi/HeaderNotifikasi";
+import { ROLE_THEME, type RoleKey } from "@/constants/roleTheme";
+import { colors, Spacing } from "@/constants/theme";
+import { Image } from "expo-image";
+import {
+    StyleSheet,
+    Text,
+    View,
+    type StyleProp,
+    type ViewStyle,
+} from "react-native";
 
 type HeaderBerandaProps = {
   nama: string;
@@ -10,6 +16,7 @@ type HeaderBerandaProps = {
   nim?: string | null;
   jumlahBelumDibaca: number;
   onPressNotifikasi: () => void;
+  style?: StyleProp<ViewStyle>;
 };
 
 export function HeaderBeranda({
@@ -18,29 +25,33 @@ export function HeaderBeranda({
   nim,
   jumlahBelumDibaca,
   onPressNotifikasi,
+  style,
 }: HeaderBerandaProps) {
   const tema = ROLE_THEME[role];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, style]}>
       <View style={styles.identityRow}>
         <Image
-          source={require('../../../assets/LOGO-SIP.png')}
+          source={require("../../../assets/LOGO-SIP.png")}
           style={styles.logo}
           contentFit="contain"
           accessibilityLabel="Logo SIP!"
         />
         <View style={styles.identity}>
           <Text style={styles.greeting} numberOfLines={1}>
-            Halo, {nama.trim().split(/\s+/)[0] || 'Pengguna'}!
+            Halo, {nama.trim().split(/\s+/)[0] || "Pengguna"}!
           </Text>
-          {role === 'praktikan' ? (
+          {role === "praktikan" ? (
             <Text style={styles.nim} numberOfLines={1}>
-              NIM {nim?.trim() || '-'}
+              NIM {nim?.trim() || "-"}
             </Text>
           ) : (
             <View style={[styles.roleChip, { backgroundColor: tema.chipBg }]}>
-              <Text style={[styles.roleText, { color: tema.chipText }]} numberOfLines={1}>
+              <Text
+                style={[styles.roleText, { color: tema.chipText }]}
+                numberOfLines={1}
+              >
                 {tema.label}
               </Text>
             </View>
@@ -65,8 +76,8 @@ const styles = StyleSheet.create({
   },
   identityRow: {
     minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.three,
   },
   logo: {
@@ -80,17 +91,17 @@ const styles = StyleSheet.create({
   greeting: {
     color: colors.text,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: "800",
     lineHeight: 22,
   },
   nim: {
     color: colors.textMuted,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   roleChip: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
+    alignSelf: "flex-start",
+    maxWidth: "100%",
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 999,
@@ -98,13 +109,13 @@ const styles = StyleSheet.create({
   roleText: {
     fontSize: 9,
     lineHeight: 12,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   notification: {
     width: 44,
     height: 44,
     borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

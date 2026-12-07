@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
-import { colors } from '@/constants/theme';
-import { AsistenWorkflowStoreProvider } from '@/screens/asisten/AsistenWorkflowStore';
+import { colors } from "@/constants/theme";
+import { AsistenWorkflowStoreProvider } from "@/screens/asisten/AsistenWorkflowStore";
+import { Ionicons } from "@expo/vector-icons";
+import { Tabs } from "expo-router";
 
 export default function AsistenLayout() {
   return (
@@ -20,7 +20,7 @@ export default function AsistenLayout() {
         <Tabs.Screen
           name="beranda"
           options={{
-            title: 'Beranda',
+            title: "Beranda",
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="home-outline" size={size} color={color} />
             ),
@@ -29,7 +29,7 @@ export default function AsistenLayout() {
         <Tabs.Screen
           name="kelola"
           options={{
-            title: 'Kelola',
+            title: "Kelola",
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="clipboard-outline" size={size} color={color} />
             ),
@@ -38,9 +38,13 @@ export default function AsistenLayout() {
         <Tabs.Screen
           name="izin"
           options={{
-            title: 'Izin',
+            title: "Izin",
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="document-text-outline" size={size} color={color} />
+              <Ionicons
+                name="document-text-outline"
+                size={size}
+                color={color}
+              />
             ),
           }}
         />
@@ -48,7 +52,7 @@ export default function AsistenLayout() {
           name="peta"
           options={{
             href: null,
-            title: 'Peta',
+            title: "Peta",
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="map-outline" size={size} color={color} />
             ),
@@ -57,7 +61,7 @@ export default function AsistenLayout() {
         <Tabs.Screen
           name="profil"
           options={{
-            title: 'Profil',
+            title: "Profil",
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="person-outline" size={size} color={color} />
             ),
@@ -69,7 +73,6 @@ export default function AsistenLayout() {
         <Tabs.Screen name="detail-sesi" options={{ href: null }} />
         <Tabs.Screen name="rekap-sesi" options={{ href: null }} />
         <Tabs.Screen name="data" options={{ href: null }} />
-        <Tabs.Screen name="kelola-sesi" options={{ href: null }} />
         <Tabs.Screen name="laboratorium" options={{ href: null }} />
       </Tabs>
     </AsistenWorkflowStoreProvider>

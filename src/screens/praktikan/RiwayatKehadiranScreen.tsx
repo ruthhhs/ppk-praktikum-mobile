@@ -1,21 +1,7 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { BannerJaringanOffline } from '@/components/praktikan/BannerKondisiPresensi';
+import { BannerJaringanOffline } from "@/components/praktikan/BannerKondisiPresensi";
 import {
   ambilNamaPraktikum,
   formatJamPresensi,
-  formatRentangJam,
   formatTanggalIndonesia,
   formatWaktuLengkapWib,
   usePraktikanStore,
@@ -25,26 +11,37 @@ import {
   type Sesi,
   type SesiStatus,
   type User,
-} from '@/components/praktikan/praktikanStore';
-import InfoModal from '@/components/ui/InfoModal';
-import HeaderPages from '@/components/ui/HeaderPages';
-import FilterChips from '@/components/ui/FilterChips';
-import { colors } from '@/constants/theme';
-import type { KategoriFinalIzin } from '@/data/firestoreType';
-import type {
-  Pembayaran,
-  StatusPembayaran,
-  Tagihan,
-} from '@/data/pembayaran';
-import { usePembayaran } from '@/hooks/usePembayaran';
-import { useTagihan } from '@/hooks/useTagihan';
-import { hitungDenda } from '@/services/backend';
-import { buatTransaksi } from '@/services/pembayaran';
+} from "@/components/praktikan/praktikanStore";
+import { SesiCard } from "@/components/sesi";
+import FilterChips from "@/components/ui/FilterChips";
+import HeaderPages from "@/components/ui/HeaderPages";
+import InfoModal from "@/components/ui/InfoModal";
+import { colors, palette } from "@/constants/theme";
+import type { KategoriFinalIzin } from "@/data/firestoreType";
+import type { Pembayaran, StatusPembayaran, Tagihan } from "@/data/pembayaran";
+import { usePembayaran } from "@/hooks/usePembayaran";
+import { useTagihan } from "@/hooks/useTagihan";
+import { hitungDenda } from "@/services/backend";
+import { buatTransaksi } from "@/services/pembayaran";
+import { router, type Href } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export type { Praktikum, Presensi, Role, Sesi, SesiStatus, User };
 
-type StatusKehadiranRiwayat = 'hadir' | 'izin_diterima' | 'tidak_hadir';
-type SegmenRiwayat = 'semua' | 'hadir' | 'tidak_hadir' | 'pembayaran';
+type StatusKehadiranRiwayat = "hadir" | "izin_diterima" | "tidak_hadir";
+type FilterRiwayat = "semua" | "hadir" | "tidak_hadir";
+type SegmenRiwayat = FilterRiwayat | "pembayaran";
 
 type ItemRiwayatSesi = {
   sesi: Sesi;
@@ -54,39 +51,38 @@ type ItemRiwayatSesi = {
   terlambat?: boolean;
   menitTerlambat?: number;
   kategoriFinalIzin?: KategoriFinalIzin;
-  statusIzinMentah?: 'menunggu' | 'diterima' | 'ditolak';
+  statusIzinMentah?: "menunggu" | "diterima" | "ditolak";
   catatanIzin?: string;
 };
 
-const OPSI_SEGMEN: { key: SegmenRiwayat; label: string }[] = [
-  { key: 'semua', label: 'Semua' },
-  { key: 'hadir', label: 'Hadir' },
-  { key: 'tidak_hadir', label: 'Tidak hadir' },
-  { key: 'pembayaran', label: 'Pembayaran' },
+const OPSI_SEGMEN: { key: FilterRiwayat; label: string }[] = [
+  { key: "semua", label: "Semua" },
+  { key: "hadir", label: "Hadir" },
+  { key: "tidak_hadir", label: "Tidak hadir" },
 ];
 
 const LABEL_SEGMEN: Record<SegmenRiwayat, string> = {
-  semua: 'Semua',
-  hadir: 'Hadir',
-  tidak_hadir: 'Tidak hadir',
-  pembayaran: 'Pembayaran',
+  semua: "Semua",
+  hadir: "Hadir",
+  tidak_hadir: "Tidak hadir",
+  pembayaran: "Pembayaran",
 };
 
 const LABEL_STATUS_PEMBAYARAN: Record<StatusPembayaran, string> = {
-  pending: 'Menunggu Pembayaran',
-  success: 'Berhasil (Lunas)',
-  failed: 'Gagal / Kedaluwarsa',
+  pending: "Menunggu Pembayaran",
+  success: "Berhasil (Lunas)",
+  failed: "Gagal / Kedaluwarsa",
 };
 
 function formatRupiah(nominal: number): string {
   try {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
       maximumFractionDigits: 0,
     }).format(nominal);
   } catch {
-    return `Rp ${Math.round(nominal).toLocaleString('id-ID')}`;
+    return `Rp ${Math.round(nominal).toLocaleString("id-ID")}`;
   }
 }
 
@@ -94,22 +90,22 @@ function konversiTsKeMillis(nilai: unknown): number {
   if (!nilai) return 0;
   if (nilai instanceof Date) return nilai.getTime();
   if (
-    typeof nilai === 'object' &&
+    typeof nilai === "object" &&
     nilai !== null &&
-    'toMillis' in nilai &&
-    typeof (nilai as { toMillis?: () => number }).toMillis === 'function'
+    "toMillis" in nilai &&
+    typeof (nilai as { toMillis?: () => number }).toMillis === "function"
   ) {
     return (nilai as { toMillis: () => number }).toMillis();
   }
   if (
-    typeof nilai === 'object' &&
+    typeof nilai === "object" &&
     nilai !== null &&
-    'seconds' in nilai &&
-    typeof (nilai as { seconds?: number }).seconds === 'number'
+    "seconds" in nilai &&
+    typeof (nilai as { seconds?: number }).seconds === "number"
   ) {
     return (nilai as { seconds: number }).seconds * 1000;
   }
-  if (typeof nilai === 'string' || typeof nilai === 'number') {
+  if (typeof nilai === "string" || typeof nilai === "number") {
     const parsed = Date.parse(String(nilai));
     return Number.isNaN(parsed) ? 0 : parsed;
   }
@@ -118,37 +114,37 @@ function konversiTsKeMillis(nilai: unknown): number {
 
 function formatTsWib(nilai: unknown): string {
   const ms = konversiTsKeMillis(nilai);
-  if (ms <= 0) return '-';
+  if (ms <= 0) return "-";
   return formatWaktuLengkapWib(new Date(ms).toISOString());
 }
 
 function terjemahkanErrorPembayaran(err: unknown): string {
-  const pesan = ((err as { message?: string })?.message ?? '').toLowerCase();
-  if (pesan.includes('409')) {
-    return 'Tagihan denda ini sudah tercatat lunas.';
+  const pesan = ((err as { message?: string })?.message ?? "").toLowerCase();
+  if (pesan.includes("409")) {
+    return "Tagihan denda ini sudah tercatat lunas.";
   }
-  if (pesan.includes('404')) {
-    return 'Data tagihan tidak ditemukan di server.';
+  if (pesan.includes("404")) {
+    return "Data tagihan tidak ditemukan di server.";
   }
-  if (pesan.includes('401') || pesan.includes('403')) {
-    return 'Sesi akun tidak memiliki akses ke tagihan ini. Silakan masuk ulang.';
+  if (pesan.includes("401") || pesan.includes("403")) {
+    return "Sesi akun tidak memiliki akses ke tagihan ini. Silakan masuk ulang.";
   }
   if (
-    pesan.includes('network') ||
-    pesan.includes('failed to fetch') ||
-    pesan.includes('offline')
+    pesan.includes("network") ||
+    pesan.includes("failed to fetch") ||
+    pesan.includes("offline")
   ) {
-    return 'Tidak dapat menghubungi server pembayaran. Periksa koneksi internet lalu coba lagi.';
+    return "Tidak dapat menghubungi server pembayaran. Periksa koneksi internet lalu coba lagi.";
   }
-  return 'Gagal menyiapkan halaman pembayaran Midtrans. Silakan coba beberapa saat lagi.';
+  return "Gagal menyiapkan halaman pembayaran Midtrans. Silakan coba beberapa saat lagi.";
 }
 
 function bersihkanPesanJaringan(pesan: string | null): string | null {
   if (!pesan) return null;
-  if (pesan.toLowerCase().includes('unavailable')) {
-    return 'Perangkat sedang offline atau jaringan tidak stabil. Periksa koneksi internet lalu tekan Coba Lagi.';
+  if (pesan.toLowerCase().includes("unavailable")) {
+    return "Perangkat sedang offline atau jaringan tidak stabil. Periksa koneksi internet lalu tekan Coba Lagi.";
   }
-  return pesan.replace(/\s*\([^)]*\)\.?$/, '.');
+  return pesan.replace(/\s*\([^)]*\)\.?$/, ".");
 }
 
 function cariJudulTagihan(
@@ -157,7 +153,7 @@ function cariJudulTagihan(
   praktikumList: Praktikum[],
 ): { judul: string; subJudul: string } {
   if (!tagihan) {
-    return { judul: 'Pembayaran Denda Praktikum', subJudul: 'Transaksi denda' };
+    return { judul: "Pembayaran Denda Praktikum", subJudul: "Transaksi denda" };
   }
   const sesiCocok = sesiList.find((item) => item.id === tagihan.sesiId);
   if (sesiCocok) {
@@ -175,12 +171,12 @@ function cariJudulTagihan(
     (item) => item.id === tagihan.praktikumId,
   );
   return {
-    judul: prakCocok?.nama ?? 'Praktikum',
+    judul: prakCocok?.nama ?? "Praktikum",
     subJudul: `Sesi ${tagihan.sesiId}`,
   };
 }
 
-function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
+function DetailKehadiran({ item }: { item: ItemRiwayatSesi }) {
   const {
     statusKehadiran,
     waktuPresensi,
@@ -191,21 +187,20 @@ function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
     catatanIzin,
   } = item;
 
-  if (statusKehadiran === 'hadir') {
-    const jam = waktuPresensi ? formatJamPresensi(waktuPresensi) : '';
+  if (statusKehadiran === "hadir") {
+    const jam = waktuPresensi ? formatJamPresensi(waktuPresensi) : "";
     const labelTerlambat =
-      typeof menitTerlambat === 'number' && menitTerlambat > 0
+      typeof menitTerlambat === "number" && menitTerlambat > 0
         ? `Terlambat ${menitTerlambat} m`
-        : 'Terlambat';
+        : "Terlambat";
 
     return (
       <View style={styles.badgesWrapRow}>
-        <View style={styles.badgeHadir}>
-          <Text style={styles.badgeHadirText}>Hadir</Text>
-        </View>
         {catatanIzin ? (
           <Text style={styles.subStatusNote}>
-            {kategoriFinalIzin === 'sakit' ? 'Izin sakit disetujui' : 'Izin disetujui'}
+            {kategoriFinalIzin === "sakit"
+              ? "Sakit disetujui"
+              : "Izin disetujui"}
           </Text>
         ) : null}
         {terlambat === true ? (
@@ -215,33 +210,28 @@ function AttendanceBadges({ item }: { item: ItemRiwayatSesi }) {
         ) : terlambat === false ? (
           <Text style={styles.tepatWaktuText}>Tepat waktu</Text>
         ) : null}
-        {jam && jam !== '-' ? (
+        {jam && jam !== "-" ? (
           <Text style={styles.waktuHadirText}>{jam} WIB</Text>
         ) : null}
       </View>
     );
   }
 
-  if (statusKehadiran === 'izin_diterima') {
-    const labelIzin =
-      kategoriFinalIzin === 'sakit' ? 'Sakit Disetujui' : 'Izin Disetujui';
+  if (statusKehadiran === "izin_diterima") {
     return (
       <View style={styles.badgesWrapRow}>
-        <View style={styles.badgeIzin}>
-          <Text style={styles.badgeIzinText}>{labelIzin}</Text>
-        </View>
+        <Text style={styles.subStatusNote}>
+          {kategoriFinalIzin === "sakit" ? "Sakit disetujui" : "Izin disetujui"}
+        </Text>
       </View>
     );
   }
 
   return (
     <View style={styles.badgesWrapRow}>
-      <View style={styles.badgeTidakHadir}>
-        <Text style={styles.badgeTidakHadirText}>Tidak hadir</Text>
-      </View>
-      {statusIzinMentah === 'ditolak' ? (
+      {statusIzinMentah === "ditolak" ? (
         <Text style={styles.subStatusNote}>Izin ditolak</Text>
-      ) : statusIzinMentah === 'menunggu' ? (
+      ) : statusIzinMentah === "menunggu" ? (
         <Text style={styles.subStatusNote}>Izin belum diputuskan</Text>
       ) : null}
     </View>
@@ -256,40 +246,31 @@ function RiwayatKehadiranCard({
   onPress: () => void;
 }) {
   const { sesi, namaPraktikum } = item;
+  const badge =
+    item.statusKehadiran === "hadir"
+      ? { label: "Hadir", tone: "sukses" as const }
+      : item.statusKehadiran === "izin_diterima"
+        ? { label: "Izin diterima", tone: "sukses" as const }
+        : { label: "Tidak hadir", tone: "gagal" as const };
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Buka detail ${namaPraktikum} pertemuan ${sesi.pertemuanKe}`}
+    <SesiCard
+      variant="praktikan"
+      sesi={sesi}
+      namaPraktikum={namaPraktikum}
+      badge={badge}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      <View style={styles.cardTopRow}>
-        <View style={styles.titleBlock}>
-          <Text style={styles.courseTitle}>
-            {namaPraktikum} · Pert. {sesi.pertemuanKe}
-          </Text>
-          <Text style={styles.sessionSubMeta}>
-            Kelas {sesi.kelas} · {sesi.lab}
-          </Text>
-        </View>
-        <Text style={styles.dateLabel}>
-          {formatTanggalIndonesia(sesi.tanggal)}
-        </Text>
-      </View>
-
-      <View style={styles.divider} />
-
-      <View style={styles.cardBottomRow}>
-        <AttendanceBadges item={item} />
-        <Text style={styles.scheduleClockText}>
-          {formatRentangJam(sesi.jamMulai, sesi.jamSelesai)}
-        </Text>
-      </View>
-      {item.catatanIzin ? (
-        <Text style={styles.subStatusNote}>Catatan izin: {item.catatanIzin}</Text>
-      ) : null}
-    </Pressable>
+      footer={
+        <>
+          <DetailKehadiran item={item} />
+          {item.catatanIzin ? (
+            <Text style={styles.subStatusNote}>
+              Catatan izin: {item.catatanIzin}
+            </Text>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -298,17 +279,17 @@ function StatusPembayaranBadge({ status }: { status: StatusPembayaran }) {
     <View
       style={[
         styles.payStatusBadge,
-        status === 'success' && styles.payStatusSuccess,
-        status === 'pending' && styles.payStatusPending,
-        status === 'failed' && styles.payStatusFailed,
+        status === "success" && styles.payStatusSuccess,
+        status === "pending" && styles.payStatusPending,
+        status === "failed" && styles.payStatusFailed,
       ]}
     >
       <Text
         style={[
           styles.payStatusText,
-          status === 'success' && styles.payStatusTextSuccess,
-          status === 'pending' && styles.payStatusTextPending,
-          status === 'failed' && styles.payStatusTextFailed,
+          status === "success" && styles.payStatusTextSuccess,
+          status === "pending" && styles.payStatusTextPending,
+          status === "failed" && styles.payStatusTextFailed,
         ]}
       >
         {LABEL_STATUS_PEMBAYARAN[status]}
@@ -321,18 +302,18 @@ function EmptyKehadiranState({
   segmen,
   onResetSegmen,
 }: {
-  segmen: Exclude<SegmenRiwayat, 'pembayaran'>;
+  segmen: Exclude<SegmenRiwayat, "pembayaran">;
   onResetSegmen: () => void;
 }) {
   return (
     <View style={styles.emptyCard}>
       <Text style={styles.emptyTitle}>Belum ada riwayat kehadiran</Text>
       <Text style={styles.emptyBody}>
-        {segmen === 'semua'
-          ? 'Riwayat kehadiran, keterlambatan, dan izin akan tampil setelah sesi praktikum diikuti atau ditutup.'
+        {segmen === "semua"
+          ? "Riwayat kehadiran, keterlambatan, dan izin akan tampil setelah sesi praktikum diikuti atau ditutup."
           : `Tidak ditemukan catatan sesi pada kategori "${LABEL_SEGMEN[segmen]}".`}
       </Text>
-      {segmen !== 'semua' ? (
+      {segmen !== "semua" ? (
         <Pressable
           accessibilityRole="button"
           onPress={onResetSegmen}
@@ -348,7 +329,11 @@ function EmptyKehadiranState({
   );
 }
 
-export default function RiwayatKehadiranScreen() {
+export default function RiwayatKehadiranScreen({
+  mode = "riwayat",
+}: {
+  mode?: "riwayat" | "pembayaran";
+}) {
   const {
     currentUser,
     isAuthenticated,
@@ -361,26 +346,11 @@ export default function RiwayatKehadiranScreen() {
     muatUlangData,
   } = usePraktikanStore();
 
-  const params = useLocalSearchParams<{ tab?: string | string[] }>();
-  const rawTab = Array.isArray(params.tab) ? params.tab[0] : params.tab;
-  const paramTab = rawTab?.trim().toLowerCase() ?? '';
-
-  const [navState, setNavState] = useState<{
-    lastTabParam: string;
-    segmen: SegmenRiwayat;
-  }>(() => ({
-    lastTabParam: paramTab,
-    segmen: paramTab === 'pembayaran' ? 'pembayaran' : 'semua',
-  }));
-
+  const [filterRiwayat, setFilterRiwayat] = useState<FilterRiwayat>("semua");
   const segmenAktif: SegmenRiwayat =
-    paramTab !== navState.lastTabParam && paramTab === 'pembayaran'
-      ? 'pembayaran'
-      : navState.segmen;
-
-  const pilihSegmen = (segmenBaru: SegmenRiwayat) => {
-    setNavState({ lastTabParam: paramTab, segmen: segmenBaru });
-  };
+    mode === "pembayaran" ? "pembayaran" : filterRiwayat;
+  const pilihSegmen = (segmenBaru: FilterRiwayat) =>
+    setFilterRiwayat(segmenBaru);
 
   const uidAktif = currentUser.id;
   const {
@@ -409,7 +379,7 @@ export default function RiwayatKehadiranScreen() {
   useEffect(() => {
     if (!uidAktif) return;
     for (const item of presensi) {
-      if (item.userId !== uidAktif || typeof item.terlambat === 'boolean') {
+      if (item.userId !== uidAktif || typeof item.terlambat === "boolean") {
         continue;
       }
       const kunci = `${item.sesiId}_${uidAktif}`;
@@ -435,7 +405,7 @@ export default function RiwayatKehadiranScreen() {
     const hasil: ItemRiwayatSesi[] = [];
 
     for (const itemSesi of sesi) {
-      if (itemSesi.status === 'belum_dibuka') {
+      if (itemSesi.status === "belum_dibuka") {
         continue;
       }
 
@@ -451,25 +421,25 @@ export default function RiwayatKehadiranScreen() {
         hasil.push({
           sesi: itemSesi,
           namaPraktikum: namaPrak,
-          statusKehadiran: 'hadir',
+          statusKehadiran: "hadir",
           waktuPresensi: catatanPresensi.waktu,
           terlambat: catatanPresensi.terlambat,
           menitTerlambat: catatanPresensi.menitTerlambat,
         });
-      } else if (catatanIzin?.status === 'diterima') {
+      } else if (catatanIzin?.status === "diterima") {
         hasil.push({
           sesi: itemSesi,
           namaPraktikum: namaPrak,
-          statusKehadiran: 'hadir',
+          statusKehadiran: "hadir",
           kategoriFinalIzin: catatanIzin.kategoriFinal,
           statusIzinMentah: catatanIzin.status,
           catatanIzin: catatanIzin.alasan,
         });
-      } else if (itemSesi.status === 'ditutup') {
+      } else if (itemSesi.status === "ditutup") {
         hasil.push({
           sesi: itemSesi,
           namaPraktikum: namaPrak,
-          statusKehadiran: 'tidak_hadir',
+          statusKehadiran: "tidak_hadir",
           statusIzinMentah: catatanIzin?.status,
         });
       }
@@ -483,14 +453,14 @@ export default function RiwayatKehadiranScreen() {
   }, [pengajuanIzinMap, petaPresensiSaya, praktikum, sesi]);
 
   const daftarKehadiranTampil = useMemo(() => {
-    if (segmenAktif === 'pembayaran' || segmenAktif === 'semua') {
+    if (segmenAktif === "pembayaran" || segmenAktif === "semua") {
       return semuaRiwayat;
     }
-    if (segmenAktif === 'hadir') {
-      return semuaRiwayat.filter((item) => item.statusKehadiran === 'hadir');
+    if (segmenAktif === "hadir") {
+      return semuaRiwayat.filter((item) => item.statusKehadiran === "hadir");
     }
     return semuaRiwayat.filter(
-      (item) => item.statusKehadiran === 'tidak_hadir',
+      (item) => item.statusKehadiran === "tidak_hadir",
     );
   }, [segmenAktif, semuaRiwayat]);
 
@@ -500,11 +470,11 @@ export default function RiwayatKehadiranScreen() {
     let izinSakit = 0;
     let tidakHadir = 0;
     for (const item of semuaRiwayat) {
-      if (item.statusKehadiran === 'hadir') {
+      if (item.statusKehadiran === "hadir") {
         hadir += 1;
         if (item.terlambat === true) terlambat += 1;
         if (item.catatanIzin) izinSakit += 1;
-      } else if (item.statusKehadiran === 'izin_diterima') {
+      } else if (item.statusKehadiran === "izin_diterima") {
         izinSakit += 1;
       } else {
         tidakHadir += 1;
@@ -549,7 +519,7 @@ export default function RiwayatKehadiranScreen() {
 
   const tagihanMenunggu = useMemo(() => {
     return [...daftarTagihan]
-      .filter((item) => item.status === 'belum_dibayar')
+      .filter((item) => item.status === "belum_dibayar")
       .sort(
         (a, b) =>
           konversiTsKeMillis(b.createdAt) - konversiTsKeMillis(a.createdAt),
@@ -558,7 +528,7 @@ export default function RiwayatKehadiranScreen() {
 
   const tagihanLunas = useMemo(() => {
     return [...daftarTagihan]
-      .filter((item) => item.status === 'lunas')
+      .filter((item) => item.status === "lunas")
       .sort(
         (a, b) =>
           konversiTsKeMillis(b.paidAt ?? b.createdAt) -
@@ -580,14 +550,14 @@ export default function RiwayatKehadiranScreen() {
 
   const bukaDetailSesi = (sesiId: string) => {
     router.push({
-      pathname: '/praktikan/detail-sesi',
-      params: { sesiId },
+      pathname: "/praktikan/detail-sesi",
+      params: { sesiId, returnTo: "riwayat" },
     });
   };
 
   const kembaliKeBeranda = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/praktikan/beranda' as Href);
+    else router.replace("/praktikan/beranda" as Href);
   };
 
   const handleBayarTagihan = async (tagihan: Tagihan) => {
@@ -599,14 +569,14 @@ export default function RiwayatKehadiranScreen() {
       const transaksiTerakhir = pembayaranTerbaruPerTagihan.get(tagihan.id);
       const urlTujuan =
         hasil?.redirectUrl?.trim() ||
-        (transaksiTerakhir?.status === 'pending'
+        (transaksiTerakhir?.status === "pending"
           ? transaksiTerakhir.redirectUrl?.trim()
-          : '');
+          : "");
 
       if (!urlTujuan) {
         setModalPesanBayar({
-          judul: 'Layanan Pembayaran Belum Siap',
-          isi: 'Endpoint pembayaran belum terkonfigurasi (EXPO_PUBLIC_BACKEND_URL belum diatur). Status tagihan tetap tersimpan aman di Firestore.',
+          judul: "Layanan Pembayaran Belum Siap",
+          isi: "Endpoint pembayaran belum terkonfigurasi (EXPO_PUBLIC_BACKEND_URL belum diatur). Status tagihan tetap tersimpan aman di Firestore.",
         });
         return;
       }
@@ -618,7 +588,7 @@ export default function RiwayatKehadiranScreen() {
       });
     } catch (err) {
       setModalPesanBayar({
-        judul: 'Tidak Dapat Membuka Pembayaran',
+        judul: "Tidak Dapat Membuka Pembayaran",
         isi: terjemahkanErrorPembayaran(err),
       });
     } finally {
@@ -628,11 +598,11 @@ export default function RiwayatKehadiranScreen() {
 
   const pesanErrorGabungan = useMemo(() => {
     if (errorStore) return bersihkanPesanJaringan(errorStore);
-    if (segmenAktif === 'pembayaran' && (errorTagihan || errorPembayaran)) {
+    if (segmenAktif === "pembayaran" && (errorTagihan || errorPembayaran)) {
       return bersihkanPesanJaringan(
         errorTagihan?.message ??
           errorPembayaran?.message ??
-          'Gagal memuat data pembayaran dari Cloud Firestore.',
+          "Gagal memuat data pembayaran dari Cloud Firestore.",
       );
     }
     return null;
@@ -642,8 +612,11 @@ export default function RiwayatKehadiranScreen() {
 
   if (!isAuthenticated) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <HeaderPages title="Riwayat Kehadiran" onBackPress={kembaliKeBeranda} />
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <HeaderPages
+          title={mode === "pembayaran" ? "Pembayaran" : "Riwayat Kehadiran"}
+          onBackPress={kembaliKeBeranda}
+        />
         <View style={styles.stateWrapper}>
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Akun Belum Masuk</Text>
@@ -653,7 +626,7 @@ export default function RiwayatKehadiranScreen() {
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.replace('/login' as Href)}
+              onPress={() => router.replace("/login" as Href)}
               style={({ pressed }) => [
                 styles.primaryButton,
                 pressed && styles.pressed,
@@ -669,13 +642,6 @@ export default function RiwayatKehadiranScreen() {
 
   const headerKonten = (
     <View style={styles.headerContainer}>
-      <View style={styles.titleSection}>
-        <Text style={styles.studentIdentity}>
-          {currentUser.nama || 'Praktikan'}
-          {currentUser.nim ? ` · NIM ${currentUser.nim}` : ''}
-        </Text>
-      </View>
-
       {pesanErrorGabungan ? (
         <BannerJaringanOffline
           pesan={pesanErrorGabungan}
@@ -684,23 +650,11 @@ export default function RiwayatKehadiranScreen() {
         />
       ) : null}
 
-      <FilterChips
-        options={OPSI_SEGMEN.map((opsi) => ({
-          id: opsi.key,
-          label:
-            opsi.key === 'pembayaran' && tagihanMenunggu.length > 0
-              ? `${opsi.label} (${tagihanMenunggu.length > 99 ? '99+' : tagihanMenunggu.length})`
-              : opsi.label,
-        }))}
-        selected={segmenAktif}
-        onSelect={pilihSegmen}
-      />
-
-      {segmenAktif !== 'pembayaran' ? (
+      {segmenAktif !== "pembayaran" ? (
         <View style={styles.summaryCard}>
           <View style={styles.summaryHeaderRow}>
             <Text style={styles.summaryTitle}>
-              Hadir {statistikKehadiran.hadir} dari {statistikKehadiran.total}{' '}
+              Hadir {statistikKehadiran.hadir} dari {statistikKehadiran.total}{" "}
               sesi
             </Text>
             <Text style={styles.summaryPercentage}>
@@ -734,7 +688,7 @@ export default function RiwayatKehadiranScreen() {
               {statistikKehadiran.terlambat} Terlambat
             </Text>
             <Text style={styles.statSeparator}>·</Text>
-            <Text style={styles.statText}>
+            <Text style={styles.statTextGreen}>
               {statistikKehadiran.izinSakit} Hadir berizin
             </Text>
             <Text style={styles.statSeparator}>·</Text>
@@ -744,13 +698,24 @@ export default function RiwayatKehadiranScreen() {
           </View>
         </View>
       ) : null}
+
+      {mode === "riwayat" ? (
+        <FilterChips
+          options={OPSI_SEGMEN.map((opsi) => ({
+            id: opsi.key,
+            label: opsi.label,
+          }))}
+          selected={filterRiwayat}
+          onSelect={pilihSegmen}
+        />
+      ) : null}
     </View>
   );
 
-  if (segmenAktif === 'pembayaran') {
+  if (segmenAktif === "pembayaran") {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <HeaderPages title="Riwayat Kehadiran" onBackPress={kembaliKeBeranda} />
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <HeaderPages title="Pembayaran" onBackPress={kembaliKeBeranda} />
         <ScrollView
           style={styles.flex}
           contentContainerStyle={styles.listContainer}
@@ -759,16 +724,13 @@ export default function RiwayatKehadiranScreen() {
           {headerKonten}
 
           <View style={styles.summaryCard}>
-            <View style={styles.summaryHeaderRow}>
-              <Text style={styles.summaryTitle}>Tagihan Denda Menunggu</Text>
-              <Text style={styles.summaryPercentage}>
-                {formatRupiah(totalNominalMenunggu)}
-              </Text>
-            </View>
+            <Text style={styles.summaryTitle}>Tagihan Denda Menunggu</Text>
+            <Text style={styles.summaryPercentage}>
+              {formatRupiah(totalNominalMenunggu)}
+            </Text>
             <Text style={styles.paySummarySub}>
-              {tagihanMenunggu.length} menunggu pembayaran ·{' '}
-              {tagihanLunas.length} tagihan lunas. Pembayaran diproses via
-              Midtrans Sandbox dan tidak mengubah status kehadiran.
+              {tagihanMenunggu.length} menunggu pembayaran ·{" "}
+              {tagihanLunas.length} tagihan lunas
             </Text>
           </View>
 
@@ -803,11 +765,7 @@ export default function RiwayatKehadiranScreen() {
                   </View>
                 ) : (
                   tagihanMenunggu.map((tagihan) => {
-                    const infoSesi = cariJudulTagihan(
-                      tagihan,
-                      sesi,
-                      praktikum,
-                    );
+                    const infoSesi = cariJudulTagihan(tagihan, sesi, praktikum);
                     const percobaanTerakhir = pembayaranTerbaruPerTagihan.get(
                       tagihan.id,
                     );
@@ -816,11 +774,11 @@ export default function RiwayatKehadiranScreen() {
                     const nonaktifTombol = Boolean(sedangMembuatTransaksiId);
 
                     const labelTombolBayar =
-                      percobaanTerakhir?.status === 'pending'
-                        ? 'Lanjutkan Pembayaran'
-                        : percobaanTerakhir?.status === 'failed'
-                          ? 'Ulangi Pembayaran'
-                          : 'Bayar Sekarang';
+                      percobaanTerakhir?.status === "pending"
+                        ? "Lanjutkan Pembayaran"
+                        : percobaanTerakhir?.status === "failed"
+                          ? "Ulangi Pembayaran"
+                          : "Bayar Sekarang";
 
                     return (
                       <View key={tagihan.id} style={styles.tagihanCard}>
@@ -842,10 +800,10 @@ export default function RiwayatKehadiranScreen() {
 
                         <View style={styles.tagihanMetaGroup}>
                           <Text style={styles.tagihanMetaText}>
-                            Keterlambatan: {tagihan.menitTerlambat} menit
+                            Terlambat: {tagihan.menitTerlambat} menit
                           </Text>
                           <Text style={styles.tagihanMetaSub}>
-                            Dibuat: {formatTsWib(tagihan.createdAt)}
+                            {formatTsWib(tagihan.createdAt)}
                           </Text>
                         </View>
 
@@ -855,11 +813,11 @@ export default function RiwayatKehadiranScreen() {
                               status={percobaanTerakhir.status}
                             />
                             <Text style={styles.lastAttemptHint}>
-                              {percobaanTerakhir.status === 'pending'
-                                ? 'Selesaikan pembayaran di Midtrans; status akan berubah otomatis setelah diverifikasi server.'
-                                : percobaanTerakhir.status === 'failed'
-                                  ? 'Transaksi sebelumnya gagal atau kedaluwarsa. Tekan Ulangi Pembayaran untuk membuat transaksi baru.'
-                                  : 'Pembayaran telah diterima.'}
+                              {percobaanTerakhir.status === "pending"
+                                ? "Selesaikan pembayaran di Midtrans; status akan berubah otomatis setelah diverifikasi server."
+                                : percobaanTerakhir.status === "failed"
+                                  ? "Transaksi sebelumnya gagal atau kedaluwarsa. Tekan Ulangi Pembayaran untuk membuat transaksi baru."
+                                  : "Pembayaran telah diterima."}
                             </Text>
                           </View>
                         ) : null}
@@ -904,7 +862,7 @@ export default function RiwayatKehadiranScreen() {
                   <Text style={styles.sectionTitle}>Riwayat Transaksi</Text>
                   <Text style={styles.sectionCount}>
                     {daftarPembayaranTerurut.length +
-                      tagihanLunasTanpaTransaksi.length}{' '}
+                      tagihanLunasTanpaTransaksi.length}{" "}
                     data
                   </Text>
                 </View>
@@ -955,7 +913,7 @@ export default function RiwayatKehadiranScreen() {
                           <View style={styles.txBottomRow}>
                             <StatusPembayaranBadge status={bayar.status} />
                             <Text style={styles.txTimeText}>
-                              {bayar.metode ? `${bayar.metode} · ` : ''}
+                              {bayar.metode ? `${bayar.metode} · ` : ""}
                               {waktuTampil}
                             </Text>
                           </View>
@@ -1005,8 +963,8 @@ export default function RiwayatKehadiranScreen() {
 
         <InfoModal
           visible={Boolean(modalPesanBayar)}
-          title={modalPesanBayar?.judul ?? ''}
-          message={modalPesanBayar?.isi ?? ''}
+          title={modalPesanBayar?.judul ?? ""}
+          message={modalPesanBayar?.isi ?? ""}
           buttonText="Mengerti"
           onClose={() => setModalPesanBayar(null)}
         />
@@ -1015,7 +973,7 @@ export default function RiwayatKehadiranScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <HeaderPages title="Riwayat Kehadiran" onBackPress={kembaliKeBeranda} />
       <FlatList
         data={loadingStore ? [] : daftarKehadiranTampil}
@@ -1042,7 +1000,7 @@ export default function RiwayatKehadiranScreen() {
           ) : (
             <EmptyKehadiranState
               segmen={segmenAktif}
-              onResetSegmen={() => pilihSegmen('semua')}
+              onResetSegmen={() => pilihSegmen("semua")}
             />
           )
         }
@@ -1062,7 +1020,7 @@ const styles = StyleSheet.create({
   stateWrapper: {
     flex: 1,
     paddingHorizontal: 18,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   listContainer: {
     paddingHorizontal: 18,
@@ -1080,20 +1038,20 @@ const styles = StyleSheet.create({
   screenTitle: {
     color: colors.text,
     fontSize: 26,
-    fontWeight: '800',
+    fontWeight: "800",
     lineHeight: 32,
   },
   studentIdentity: {
     color: colors.textMuted,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   segmenRow: {
     gap: 8,
   },
   segmenChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     minHeight: 44,
     paddingHorizontal: 14,
@@ -1110,7 +1068,7 @@ const styles = StyleSheet.create({
   segmenChipText: {
     color: colors.text,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   segmenChipTextSelected: {
     color: colors.surface,
@@ -1121,8 +1079,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 10,
     backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   segmenCountPillSelected: {
     backgroundColor: colors.highlight,
@@ -1130,94 +1088,97 @@ const styles = StyleSheet.create({
   segmenCountText: {
     color: colors.surface,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   segmenCountTextSelected: {
     color: colors.text,
   },
   summaryCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
+    backgroundColor: palette.teal[30],
     borderRadius: 20,
-    padding: 18,
+    padding: 20,
     gap: 10,
   },
   summaryHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   summaryTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '800',
+    color: colors.bg,
+    fontSize: 14,
+    fontWeight: "800",
     flex: 1,
   },
   summaryPercentage: {
-    color: colors.primary,
-    fontSize: 18,
-    fontWeight: '800',
+    color: palette.teal[90],
+    fontSize: 24,
+    fontWeight: "800",
   },
   paySummarySub: {
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '500',
+    color: palette.teal[100],
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "500",
   },
   progressTrack: {
     height: 10,
     borderRadius: 999,
-    backgroundColor: colors.border,
-    overflow: 'hidden',
+    backgroundColor: palette.teal[50],
+    overflow: "hidden",
   },
   progressFill: {
-    height: '100%',
+    height: "100%",
     borderRadius: 999,
-    backgroundColor: colors.primary,
+    backgroundColor: palette.pink[70],
   },
   summaryStatsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
     gap: 6,
   },
   statText: {
-    color: colors.text,
+    color: palette.teal[100],
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   statTextAlert: {
-    color: colors.primary,
+    color: palette.pink[70],
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
+  },
+  statTextGreen: {
+    color: palette.green[80],
+    fontSize: 12,
+    fontWeight: "800",
   },
   statSeparator: {
     color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   sectionBlock: {
     gap: 12,
   },
   sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   sectionTitle: {
     color: colors.text,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   sectionCount: {
     color: colors.textMuted,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 20,
@@ -1233,9 +1194,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     gap: 12,
   },
   titleBlock: {
@@ -1245,44 +1206,44 @@ const styles = StyleSheet.create({
   courseTitle: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: "800",
     lineHeight: 22,
   },
   sessionSubMeta: {
     color: colors.textMuted,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   dateLabel: {
     color: colors.text,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   nominalTagihanText: {
     color: colors.primary,
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 20,
+    fontWeight: "800",
   },
   nominalHistoryText: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   divider: {
     height: 1,
     backgroundColor: colors.border,
   },
   cardBottomRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 10,
   },
   badgesWrapRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
     gap: 8,
     flex: 1,
   },
@@ -1297,7 +1258,7 @@ const styles = StyleSheet.create({
   badgeHadirText: {
     color: colors.text,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   badgeTerlambat: {
     backgroundColor: colors.bg,
@@ -1310,7 +1271,7 @@ const styles = StyleSheet.create({
   badgeTerlambatText: {
     color: colors.primary,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   badgeIzin: {
     backgroundColor: colors.highlight,
@@ -1323,7 +1284,7 @@ const styles = StyleSheet.create({
   badgeIzinText: {
     color: colors.text,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   badgeTidakHadir: {
     backgroundColor: colors.primary,
@@ -1334,40 +1295,46 @@ const styles = StyleSheet.create({
   badgeTidakHadirText: {
     color: colors.surface,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   tepatWaktuText: {
     color: colors.text,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   waktuHadirText: {
     color: colors.text,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   subStatusNote: {
     color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   scheduleClockText: {
     color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   tagihanMetaGroup: {
-    gap: 3,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
   tagihanMetaText: {
     color: colors.text,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: "700",
+    flexShrink: 1,
   },
   tagihanMetaSub: {
     color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
+    flexShrink: 1,
+    textAlign: "right",
   },
   lastAttemptBox: {
     backgroundColor: colors.bg,
@@ -1383,48 +1350,48 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   payStatusBadge: {
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderWidth: 1,
   },
   payStatusSuccess: {
-    backgroundColor: colors.highlight,
-    borderColor: colors.text,
+    backgroundColor: colors.bg,
+    borderColor: palette.green[40],
   },
   payStatusPending: {
     backgroundColor: colors.bg,
-    borderColor: colors.text,
+    borderColor: colors.primary,
   },
   payStatusFailed: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.bg,
     borderColor: colors.primary,
   },
   payStatusText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   payStatusTextSuccess: {
-    color: colors.text,
+    color: palette.green[40],
   },
   payStatusTextPending: {
-    color: colors.text,
+    color: colors.primary,
   },
   payStatusTextFailed: {
-    color: colors.surface,
+    color: colors.primary,
   },
   txBottomRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
   },
   txTimeText: {
     color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   cleanNoticeCard: {
     backgroundColor: colors.highlight,
@@ -1437,7 +1404,7 @@ const styles = StyleSheet.create({
   cleanNoticeTitle: {
     color: colors.text,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   cleanNoticeBody: {
     color: colors.text,
@@ -1450,20 +1417,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 20,
     padding: 22,
-    alignItems: 'center',
+    alignItems: "center",
     gap: 10,
   },
   emptyTitle: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
-    textAlign: 'center',
+    fontWeight: "800",
+    textAlign: "center",
   },
   emptyBody: {
     color: colors.textMuted,
     fontSize: 13,
     lineHeight: 20,
-    textAlign: 'center',
+    textAlign: "center",
   },
   primaryButton: {
     minHeight: 46,
@@ -1471,13 +1438,13 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: 14,
     backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   primaryButtonText: {
     color: colors.surface,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   secondaryButton: {
     marginTop: 2,
@@ -1488,16 +1455,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     borderColor: colors.text,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   secondaryButtonText: {
     color: colors.text,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   fullWidthButton: {
-    alignSelf: 'stretch',
+    alignSelf: "stretch",
   },
   disabledButton: {
     backgroundColor: colors.border,
