@@ -24,7 +24,7 @@ const NAMA_BULAN = [
   "Desember",
 ];
 const JAM_MULAI_MIN = 7;
-const JAM_SELESAI_MAX = 22;
+const JAM_SELESAI_MAX = 23;
 const JAM = Array.from(
   { length: JAM_SELESAI_MAX - JAM_MULAI_MIN + 1 },
   (_, index) => String(index + JAM_MULAI_MIN).padStart(2, "0"),
@@ -451,7 +451,7 @@ function JadwalDateTimePickerContent({
   }
 
   function simpanWaktu() {
-    if (jamTerbaruRef.current === "22" && menitTerbaruRef.current !== "00") {
+    if (jamTerbaruRef.current === "23" && menitTerbaruRef.current !== "00") {
       return;
     }
     onConfirm(`${jamTerbaruRef.current}:${menitTerbaruRef.current}`);
@@ -467,7 +467,7 @@ function JadwalDateTimePickerContent({
   const tanggalTidakValid =
     mode === "tanggal" && (tanggalTerpilih < today || tanggalAkhirPekan);
   const waktuDiLuarBatas =
-    mode === "waktu" && jam === "22" && menit !== "00";
+    mode === "waktu" && jam === "23" && menit !== "00";
   const konfirmasiNonaktif = tanggalTidakValid || waktuDiLuarBatas;
 
   return (

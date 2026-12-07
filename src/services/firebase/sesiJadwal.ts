@@ -87,11 +87,15 @@ export async function validasiDanSinkronkanWaktuSesiDiServer(
     },
   );
 
+  const isiRespons = await response.text();
   let hasil: unknown;
   try {
-    hasil = await response.json();
+    hasil = JSON.parse(isiRespons);
   } catch {
-    throw new Error("Respons sinkronisasi waktu sesi tidak valid.");
+    const tipeKonten = response.headers.get("content-type") ?? "tidak diketahui";
+    throw new Error(
+      `Endpoint sinkronisasi waktu mengembalikan respons non-JSON (HTTP ${response.status}, ${tipeKonten}). Pastikan Cloud Function sinkronkanWaktuSesiSebelumBuka sudah di-deploy di asia-southeast2.`,
+    );
   }
 
   if (!response.ok) {
@@ -160,7 +164,7 @@ export async function bukaSesiDenganKode(params: {
   asprakUid: string;
   kode: string;
   catatan: string;
-  waktuSudahDivalidasiServer?: boolean;
+  gunakanValidasiWaktuFirestore?: boolean;
 }): Promise<void> {
   const asprakUid = rnAuth.currentUser?.uid;
   if (!asprakUid) {
@@ -256,7 +260,7 @@ export async function bukaSesiDenganKode(params: {
         );
       }
 
-      if (!params.waktuSudahDivalidasiServer) {
+      if (!params.gunakanValidasiWaktuFirestore) {
         const jendela = statusJendelaSesi(
           {
             mulaiAt: sesi.mulaiAt,

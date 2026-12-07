@@ -786,6 +786,7 @@ export function AsistenWorkflowStoreProvider({
     sesiId: string,
     sesiSaatIni?: RawSesiItem,
     rentangJadwal?: { mulai: Date; selesai: Date },
+    wajibValidasiServer = false,
   ): Promise<boolean> {
     const mulaiSesi = sesiSaatIni?.mulaiAt?.toDate?.();
     const selesaiSesi = sesiSaatIni?.selesaiAt?.toDate?.();
@@ -801,13 +802,17 @@ export function AsistenWorkflowStoreProvider({
           selesaiSesi!.getTime() === rentangJadwal.selesai.getTime()));
 
     if (waktuCocokDenganJadwal) {
-      return false;
+      return true;
     }
 
     try {
       await validasiDanSinkronkanWaktuSesiDiServer(sesiId);
       return true;
     } catch (syncError) {
+      if (wajibValidasiServer) {
+        throw syncError;
+      }
+
       if (syncError instanceof SesiDiLuarJadwalError) {
         throw syncError;
       }
@@ -864,17 +869,18 @@ export function AsistenWorkflowStoreProvider({
 
     pembukaanSesiBerlangsungRef.current = true;
     try {
-      const waktuSudahDivalidasiServer = await sinkronkanWaktuSesiJikaPerlu(
+      const gunakanValidasiWaktuFirestore = await sinkronkanWaktuSesiJikaPerlu(
         id,
         rawSesiItem,
         rentangJadwal,
+        Boolean(item.jadwalId),
       );
       await bukaSesiDenganKode({
         sesiId: id,
         asprakUid: currentUser.id,
         kode: kode.trim(),
         catatan: catatan?.trim() || item.catatan || "",
-        waktuSudahDivalidasiServer,
+        gunakanValidasiWaktuFirestore,
       });
 
       // Perubahan sesi di Firestore adalah transaksi utama.
@@ -1034,17 +1040,18 @@ export function AsistenWorkflowStoreProvider({
         }
       }
 
-      const waktuSudahDivalidasiServer = await sinkronkanWaktuSesiJikaPerlu(
+      const gunakanValidasiWaktuFirestore = await sinkronkanWaktuSesiJikaPerlu(
         sesiId,
         rawSesiAda,
         rentangJadwal,
+        true,
       );
       await bukaSesiDenganKode({
         sesiId,
         asprakUid: currentUser.id,
         kode: kode.trim(),
         catatan: catatanBersih,
-        waktuSudahDivalidasiServer,
+        gunakanValidasiWaktuFirestore,
       });
       // Kegagalan notifikasi tidak membatalkan sesi yang sudah tersimpan.
       try {

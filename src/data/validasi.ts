@@ -7,6 +7,6 @@ export const BATAS_JADWAL = {
   jamMulaiMinimum: "07:00",
   jamSelesaiMaksimum: "22:00",
   jamMulaiMinimumMenit: 7 * 60,
-  jamSelesaiMaksimumMenit: 22 * 60,
+  jamSelesaiMaksimumMenit: 23 * 60,
   toleransiBukaSebelumMulaiMenit: 15,
 } as const;
