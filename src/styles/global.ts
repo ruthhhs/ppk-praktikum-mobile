@@ -15,7 +15,7 @@ export const WARNA = {
 export const globalStyles = StyleSheet.create({
   button: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,

@@ -15,8 +15,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import FilterChips from "../../components/ui/FilterChips";
 import HeaderPages from "../../components/ui/HeaderPages";
 
-import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 import { palette } from "../../constants/theme";
+import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 
 import type { PraktikumDoc } from "../../data/firestoreType";
 import { useAuth } from "../../hooks/useAuth";
@@ -25,7 +25,6 @@ import {
   firestoreRefs,
   listenCollection,
   serverTimestamp,
-  updateDocument,
 } from "../../services/firebase/firestore";
 
 // --------------------------------------------------
@@ -51,12 +50,6 @@ type Draft = {
   deskripsi: string;
   graceMenit: string;
   dendaNominal: string;
-};
-
-type PendingAction = {
-  id: string;
-  nama: string;
-  mode: "aktifkan" | "nonaktifkan";
 };
 
 const FILTERS: { id: FilterStatus; label: string }[] = [
@@ -213,13 +206,9 @@ function StatusBadge({ aktif }: { aktif: boolean }) {
 function RecordCard({
   item,
   onDetail,
-  onEdit,
-  onToggle,
 }: {
   item: PraktikumData;
   onDetail: () => void;
-  onEdit: () => void;
-  onToggle: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -235,40 +224,19 @@ function RecordCard({
         <StatusBadge aktif={item.aktif} />
       </View>
 
-      <View style={styles.infoContainer}>
-        <View style={styles.infoItem}>
-          <Text style={styles.infoLabel}>GRACE PERIOD</Text>
-          <Text style={styles.infoValue}>{item.graceMenit ?? 0} menit</Text>
-        </View>
-
-        <View style={styles.infoItem}>
-          <Text style={styles.infoLabel}>DENDA</Text>
-          <Text style={styles.infoValue}>
-            Rp {(item.dendaNominal ?? 0).toLocaleString("id-ID")}
-          </Text>
-        </View>
-      </View>
-
-      {/* TOMBOL AKSI */}
-      <View style={styles.cardActions}>
-        <View style={styles.actionButton}>
-          <Tombol label="Ubah" variant="outline" onPress={onEdit} />
-        </View>
-
-        <View style={styles.actionButton}>
-          <Tombol
-            label={item.aktif ? "Nonaktifkan" : "Aktifkan"}
-            variant={item.aktif ? "danger" : "primary"}
-            onPress={onToggle}
-          />
-        </View>
-      </View>
-
       {/* TOMBOL KELOLA KELAS */}
-      <View style={styles.exportAction}>
-        <Tombol label="Kelola Kelas" variant="primary" onPress={onDetail} />
-      </View>
-
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Kelola kelas"
+        onPress={onDetail}
+        style={({ pressed }) => [
+          styles.cardFooter,
+          pressed && globalStyles.buttonPressed,
+        ]}
+      >
+        <Text style={styles.detailLink}>Kelola Kelas</Text>
+        <Text style={styles.detailArrow}>›</Text>
+      </Pressable>
     </View>
   );
 }
@@ -315,15 +283,8 @@ export default function PraktikumScreen() {
 
   // FORM
   const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [formError, setFormError] = useState("");
-
-  // KONFIRMASI AKTIF/NONAKTIF
-  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
-    null,
-  );
-  const [confirmError, setConfirmError] = useState("");
 
   // STATUS OPERASI
   const [busy, setBusy] = useState(false);
@@ -393,8 +354,6 @@ export default function PraktikumScreen() {
     });
   }, [praktikum, search, filter]);
 
-  const activeCount = praktikum.filter((item) => item.aktif).length;
-
   // FORM HANDLERS
   function updateDraft(field: keyof Draft, value: string) {
     setDraft((current) => ({
@@ -403,26 +362,10 @@ export default function PraktikumScreen() {
     }));
   }
 
-  function openForm(id?: string) {
+  function openForm() {
     setFormError("");
     setFeedback("");
-    setEditingId(id ?? null);
-
-    if (id) {
-      const item = praktikum.find((entry) => entry.id === id);
-
-      if (!item) return;
-
-      setDraft({
-        nama: item.nama,
-        deskripsi: item.deskripsi,
-        graceMenit: String(item.graceMenit ?? 0),
-        dendaNominal: String(item.dendaNominal ?? 0),
-      });
-    } else {
-      setDraft(EMPTY_DRAFT);
-    }
-
+    setDraft(EMPTY_DRAFT);
     setFormOpen(true);
   }
 
@@ -440,6 +383,10 @@ export default function PraktikumScreen() {
       params: {
         praktikumId: item.id,
         praktikumNama: item.nama,
+        praktikumDeskripsi: item.deskripsi,
+        praktikumAktif: String(item.aktif),
+        graceMenit: String(item.graceMenit ?? 0),
+        dendaNominal: String(item.dendaNominal ?? 0),
       },
     });
   }
@@ -494,17 +441,13 @@ export default function PraktikumScreen() {
         updatedAt: serverTimestamp(),
       };
 
-      if (editingId) {
-        await updateDocument(firestoreRefs.praktikumDoc(editingId), value);
-      } else {
-        await addDocument(firestoreRefs.praktikum(), {
-          ...value,
-          aktif: true,
-          praktikanUids: [],
-          aslabUids: [uid],
-          createdAt: serverTimestamp(),
-        });
-      }
+      await addDocument(firestoreRefs.praktikum(), {
+        ...value,
+        aktif: true,
+        praktikanUids: [],
+        aslabUids: [uid],
+        createdAt: serverTimestamp(),
+      });
 
       setFormOpen(false);
       setFeedback("Data praktikum berhasil disimpan.");
@@ -512,43 +455,6 @@ export default function PraktikumScreen() {
       setFormError(
         reason instanceof Error ? reason.message : errorMessage(reason),
       );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // AKTIFKAN / NONAKTIFKAN
-  function prepareToggle(item: PraktikumData) {
-    setConfirmError("");
-    setPendingAction({
-      id: item.id,
-      nama: item.nama,
-      mode: item.aktif ? "nonaktifkan" : "aktifkan",
-    });
-  }
-
-  async function confirmToggle() {
-    if (!pendingAction) return;
-
-    const aktif = pendingAction.mode === "aktifkan";
-
-    try {
-      setBusy(true);
-      setConfirmError("");
-
-      await updateDocument(firestoreRefs.praktikumDoc(pendingAction.id), {
-        aktif,
-        updatedAt: serverTimestamp(),
-      });
-
-      setFeedback(
-        `Praktikum berhasil ${aktif ? "diaktifkan" : "dinonaktifkan"}.`,
-      );
-
-      setPendingAction(null);
-    } catch (reason) {
-      console.error("[ERROR UPDATE STATUS PRAKTIKUM]", reason);
-      setConfirmError(errorMessage(reason));
     } finally {
       setBusy(false);
     }
@@ -662,8 +568,6 @@ export default function PraktikumScreen() {
                 key={item.id}
                 item={item}
                 onDetail={() => handleDetail(item)}
-                onEdit={() => openForm(item.id)}
-                onToggle={() => prepareToggle(item)}
               />
             ))
           ) : (
@@ -688,13 +592,9 @@ export default function PraktikumScreen() {
       >
         <View style={styles.overlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.eyebrow}>
-              {editingId ? "UBAH DATA" : "DATA BARU"}
-            </Text>
+            <Text style={styles.eyebrow}>DATA BARU</Text>
 
-            <Text style={styles.modalTitle}>
-              {editingId ? "Ubah Praktikum" : "Tambah Praktikum"}
-            </Text>
+            <Text style={styles.modalTitle}>Tambah Praktikum</Text>
 
             <ScrollView
               contentContainerStyle={styles.form}
@@ -756,66 +656,6 @@ export default function PraktikumScreen() {
                 </View>
               </View>
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* MODAL KONFIRMASI AKTIF/NONAKTIF */}
-      <Modal
-        visible={!!pendingAction}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          if (!busy) setPendingAction(null);
-        }}
-      >
-        <View style={styles.overlay}>
-          <View style={styles.confirmCard}>
-            <Text style={styles.eyebrow}>KONFIRMASI</Text>
-
-            <Text style={styles.modalTitle}>
-              {pendingAction?.mode === "aktifkan"
-                ? "Aktifkan Praktikum?"
-                : "Nonaktifkan Praktikum?"}
-            </Text>
-
-            <Text style={styles.confirmText}>
-              {pendingAction?.mode === "aktifkan"
-                ? `Praktikum "${pendingAction?.nama}" akan diaktifkan kembali.`
-                : `Praktikum "${pendingAction?.nama}" akan dinonaktifkan. Data dan riwayat tetap tersimpan.`}
-            </Text>
-
-            {confirmError ? (
-              <Text style={styles.errorText}>{confirmError}</Text>
-            ) : null}
-
-            <View style={styles.modalActions}>
-              <View style={styles.modalAction}>
-                <Tombol
-                  label="Batal"
-                  variant="outline"
-                  disabled={busy}
-                  onPress={() => setPendingAction(null)}
-                />
-              </View>
-
-              <View style={styles.modalAction}>
-                <Tombol
-                  label={
-                    busy
-                      ? "Memproses..."
-                      : pendingAction?.mode === "aktifkan"
-                        ? "Aktifkan"
-                        : "Nonaktifkan"
-                  }
-                  variant={
-                    pendingAction?.mode === "aktifkan" ? "primary" : "danger"
-                  }
-                  disabled={busy}
-                  onPress={confirmToggle}
-                />
-              </View>
-            </View>
           </View>
         </View>
       </Modal>
@@ -977,15 +817,15 @@ const styles = StyleSheet.create({
   badge: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 9,
+    borderRadius: 50,
   },
 
   badgeActive: {
-    backgroundColor: WARNA.highlight,
+    backgroundColor: "#eafcdc",
   },
 
   badgeInactive: {
-    backgroundColor: WARNA.soft,
+    backgroundColor: "#E5E7EB",
   },
 
   badgeText: {
@@ -994,52 +834,33 @@ const styles = StyleSheet.create({
   },
 
   badgeTextActive: {
-    color: WARNA.text,
+    color: "#4e7b1a",
   },
 
   badgeTextInactive: {
-    color: WARNA.textMuted,
+    color: "#4B5563",
   },
 
   // CARD INFO
-  infoContainer: {
+  // CARD ACTIONS
+  cardFooter: {
     flexDirection: "row",
-    gap: 30,
-    paddingTop: 13,
-    borderTopWidth: 1,
-    borderTopColor: WARNA.border,
-  },
-
-  infoItem: {
-    flex: 1,
+    justifyContent: "flex-end",
+    alignItems: "center",
     gap: 5,
   },
 
-  infoLabel: {
-    color: WARNA.textMuted,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-  },
-
-  infoValue: {
-    color: WARNA.text,
-    fontSize: 13,
+  detailLink: {
+    color: WARNA.primary,
+    fontSize: 12,
     fontWeight: "700",
   },
 
-  // CARD ACTIONS
-  cardActions: {
-    flexDirection: "row",
-    gap: 9,
-  },
-
-  actionButton: {
-    flex: 1,
-  },
-
-  exportAction: {
-    width: "100%",
+  detailArrow: {
+    color: WARNA.primary,
+    fontSize: 20,
+    lineHeight: 20,
+    marginTop: -2,
   },
 
   disabledButton: {
@@ -1128,13 +949,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
-  confirmCard: {
-    borderRadius: 18,
-    padding: 20,
-    backgroundColor: WARNA.bg,
-    gap: 10,
-  },
-
   modalTitle: {
     color: WARNA.text,
     fontSize: 20,
@@ -1166,12 +980,5 @@ const styles = StyleSheet.create({
 
   modalAction: {
     flex: 1,
-  },
-
-  confirmText: {
-    color: WARNA.textMuted,
-    fontSize: 13,
-    lineHeight: 20,
-    marginBottom: 8,
   },
 });

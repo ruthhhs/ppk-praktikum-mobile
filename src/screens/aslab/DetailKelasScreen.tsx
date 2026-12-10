@@ -13,6 +13,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { KelasDoc, PesertaDoc, WithId } from "../../data/firestoreType";
 
@@ -402,11 +403,6 @@ export default function DetailKelasScreen({
   }
 
   function kembaliKeDetailPraktikum() {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-
     router.replace({
       pathname: "/aslab/detail-praktikum",
       params: { praktikumId, praktikumNama },
@@ -419,7 +415,7 @@ export default function DetailKelasScreen({
 
   if (loadingData && loading) {
     return (
-      <View style={styles.container}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
         <HeaderPages
           title="Detail Kelas"
           onBackPress={kembaliKeDetailPraktikum}
@@ -428,12 +424,12 @@ export default function DetailKelasScreen({
           <ActivityIndicator size="large" color={WARNA.primary} />
           <Text style={styles.loadingText}>Memuat detail kelas...</Text>
         </View>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
       <HeaderPages
         title="Detail Kelas"
         onBackPress={kembaliKeDetailPraktikum}
@@ -944,7 +940,7 @@ export default function DetailKelasScreen({
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
