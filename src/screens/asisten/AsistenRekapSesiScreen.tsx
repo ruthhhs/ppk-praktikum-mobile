@@ -1,3 +1,4 @@
+import HeaderPages from "@/components/ui/HeaderPages";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
@@ -10,17 +11,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import HeaderPages from '@/components/ui/HeaderPages';
 import SesiCard from "../../components/sesi/SesiCard";
+import SummaryProgress from "../../components/sesi/SummaryProgress";
 import { palette, colors as WARNA } from "../../constants/theme";
 import { useRekapPresensiAsprak } from "./useRekapPresensiAsprak";
-
-// type PraktikanHadir = {
-//   id: string;
-//   nama: string;
-//   nim: string;
-//   waktu: string;
-// };
 
 function StatusKehadiranBadge({
   status,
@@ -113,12 +107,13 @@ function formatLokasi(jarak: number | null, akurasi: number | null) {
 }
 
 export default function AsistenRekapSesiScreen() {
-  const { sesiId, returnTo, returnKelasId, returnFilter } = useLocalSearchParams<{
-    sesiId?: string;
-    returnTo?: string;
-    returnKelasId?: string;
-    returnFilter?: string;
-  }>();
+  const { sesiId, returnTo, returnKelasId, returnFilter } =
+    useLocalSearchParams<{
+      sesiId?: string;
+      returnTo?: string;
+      returnKelasId?: string;
+      returnFilter?: string;
+    }>();
   const activeSessionId = Array.isArray(sesiId) ? sesiId[0] : sesiId;
   const asalHalaman = Array.isArray(returnTo) ? returnTo[0] : returnTo;
   const asalKelasId = Array.isArray(returnKelasId)
@@ -161,12 +156,12 @@ export default function AsistenRekapSesiScreen() {
     }
     if (activeSessionId) {
       router.replace({
-        pathname: '/asisten/detail-sesi',
+        pathname: "/asisten/detail-sesi",
         params: { sesiId: activeSessionId },
       });
       return;
     }
-    router.replace('/asisten/beranda');
+    router.replace("/asisten/beranda");
   }
 
   async function tutupSesi() {
@@ -190,10 +185,7 @@ export default function AsistenRekapSesiScreen() {
     return (
       <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
         <View style={styles.page}>
-          <HeaderPages
-            title="Rekap Kehadiran"
-            onBackPress={kembaliKeDetail}
-          />
+          <HeaderPages title="Rekap Kehadiran" onBackPress={kembaliKeDetail} />
 
           <View style={styles.emptyState}>
             {status === "loading" ? (
@@ -234,18 +226,11 @@ export default function AsistenRekapSesiScreen() {
     (item) => item.status === "belum" || item.status === "izin_menunggu",
   ).length;
   const jumlahPraktikan = daftar.length;
-  const persentase =
-    jumlahPraktikan > 0
-      ? Math.round((jumlahHadir / jumlahPraktikan) * 100)
-      : 0;
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <View style={styles.page}>
-        <HeaderPages
-          title="Rekap Kehadiran"
-          onBackPress={kembaliKeDetail}
-        />
+        <HeaderPages title="Rekap Kehadiran" onBackPress={kembaliKeDetail} />
 
         <ScrollView
           style={styles.pageScroll}
@@ -255,7 +240,8 @@ export default function AsistenRekapSesiScreen() {
           {offline && (
             <View style={styles.offlineBanner}>
               <Text style={styles.offlineText}>
-                Kamu sedang offline. Daftar kehadiran mungkin belum yang terbaru.
+                Kamu sedang offline. Daftar kehadiran mungkin belum yang
+                terbaru.
               </Text>
             </View>
           )}
@@ -266,130 +252,119 @@ export default function AsistenRekapSesiScreen() {
             namaPraktikum={session.praktikum}
           />
 
-          <View style={styles.summaryCard}>
-          <View style={styles.summaryTop}>
-            <View>
-              <Text style={styles.summaryEyebrow}>TOTAL KEHADIRAN</Text>
-              <Text style={styles.summaryCount}>
-                {jumlahHadir}
-                <Text style={styles.summaryTotal}> / {jumlahPraktikan}</Text>
-              </Text>
-              <Text style={styles.summaryCaption}>praktikan hadir</Text>
-            </View>
-            <View style={styles.percentCircle}>
-              <Text style={styles.percentValue}>{persentase}%</Text>
-            </View>
-          </View>
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${persentase}%` as `${number}%` },
-              ]}
-            />
-          </View>
-          <Text style={styles.summaryBreakdown}>
-            Terlambat {jumlahTerlambat} · Hadir berizin {jumlahIzin} · Belum {jumlahBelum}
-          </Text>
-          </View>
+          <SummaryProgress
+            jumlahHadir={jumlahHadir}
+            jumlahTotal={jumlahPraktikan}
+            eyebrow="TOTAL KEHADIRAN"
+            caption="praktikan hadir"
+            stats={[
+              { label: "Terlambat", value: jumlahTerlambat, tone: "highlight" },
+              { label: "Hadir berizin", value: jumlahIzin, tone: "highlight" },
+              { label: "Belum", value: jumlahBelum, tone: "danger" },
+            ]}
+          />
 
           <View style={styles.listHeading}>
-          <View>
-            <Text style={styles.listTitle}>Daftar praktikan</Text>
-            <Text style={styles.listSubtitle}>
-              Status seluruh praktikan aktif di kelas
-            </Text>
-          </View>
-          <Text style={styles.listCount}>{jumlahPraktikan} praktikan</Text>
+            <View>
+              <Text style={styles.listTitle}>Daftar praktikan</Text>
+              <Text style={styles.listSubtitle}>
+                Status seluruh praktikan aktif di kelas
+              </Text>
+            </View>
+            <Text style={styles.listCount}>{jumlahPraktikan} praktikan</Text>
           </View>
 
           <View style={styles.list}>
-          {daftar.length === 0 ? (
-            <View style={styles.emptyState}>
-              <View style={styles.emptyIcon}>
-                <Text style={styles.emptyIconText}>—</Text>
-              </View>
-              <Text style={styles.emptyTitle}>Belum ada praktikan aktif</Text>
-              <Text style={styles.emptyDescription}>
-                Peserta aktif di kelas akan muncul di rekap ini.
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.listContent}>
-              {daftar.map((praktikan, index) => (
-              <View key={praktikan.id} style={styles.attendeeRow}>
-                <Text style={styles.attendeeNumber}>
-                  {String(index + 1).padStart(2, "0")}
+            {daftar.length === 0 ? (
+              <View style={styles.emptyState}>
+                <View style={styles.emptyIcon}>
+                  <Text style={styles.emptyIconText}>—</Text>
+                </View>
+                <Text style={styles.emptyTitle}>Belum ada praktikan aktif</Text>
+                <Text style={styles.emptyDescription}>
+                  Peserta aktif di kelas akan muncul di rekap ini.
                 </Text>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>
-                    {praktikan.nama
-                      .split(" ")
-                      .slice(0, 2)
-                      .map((bagian) => bagian[0])
-                      .join("")
-                      .toUpperCase()}
-                  </Text>
-                </View>
-                <View style={styles.attendeeInfo}>
-                  <Text style={styles.attendeeName}>{praktikan.nama}</Text>
-                  <Text style={styles.attendeeNim}>{praktikan.nim}</Text>
-                  {(praktikan.status === "hadir" ||
-                    praktikan.status === "terlambat") && !praktikan.catatanIzin && (
-                    <Text style={styles.attendeeLokasi}>
-                      {formatLokasi(praktikan.jarakMeter, praktikan.akurasi)}
-                    </Text>
-                  )}
-                  {praktikan.catatanIzin ? (
-                    <Text style={styles.attendeeLokasi}>
-                      Catatan izin: {praktikan.catatanIzin}
-                    </Text>
-                  ) : null}
-                </View>
-                <View style={styles.attendeeStatus}>
-                  <StatusKehadiranBadge
-                    status={praktikan.status}
-                    menitTerlambat={praktikan.menitTerlambat}
-                  />
-                  {praktikan.waktu !== "—" ? (
-                    <View style={styles.timePill}>
-                      <Text style={styles.timeText}>{praktikan.waktu}</Text>
-                    </View>
-                  ) : null}
-                </View>
               </View>
-              ))}
-            </View>
-          )}
+            ) : (
+              <View style={styles.listContent}>
+                {daftar.map((praktikan, index) => (
+                  <View key={praktikan.id} style={styles.attendeeRow}>
+                    <Text style={styles.attendeeNumber}>
+                      {String(index + 1).padStart(2, "0")}
+                    </Text>
+                    <View style={styles.avatar}>
+                      <Text style={styles.avatarText}>
+                        {praktikan.nama
+                          .split(" ")
+                          .slice(0, 2)
+                          .map((bagian) => bagian[0])
+                          .join("")
+                          .toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.attendeeInfo}>
+                      <Text style={styles.attendeeName}>{praktikan.nama}</Text>
+                      <Text style={styles.attendeeNim}>{praktikan.nim}</Text>
+                      {(praktikan.status === "hadir" ||
+                        praktikan.status === "terlambat") &&
+                        !praktikan.catatanIzin && (
+                          <Text style={styles.attendeeLokasi}>
+                            {formatLokasi(
+                              praktikan.jarakMeter,
+                              praktikan.akurasi,
+                            )}
+                          </Text>
+                        )}
+                      {praktikan.catatanIzin ? (
+                        <Text style={styles.attendeeLokasi}>
+                          Catatan izin: {praktikan.catatanIzin}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.attendeeStatus}>
+                      <StatusKehadiranBadge
+                        status={praktikan.status}
+                        menitTerlambat={praktikan.menitTerlambat}
+                      />
+                      {praktikan.waktu !== "—" ? (
+                        <View style={styles.timePill}>
+                          <Text style={styles.timeText}>{praktikan.waktu}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
 
           {feedback ? (
-          <Text accessibilityRole="alert" style={styles.feedback}>
-            {feedback}
-          </Text>
-        ) : null}
-        {session.status === "dibuka" ? (
-          <View style={styles.bottomAction}>
-            <Tombol
-              label={menutup ? "Menutup…" : "Tutup Sesi"}
-              variant="danger"
-              disabled={offline || menutup}
-              onPress={() => setModalTutupTerbuka(true)}
-            />
-          </View>
-        ) : (
-          <View style={styles.closedBanner}>
-            <View style={styles.closedCheck}>
-              <Text style={styles.closedCheckText}>
-                {session.status === "ditutup" ? "✓" : "·"}
+            <Text accessibilityRole="alert" style={styles.feedback}>
+              {feedback}
+            </Text>
+          ) : null}
+          {session.status === "dibuka" ? (
+            <View style={styles.bottomAction}>
+              <Tombol
+                label={menutup ? "Menutup…" : "Tutup Sesi"}
+                variant="danger"
+                disabled={offline || menutup}
+                onPress={() => setModalTutupTerbuka(true)}
+              />
+            </View>
+          ) : (
+            <View style={styles.closedBanner}>
+              <View style={styles.closedCheck}>
+                <Text style={styles.closedCheckText}>
+                  {session.status === "ditutup" ? "✓" : "·"}
+                </Text>
+              </View>
+              <Text style={styles.closedText}>
+                {session.status === "ditutup"
+                  ? "Sesi telah ditutup"
+                  : "Sesi belum dibuka"}
               </Text>
             </View>
-            <Text style={styles.closedText}>
-              {session.status === "ditutup"
-                ? "Sesi telah ditutup"
-                : "Sesi belum dibuka"}
-            </Text>
-          </View>
           )}
         </ScrollView>
       </View>
@@ -492,66 +467,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.6,
   },
-  summaryCard: {
-    marginTop: 14,
-    padding: 18,
-    borderRadius: 20,
-    backgroundColor: WARNA.text,
-  },
-  summaryTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 16,
-  },
-  summaryEyebrow: {
-    color: "rgba(254, 255, 224, 0.75)",
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.9,
-  },
-  summaryCount: {
-    color: WARNA.surface,
-    fontSize: 31,
-    lineHeight: 37,
-    fontWeight: "800",
-    marginTop: 5,
-  },
-  summaryTotal: {
-    color: "rgba(254, 255, 224, 0.72)",
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  summaryCaption: {
-    color: "rgba(254, 255, 224, 0.75)",
-    fontSize: 11,
-    marginTop: 1,
-  },
-  percentCircle: {
-    width: 60,
-    height: 60,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: WARNA.highlight,
-    borderRadius: 30,
-  },
-  percentValue: {
-    color: WARNA.highlight,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  progressTrack: {
-    height: 7,
-    overflow: "hidden",
-    borderRadius: 99,
-    backgroundColor: "rgba(254, 255, 224, 0.2)",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 99,
-    backgroundColor: WARNA.highlight,
-  },
+
   listHeading: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -681,12 +597,6 @@ const styles = StyleSheet.create({
   },
   attendanceMissingText: {
     color: WARNA.textMuted,
-  },
-  summaryBreakdown: {
-    color: WARNA.surface,
-    fontSize: 11,
-    lineHeight: 17,
-    marginTop: 10,
   },
   timePill: {
     paddingHorizontal: 8,

@@ -67,7 +67,6 @@ export default function KartuIzin({
             {LABEL_STATUS[status]}
           </Text>
         </View>
-        {/* <Ionicons name="chevron-forward" size={20} color={colors.text} /> */}
       </View>
     </Pressable>
   );
@@ -92,7 +91,7 @@ const styles = StyleSheet.create({
   identity: { flex: 1, minWidth: 0 },
   name: { color: colors.text, fontSize: 17, fontWeight: '800' },
   meta: { color: colors.text, fontSize: 11, marginTop: 1 },
-  session: { color: colors.text, fontSize: 11, marginTop: 6, fontWeight: '700' },
+  session: { color: colors.primary, fontSize: 11, marginTop: 6, fontWeight: '700' },
   trailing: { alignItems: 'center', justifyContent: 'center', gap: 7 },
   status: {
     minWidth: 62,

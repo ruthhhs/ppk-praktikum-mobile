@@ -12,7 +12,7 @@ import {
   type SesiStatus,
   type User,
 } from "@/components/praktikan/praktikanStore";
-import { SesiCard } from "@/components/sesi";
+import { SesiCard, SummaryProgress } from "@/components/sesi";
 import FilterChips from "@/components/ui/FilterChips";
 import HeaderPages from "@/components/ui/HeaderPages";
 import InfoModal from "@/components/ui/InfoModal";
@@ -651,52 +651,30 @@ export default function RiwayatKehadiranScreen({
       ) : null}
 
       {segmenAktif !== "pembayaran" ? (
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryHeaderRow}>
-            <Text style={styles.summaryTitle}>
-              Hadir {statistikKehadiran.hadir} dari {statistikKehadiran.total}{" "}
-              sesi
-            </Text>
-            <Text style={styles.summaryPercentage}>
-              {statistikKehadiran.persentase}%
-            </Text>
-          </View>
-
-          <View
-            accessibilityRole="progressbar"
-            accessibilityValue={{
-              min: 0,
-              max: 100,
-              now: statistikKehadiran.persentase,
-            }}
-            style={styles.progressTrack}
-          >
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${statistikKehadiran.persentase}%` },
-              ]}
-            />
-          </View>
-
-          <View style={styles.summaryStatsRow}>
-            <Text style={styles.statText}>
-              {statistikKehadiran.hadir} Hadir
-            </Text>
-            <Text style={styles.statSeparator}>·</Text>
-            <Text style={styles.statTextAlert}>
-              {statistikKehadiran.terlambat} Terlambat
-            </Text>
-            <Text style={styles.statSeparator}>·</Text>
-            <Text style={styles.statTextGreen}>
-              {statistikKehadiran.izinSakit} Hadir berizin
-            </Text>
-            <Text style={styles.statSeparator}>·</Text>
-            <Text style={styles.statText}>
-              {statistikKehadiran.tidakHadir} Tidak hadir
-            </Text>
-          </View>
-        </View>
+        <SummaryProgress
+          jumlahHadir={statistikKehadiran.hadir}
+          jumlahTotal={statistikKehadiran.total}
+          eyebrow="TOTAL KEHADIRAN"
+          caption={`dari ${statistikKehadiran.total} sesi`}
+          stats={[
+            {
+              label: "Hadir",
+              value: statistikKehadiran.hadir,
+              tone: "highlight",
+            },
+            {
+              label: "Terlambat",
+              value: statistikKehadiran.terlambat,
+              tone: "danger",
+            },
+            {
+              label: "Hadir berizin",
+              value: statistikKehadiran.izinSakit,
+              tone: "highlight",
+            },
+            { label: "Tidak hadir", value: statistikKehadiran.tidakHadir },
+          ]}
+        />
       ) : null}
 
       {mode === "riwayat" ? (
@@ -1094,70 +1072,31 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   summaryCard: {
-    backgroundColor: palette.teal[30],
+    marginTop: 14,
+    backgroundColor: colors.text,
     borderRadius: 20,
-    padding: 20,
-    gap: 10,
-  },
-  summaryHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
+    padding: 18,
+    gap: 4,
   },
   summaryTitle: {
-    color: colors.bg,
-    fontSize: 14,
+    color: colors.textLight,
+    fontSize: 10,
+    lineHeight: 13,
     fontWeight: "800",
-    flex: 1,
+    letterSpacing: 0.9,
+    marginBottom: 2,
   },
   summaryPercentage: {
-    color: palette.teal[90],
-    fontSize: 24,
+    color: colors.highlight,
+    fontSize: 31,
+    lineHeight: 37,
     fontWeight: "800",
   },
   paySummarySub: {
-    color: palette.teal[100],
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: "500",
-  },
-  progressTrack: {
-    height: 10,
-    borderRadius: 999,
-    backgroundColor: palette.teal[50],
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 999,
-    backgroundColor: palette.pink[70],
-  },
-  summaryStatsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 6,
-  },
-  statText: {
-    color: palette.teal[100],
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  statTextAlert: {
-    color: palette.pink[70],
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  statTextGreen: {
-    color: palette.green[80],
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  statSeparator: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: "700",
+    color: colors.textLight,
+    fontSize: 11,
+    lineHeight: 17,
+    fontWeight: "600",
   },
   sectionBlock: {
     gap: 12,
