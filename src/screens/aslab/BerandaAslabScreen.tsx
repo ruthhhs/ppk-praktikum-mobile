@@ -1,5 +1,5 @@
 import { HeaderBeranda } from "@/components/beranda/HeaderBeranda";
-import { SesiCard } from "@/components/sesi";
+import { EmptySesiCard, SesiCard } from "@/components/sesi";
 import { firestoreRefs, listenCollection } from "@/services/firebase/firestore";
 import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../hooks/useAuth";
 
-import { colors, palette } from "../../constants/theme";
+import { colors } from "../../constants/theme";
 import { globalStyles } from "../../styles/global";
 
 import {
@@ -154,7 +154,6 @@ function KartuRingkasan({ judul, jumlah }: { judul: string; jumlah: number }) {
   return (
     <View style={styles.summaryCard}>
       <Text style={styles.summaryLabel}>{judul}</Text>
-
       <Text style={styles.summaryNumber}>{jumlah}</Text>
     </View>
   );
@@ -210,20 +209,6 @@ function InfoBaris({ label, nilai }: { label: string; nilai: string }) {
     <View style={styles.infoRow}>
       <Text style={styles.infoLabel}>{label}</Text>
       <Text style={styles.infoValue}>{nilai}</Text>
-    </View>
-  );
-}
-
-// =====================================
-// COMPONENT EMPTY STATE
-// =====================================
-
-function EmptyState({ pesan }: { pesan: string }) {
-  return (
-    <View style={styles.emptyContainer}>
-      <Text style={styles.emptyIcon}>◇</Text>
-
-      <Text style={styles.emptyText}>{pesan}</Text>
     </View>
   );
 }
@@ -429,7 +414,7 @@ export default function BerandaAslabScreen() {
         {/* RINGKASAN */}
 
         <View style={styles.section}>
-          <HeaderSection judul="Ringkasan" />
+          <HeaderSection judul="Ringkasan Status" />
 
           <View style={styles.summaryGrid}>
             <KartuRingkasan
@@ -457,7 +442,7 @@ export default function BerandaAslabScreen() {
           />
 
           {jumlahSesiPraktikumAktif === 0 ? (
-            <EmptyState pesan="Tidak ada sesi praktikum yang sedang dibuka." />
+            <EmptySesiCard pesan="Tidak ada sesi praktikum yang sedang dibuka." />
           ) : (
             <>
               {dashboard.sesiAktif.map((item) => (
@@ -543,7 +528,7 @@ export default function BerandaAslabScreen() {
             />
 
             {dashboard.jadwalMendatang.length === 0 ? (
-              <EmptyState pesan="Belum ada jadwal mendatang pada periode ini." />
+              <EmptySesiCard pesan="Belum ada jadwal mendatang pada periode ini." />
             ) : (
               dashboard.jadwalMendatang.map((item) => (
                 <SesiCard
@@ -576,7 +561,7 @@ export default function BerandaAslabScreen() {
             />
 
             {dashboard.riwayatAktivitas.length === 0 ? (
-              <EmptyState pesan="Belum ada riwayat aktivitas pada periode ini." />
+              <EmptySesiCard pesan="Belum ada riwayat aktivitas pada periode ini." />
             ) : (
               dashboard.riwayatAktivitas.map((item) => (
                 <SesiCard
@@ -610,7 +595,7 @@ export default function BerandaAslabScreen() {
           />
 
           {dashboard.riwayatPembayaran.length === 0 ? (
-            <EmptyState pesan="Belum ada pembayaran denda yang lunas." />
+            <EmptySesiCard pesan="Belum ada pembayaran denda yang lunas." />
           ) : (
             dashboard.riwayatPembayaran.map((item) => (
               <KartuPembayaran key={item.id} item={item} />
@@ -705,7 +690,7 @@ const styles = StyleSheet.create({
   summaryCard: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: palette.teal[30],
+    backgroundColor: colors.text,
     borderRadius: 12,
     paddingVertical: 8,
     paddingHorizontal: 4,
@@ -713,16 +698,18 @@ const styles = StyleSheet.create({
   },
 
   summaryLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: palette.teal[90],
+    fontSize: 10,
+    letterSpacing: 0.9,
+    fontWeight: "800",
+    color: colors.textLight,
     textAlign: "center",
+    marginTop: 4,
   },
 
   summaryNumber: {
     fontSize: 32,
     fontWeight: "800",
-    color: WARNA.bg,
+    color: colors.surface,
     textAlign: "center",
     marginBottom: 4,
   },
@@ -1015,28 +1002,6 @@ const styles = StyleSheet.create({
   },
 
   // EMPTY STATE
-
-  emptyContainer: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: WARNA.soft,
-    borderRadius: 14,
-    paddingVertical: 28,
-    paddingHorizontal: 20,
-    gap: 8,
-  },
-
-  emptyIcon: {
-    fontSize: 26,
-    color: WARNA.accent,
-  },
-
-  emptyText: {
-    fontSize: 13,
-    color: WARNA.textMuted,
-    textAlign: "center",
-    lineHeight: 20,
-  },
 
   // ERROR
 

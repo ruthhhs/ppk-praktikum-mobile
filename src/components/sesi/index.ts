@@ -1,3 +1,5 @@
+export { default as EmptySesiCard } from "./EmptySesiCard";
+export type { EmptySesiCardProps } from "./EmptySesiCard";
 export { default as SesiAktifCard } from "./SesiAktifCard";
 export type { SesiAktifCardProps } from "./SesiAktifCard";
 export { default as SesiCard } from "./SesiCard";
