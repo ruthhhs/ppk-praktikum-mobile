@@ -28,7 +28,7 @@ Siapkan:
 Jalankan dari PowerShell atau terminal:
 
 ```powershell
-git clone https://github.com/ruthhhs/ppk-praktikum-mobile.git
+git clone https://github.com/ruthhhs/ppk-praktikum-mobile
 cd ppk-praktikum-mobile
 npm ci
 ```
@@ -45,11 +45,11 @@ Copy-Item .env.example .env
 
 Isi `.env` menggunakan nilai dari pengelola proyek:
 
-| Variabel | Kegunaan |
-|---|---|
-| `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID` | Konfigurasi aplikasi Firebase. Nilai `EXPO_PUBLIC_*` masuk ke bundle aplikasi; jangan menaruh secret di sini. |
-| `GOOGLE_MAPS_API_KEY` | Menampilkan peta Google di build lokal, jika fitur peta digunakan. Gunakan key yang dibatasi untuk aplikasi ini. |
-| `EXPO_PUBLIC_BACKEND_URL` | URL dasar Supabase Edge Functions, berformat `https://<project-ref>.supabase.co/functions/v1`. Jangan tambahkan nama fungsi di akhir URL ini. |
+| Variabel                                                                                                                                                                                                                | Kegunaan                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID` | Konfigurasi aplikasi Firebase. Nilai `EXPO_PUBLIC_*` masuk ke bundle aplikasi; jangan menaruh secret di sini.                                 |
+| `GOOGLE_MAPS_API_KEY`                                                                                                                                                                                                   | Menampilkan peta Google di build lokal, jika fitur peta digunakan. Gunakan key yang dibatasi untuk aplikasi ini.                              |
+| `EXPO_PUBLIC_BACKEND_URL`                                                                                                                                                                                               | URL dasar Supabase Edge Functions, berformat `https://<project-ref>.supabase.co/functions/v1`. Jangan tambahkan nama fungsi di akhir URL ini. |
 
 Unduh `google-services.json` untuk aplikasi Android `com.ppk6d1.sip` dari Firebase Console, lalu letakkan di root repo. File tersebut diperlukan untuk konfigurasi native Firebase dan tidak boleh di-commit atau dibagikan secara publik.
 
@@ -81,7 +81,7 @@ Setiap kali `.env` berubah, hentikan lalu jalankan ulang Metro agar konfigurasi 
 
 Pendaftaran dari aplikasi membuat akun **Praktikan**. Untuk mencoba peran Aslab atau Asprak, gunakan akun demo yang disiapkan pengelola proyek; aplikasi tidak menyediakan cara untuk menaikkan role akun.
 
-Alur demo utama:
+### 4.1. Alur demo utama
 
 1. **Aslab:** siapkan praktikum, kelas, peserta, Asprak, dan jadwal.
 2. **Asprak:** buka sesi dari jadwal kelas yang ditugaskan.
@@ -89,19 +89,32 @@ Alur demo utama:
 4. **Asprak:** periksa rekap presensi dan pengajuan izin, lalu tutup sesi.
 5. **Aslab/Praktikan:** tinjau dashboard, riwayat, dan tagihan sesuai akun demo yang digunakan.
 
+### 4.2. Akun demo
+
+Semua akun demo menggunakan password `Password`.
+
+| Peran     | Email                     |
+| --------- | ------------------------- |
+| Aslab     | `yasminasyaa@gmail.com`   |
+| Asprak    | `septrianaruth@gmail.com` |
+| Asprak    | `peruere@gmail.com`       |
+| Praktikan | `silvani@gmail.com`       |
+| Praktikan | `revalin@gmail.com`       |
+| Praktikan | `putishas@gmail.com`      |
+
 Gunakan data uji dan akun sandbox saja. Pembayaran Midtrans pada proyek ini ditujukan untuk Sandbox, bukan transaksi uang sungguhan.
 
-## Kendala umum
+## 5. Kendala umum
 
-| Kendala | Yang perlu diperiksa |
-|---|---|
-| `npx expo run:android` gagal saat konfigurasi Firebase | Pastikan `google-services.json` tersedia di root dan sesuai dengan aplikasi Android `com.ppk6d1.sip`. |
-| Login atau data tidak dapat dimuat | Pastikan konfigurasi Firebase pada `.env` benar, perangkat terhubung ke internet, dan akun uji memiliki akses. |
-| Notifikasi, AI, atau pembayaran tidak berjalan | Fitur tersebut memerlukan Edge Functions yang sudah di-deploy dan secret backend yang dikonfigurasi oleh pengelola proyek. Periksa juga `EXPO_PUBLIC_BACKEND_URL`. |
-| Peta tidak tampil | Periksa koneksi internet dan apakah `GOOGLE_MAPS_API_KEY` tersedia serta dibatasi untuk aplikasi ini. |
-| Perubahan `.env` belum terlihat | Hentikan Metro dan jalankan kembali `npx expo start --dev-client`. |
+| Kendala                                                | Yang perlu diperiksa                                                                                                                                               |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npx expo run:android` gagal saat konfigurasi Firebase | Pastikan `google-services.json` tersedia di root dan sesuai dengan aplikasi Android `com.ppk6d1.sip`.                                                              |
+| Login atau data tidak dapat dimuat                     | Pastikan konfigurasi Firebase pada `.env` benar, perangkat terhubung ke internet, dan akun uji memiliki akses.                                                     |
+| Notifikasi, AI, atau pembayaran tidak berjalan         | Fitur tersebut memerlukan Edge Functions yang sudah di-deploy dan secret backend yang dikonfigurasi oleh pengelola proyek. Periksa juga `EXPO_PUBLIC_BACKEND_URL`. |
+| Peta tidak tampil                                      | Periksa koneksi internet dan apakah `GOOGLE_MAPS_API_KEY` tersedia serta dibatasi untuk aplikasi ini.                                                              |
+| Perubahan `.env` belum terlihat                        | Hentikan Metro dan jalankan kembali `npx expo start --dev-client`.                                                                                                 |
 
-## Pemeriksaan proyek
+## 6. Pemeriksaan proyek
 
 ```powershell
 npx tsc --noEmit
