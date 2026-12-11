@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     maxHeight: '90%',
-    backgroundColor: WARNA.surface,
+    backgroundColor: WARNA.bg,
     borderColor: WARNA.border,
     borderWidth: 1,
     borderRadius: 20,

@@ -110,8 +110,8 @@ export default function QrSesiCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: palette.pink[100],
-    borderColor: palette.pink[80],
+    backgroundColor: colors.soft,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 20,
     padding: 18,
