@@ -312,12 +312,7 @@ export default function BerandaAslabScreen() {
     router.push("/aslab/peta" as Href);
   }
 
-  const jadwalBerlangsungTambahan = dashboard.jadwalBerlangsung.filter(
-    (jadwal) =>
-      !dashboard.sesiAktif.some((sesi) => sesi.jadwalId === jadwal.id),
-  );
-  const jumlahSesiPraktikumAktif =
-    dashboard.sesiAktif.length + jadwalBerlangsungTambahan.length;
+  const jumlahSesiPraktikumAktif = dashboard.sesiAktif.length;
 
   // =====================================
   // RENDER LOADING
@@ -407,23 +402,6 @@ export default function BerandaAslabScreen() {
                     jamMulai: item.jamMulai,
                     jamSelesai: item.jamSelesai,
                     status: item.status,
-                  }}
-                  namaPraktikum={`${item.praktikumNama} · ${item.kelasNama}`}
-                  namaAsisten={item.asistenNama}
-                />
-              ))}
-              {jadwalBerlangsungTambahan.map((item) => (
-                <SesiAktifCard
-                  key={item.id}
-                  sesi={{
-                    id: item.id,
-                    pertemuanKe: item.pertemuanKe,
-                    kelas: item.kelasNama,
-                    lab: item.lokasi,
-                    tanggal: item.tanggal,
-                    jamMulai: item.jamMulai,
-                    jamSelesai: item.jamSelesai,
-                    status: "dibuka",
                   }}
                   namaPraktikum={`${item.praktikumNama} · ${item.kelasNama}`}
                   namaAsisten={item.asistenNama}
