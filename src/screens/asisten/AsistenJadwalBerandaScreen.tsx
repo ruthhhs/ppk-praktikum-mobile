@@ -25,6 +25,7 @@ import {
 
 import {
   EmptySesiCard,
+  SesiAktifCard,
   SesiCard,
   type DataSesi,
   type FilterSesi,
@@ -490,12 +491,14 @@ export default function AsistenJadwalBerandaScreen() {
 
       <View style={styles.activeSessions}>
         {sesiDibuka.map((item) => (
-          <SesiCard
-            variant="asprak"
+          <SesiAktifCard
             key={item.id}
             sesi={item}
             namaPraktikum={namaPraktikumSesi(item)}
-            footer={<Kehadiran hadir={item.hadir} total={item.total} />}
+            statTambahan={{
+              label: "Kehadiran",
+              nilai: `${item.hadir} / ${item.total} hadir`,
+            }}
             onPress={() =>
               router.push({
                 pathname: "/asisten/detail-sesi",
@@ -720,7 +723,7 @@ const styles = StyleSheet.create({
   cardEyebrow: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#888888",
+    color: WARNA.primary,
     textTransform: "uppercase",
     marginBottom: 4,
   },
@@ -923,15 +926,17 @@ const styles = StyleSheet.create({
   // MODAL
   modalBackdrop: {
     flex: 1,
-    justifyContent: "flex-end",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
     backgroundColor: "rgba(0, 0, 0, 0.45)",
   },
   formCard: {
+    width: "100%",
+    maxWidth: 480,
     padding: 20,
-    paddingBottom: 28,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: WARNA.surface,
+    borderRadius: 20,
+    backgroundColor: WARNA.bg,
   },
   modalHeading: {
     flexDirection: "row",

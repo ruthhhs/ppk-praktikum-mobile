@@ -1,3 +1,4 @@
+import HeaderPages from "@/components/ui/HeaderPages";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -13,74 +14,23 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import HeaderPages from '@/components/ui/HeaderPages';
 import QrSesiCard from "../../components/qr/QrSesiCard";
-import { globalStyles, WARNA as BASE_WARNA } from "../../styles/global";
+import SesiCard from "../../components/sesi/SesiCard";
+import { firestoreRefs, readDocument } from "../../services/firebase/firestore";
+import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 import {
   useAsistenWorkflowStore,
   type SesiAsisten,
 } from "./AsistenWorkflowStore";
-import { firestoreRefs, readDocument } from "../../services/firebase/firestore";
 
 const WARNA = {
   ...BASE_WARNA,
   soft: "#F5F8F6",
 };
 
-type StatusSesi = "belum_dibuka" | "dibuka" | "ditutup";
 type TindakanKonfirmasi = "buka" | "tutup" | null;
 
 type Sesi = SesiAsisten;
-
-function formatTanggal(tanggal?: string) {
-  if (!tanggal || !tanggal.includes("-")) return tanggal || "-";
-  const [tahun, bulan, hari] = tanggal.split("-").map(Number);
-  const date = new Date(tahun, bulan - 1, hari);
-  if (Number.isNaN(date.getTime())) return tanggal;
-
-  return date
-    .toLocaleDateString("id-ID", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    })
-    .replace(".", "");
-}
-
-function StatusBadge({ status }: { status: StatusSesi }) {
-  const label = {
-    belum_dibuka: "Belum dibuka",
-    dibuka: "Dibuka",
-    ditutup: "Ditutup",
-  }[status];
-
-  const badgeStyle =
-    status === "dibuka"
-      ? styles.badgeDibuka
-      : status === "ditutup"
-        ? styles.badgeDitutup
-        : styles.badgeBelumDibuka;
-
-  const textStyle =
-    status === "ditutup" ? styles.badgeTextDitutup : styles.badgeText;
-
-  return (
-    <View style={[styles.badge, badgeStyle]}>
-      {status === "dibuka" && <View style={styles.badgeDot} />}
-      <Text style={[styles.badgeTextBase, textStyle]}>{label}</Text>
-    </View>
-  );
-}
-
-function InfoBaris({ label, nilai }: { label: string; nilai: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{nilai}</Text>
-    </View>
-  );
-}
 
 function Tombol({
   label,
@@ -126,8 +76,12 @@ function Tombol({
 
 export default function AsistenDetailSesiScreen() {
   const { sesiId } = useLocalSearchParams<{ sesiId?: string }>();
-  const { sesi: daftarSesi, loading: storeLoading, buka, tutup } =
-    useAsistenWorkflowStore();
+  const {
+    sesi: daftarSesi,
+    loading: storeLoading,
+    buka,
+    tutup,
+  } = useAsistenWorkflowStore();
 
   const requestedId = Array.isArray(sesiId) ? sesiId[0] : sesiId;
   // Jangan memilih sesi pertama secara otomatis jika parameter sesiId tidak ada.
@@ -245,17 +199,14 @@ export default function AsistenDetailSesiScreen() {
 
   function kembali() {
     if (router.canGoBack()) router.back();
-    else router.replace('/asisten/beranda');
+    else router.replace("/asisten/beranda");
   }
 
   if (!sesi) {
     return (
       <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
         <View style={styles.page}>
-          <HeaderPages
-            title="Detail Sesi"
-            onBackPress={kembali}
-          />
+          <HeaderPages title="Detail Sesi" onBackPress={kembali} />
           <View style={styles.emptyContainer}>
             {storeLoading ? (
               <>
@@ -266,7 +217,8 @@ export default function AsistenDetailSesiScreen() {
               <>
                 <Text style={styles.emptyTitle}>Sesi tidak ditemukan</Text>
                 <Text style={styles.emptyText}>
-                  Sesi ini mungkin sudah dihapus atau belum tersedia di Cloud Firestore.
+                  Sesi ini mungkin sudah dihapus atau belum tersedia di Cloud
+                  Firestore.
                 </Text>
                 <View style={{ marginTop: 16 }}>
                   <Tombol label="Kembali ke Jadwal" onPress={kembali} />
@@ -279,19 +231,13 @@ export default function AsistenDetailSesiScreen() {
     );
   }
 
-  const persentase =
-    sesi.total > 0 ? Math.round((sesi.hadir / sesi.total) * 100) : 0;
-
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        <HeaderPages
-          title="Detail Sesi"
-          onBackPress={kembali}
-        />
+        <HeaderPages title="Detail Sesi" onBackPress={kembali} />
 
         {!!errorKode && !formTerbuka && (
           <View style={styles.errorNotice}>
@@ -299,60 +245,17 @@ export default function AsistenDetailSesiScreen() {
           </View>
         )}
 
-        <View style={styles.sessionCard}>
-          <View style={styles.sessionCardTop}>
-            <Text style={styles.courseKicker}>PRAKTIKUM</Text>
-            <StatusBadge status={sesi.status} />
+        <SesiCard variant="asprak" sesi={sesi} namaPraktikum={sesi.praktikum} />
+
+        {!!sesi.catatan && (
+          <View style={styles.topicBox}>
+            <Text style={styles.topicTitle}>Topik pertemuan</Text>
+            <Text style={styles.topicValue}>{sesi.catatan}</Text>
           </View>
-
-          <Text style={styles.courseName}>{sesi.praktikum}</Text>
-          <Text style={styles.meetingInfo}>
-            Pertemuan {sesi.pertemuanKe}
-            <Text style={styles.separator}> · </Text>
-            Kelas {sesi.kelas}
-          </Text>
-
-          <View style={styles.divider} />
-
-          <InfoBaris label="LOKASI" nilai={sesi.lab} />
-          <InfoBaris label="TANGGAL" nilai={formatTanggal(sesi.tanggal)} />
-          <InfoBaris
-            label="WAKTU"
-            nilai={`${sesi.jamMulai}–${sesi.jamSelesai}`}
-          />
-
-          {!!sesi.catatan && (
-            <View style={styles.topicBox}>
-              <Text style={styles.topicLabel}>TOPIK PERTEMUAN</Text>
-              <Text style={styles.topicValue}>{sesi.catatan}</Text>
-            </View>
-          )}
-        </View>
+        )}
 
         {sesi.status === "dibuka" && !!sesi.kodePresensi && (
           <>
-            <View style={styles.codeCard}>
-              <View style={styles.codeCardHeading}>
-                <View>
-                  <Text style={styles.codeTitle}>Kode presensi</Text>
-                  <Text style={styles.codeHint}>
-                    Bagikan kode ini kepada praktikan.
-                  </Text>
-                </View>
-                <View style={styles.codeLiveMark}>
-                  <View style={styles.codeLiveDot} />
-                  <Text style={styles.codeLiveText}>AKTIF</Text>
-                </View>
-              </View>
-
-              <View style={styles.codeDigits}>
-                {sesi.kodePresensi.split("").map((digit, index) => (
-                  <View key={`${digit}-${index}`} style={styles.codeDigit}>
-                    <Text style={styles.codeDigitText}>{digit}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
             <QrSesiCard
               sesiId={sesi.id}
               kode={sesi.kodePresensi}
@@ -362,31 +265,6 @@ export default function AsistenDetailSesiScreen() {
             />
           </>
         )}
-
-        <View style={styles.attendanceCard}>
-          <View style={styles.attendanceTop}>
-            <View>
-              <Text style={styles.attendanceLabel}>Kehadiran</Text>
-              <Text style={styles.attendanceCount}>
-                {sesi.hadir}
-                <Text style={styles.attendanceTotal}>
-                  {" "}
-                  dari {sesi.total} praktikan
-                </Text>
-              </Text>
-            </View>
-            <Text style={styles.attendancePercent}>{persentase}%</Text>
-          </View>
-
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${persentase}%` as `${number}%` },
-              ]}
-            />
-          </View>
-        </View>
 
         {sesi.status === "belum_dibuka" && (
           <View style={styles.actions}>
@@ -523,7 +401,13 @@ export default function AsistenDetailSesiScreen() {
                 disabled={memproses}
               />
               <Tombol
-                label={memproses ? "Memproses…" : konfirmasi === "buka" ? "Buka Sesi" : "Tutup Sesi"}
+                label={
+                  memproses
+                    ? "Memproses…"
+                    : konfirmasi === "buka"
+                      ? "Buka Sesi"
+                      : "Tutup Sesi"
+                }
                 variant={konfirmasi === "tutup" ? "danger" : "primary"}
                 onPress={jalankanKonfirmasi}
                 disabled={memproses}
@@ -606,183 +490,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: WARNA.textMuted,
   },
-  sessionCard: {
+  topicBox: {
     backgroundColor: WARNA.bg,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: WARNA.border,
-    padding: 20,
-    gap: 8,
+    padding: 16,
   },
-  sessionCardTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  courseKicker: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-    color: WARNA.textMuted,
-  },
-  courseName: {
-    fontSize: 22,
-    fontWeight: "700",
+  topicTitle: {
     color: WARNA.text,
-  },
-  meetingInfo: {
-    fontSize: 14,
-    color: WARNA.textMuted,
-  },
-  separator: {
-    color: WARNA.border,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: WARNA.border,
-    marginVertical: 8,
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 4,
-  },
-  infoLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
-    letterSpacing: 1,
-    color: WARNA.textMuted,
-  },
-  infoValue: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: WARNA.text,
-  },
-  topicBox: {
-    marginTop: 8,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: WARNA.border,
-    gap: 4,
-  },
-  topicLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1,
-    color: WARNA.textMuted,
+    marginBottom: 6,
   },
   topicValue: {
     fontSize: 14,
     color: WARNA.text,
-  },
-  codeCard: {
-    backgroundColor: WARNA.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    padding: 20,
-    gap: 16,
-  },
-  codeCardHeading: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  codeTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: WARNA.text,
-  },
-  codeHint: {
-    fontSize: 12,
-    color: WARNA.textMuted,
-    marginTop: 2,
-  },
-  codeLiveMark: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    backgroundColor: "rgba(53, 193, 194, 0.2)",
-  },
-  codeLiveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: WARNA.primary,
-  },
-  codeLiveText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: WARNA.text,
-    letterSpacing: 0.8,
-  },
-  codeDigits: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 12,
-  },
-  codeDigit: {
-    width: 52,
-    height: 64,
-    borderRadius: 12,
-    backgroundColor: WARNA.bg,
-    borderWidth: 2,
-    borderColor: WARNA.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  codeDigitText: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: WARNA.primary,
-  },
-  attendanceCard: {
-    backgroundColor: WARNA.bg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    padding: 20,
-    gap: 12,
-  },
-  attendanceTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  attendanceLabel: {
-    fontSize: 12,
-    color: WARNA.textMuted,
-    fontWeight: "500",
-  },
-  attendanceCount: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: WARNA.text,
-    marginTop: 2,
-  },
-  attendanceTotal: {
-    fontSize: 13,
-    fontWeight: "400",
-    color: WARNA.textMuted,
-  },
-  attendancePercent: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: WARNA.primary,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: WARNA.soft,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: WARNA.primary,
-    borderRadius: 4,
   },
   errorNotice: {
     padding: 12,
@@ -836,39 +559,6 @@ const styles = StyleSheet.create({
   actions: {
     gap: 8,
     marginTop: 8,
-  },
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: WARNA.primary,
-  },
-  badgeTextBase: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  badgeBelumDibuka: {
-    backgroundColor: WARNA.soft,
-  },
-  badgeDibuka: {
-    backgroundColor: "rgba(208, 232, 110, 0.4)",
-  },
-  badgeDitutup: {
-    backgroundColor: "rgba(23, 69, 74, 0.1)",
-  },
-  badgeText: {
-    color: WARNA.text,
-  },
-  badgeTextDitutup: {
-    color: WARNA.textMuted,
   },
   modalBackdrop: {
     flex: 1,
