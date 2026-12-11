@@ -196,6 +196,7 @@ export default function DetailAsprakScreen({ asprakUid, asprakNama }: Props) {
           onBackPress={kembaliKeDaftarAsprak}
         />
 
+        <Text style={styles.sectionTitle}>Identitas Asisten</Text>
         <View style={styles.profileCard}>
           <View style={styles.profileInfo}>
             <View style={styles.profileRow}>
@@ -320,7 +321,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: WARNA.border,
-    backgroundColor: palette.green[100],
+    backgroundColor: colors.soft,
+    marginTop: -10,
   },
   profileInfo: {
     flex: 1,
@@ -336,7 +338,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.8,
-    color: palette.green[60],
+    color: colors.textMuted,
   },
   profileValue: {
     flex: 1,

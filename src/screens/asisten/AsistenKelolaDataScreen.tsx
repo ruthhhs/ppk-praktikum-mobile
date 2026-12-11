@@ -606,9 +606,9 @@ export default function AsistenKelolaDataScreen() {
                           <Pressable
                             accessibilityRole="button"
                             onPress={() => bukaEditJadwal(item)}
-                            style={styles.secondaryButton}
+                            style={styles.primaryButton}
                           >
-                            <Text style={styles.secondaryButtonText}>
+                            <Text style={styles.primaryButtonText}>
                               Kelola Jadwal
                             </Text>
                           </Pressable>

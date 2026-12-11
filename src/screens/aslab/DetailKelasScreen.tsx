@@ -1,7 +1,10 @@
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
+import FilterChips from "../../components/ui/FilterChips";
+import HeaderDaftar from "../../components/ui/HeaderDaftar";
 import HeaderPages from "../../components/ui/HeaderPages";
 
+import { query, where } from "@react-native-firebase/firestore";
 import {
   ActivityIndicator,
   Alert,
@@ -13,11 +16,21 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import type { KelasDoc, PesertaDoc, WithId } from "../../data/firestoreType";
+import type {
+  JadwalDoc,
+  KelasDoc,
+  PesertaDoc,
+  SesiDoc,
+  WithId,
+} from "../../data/firestoreType";
 
+import type { LaboratoriumDoc } from "../../data/lokasi";
+import { LABORATORIUM_TETAP } from "../../data/lokasi";
 import type { UserProfile } from "../../data/types";
 
+import { pantauJadwalKelas } from "../../services/aslab/jadwalService";
 import {
   ambilDetailKelas,
   ambilKelasTujuan,
@@ -29,6 +42,11 @@ import {
   simpanAsprakKelas,
   tambahBanyakPraktikan,
 } from "../../services/aslab/pesertaService";
+import {
+  firestoreRefs,
+  listenCollection,
+  pantauLaboratorium,
+} from "../../services/firebase/firestore";
 
 import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 
@@ -74,6 +92,12 @@ export default function DetailKelasScreen({
   const [kelasTujuan, setKelasTujuan] = useState<WithId<KelasDoc>[]>([]);
 
   const [asistenUids, setAsistenUids] = useState<string[]>([]);
+  const [jadwalList, setJadwalList] = useState<WithId<JadwalDoc>[]>([]);
+  const [sesiList, setSesiList] = useState<WithId<SesiDoc>[]>([]);
+  const [daftarLaboratorium, setDaftarLaboratorium] = useState<
+    WithId<LaboratoriumDoc>[]
+  >([]);
+  const [labId, setLabId] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
@@ -85,9 +109,11 @@ export default function DetailKelasScreen({
   // =========================
 
   const [modalTambah, setModalTambah] = useState(false);
+  const [modalTambahAsprak, setModalTambahAsprak] = useState(false);
   const [modalPindah, setModalPindah] = useState(false);
 
   const [praktikanTerpilih, setPraktikanTerpilih] = useState<string[]>([]);
+  const [asistenUidsDraft, setAsistenUidsDraft] = useState<string[]>([]);
 
   const [pesertaDipindahkan, setPesertaDipindahkan] =
     useState<WithId<PesertaDoc> | null>(null);
@@ -96,6 +122,8 @@ export default function DetailKelasScreen({
 
   const [pencarian, setPencarian] = useState("");
   const [pencarianPraktikan, setPencarianPraktikan] = useState("");
+  const [pencarianAsprak, setPencarianAsprak] = useState("");
+  const [pencarianAsprakTerpilih, setPencarianAsprakTerpilih] = useState("");
 
   // =========================
   // LOAD DATA
@@ -121,6 +149,7 @@ export default function DetailKelasScreen({
         setDaftarPraktikan(praktikan);
         setDaftarAsprak(asprak);
         setAsistenUids(kelas?.asistenUids || []);
+        setLabId(kelas?.labId || "");
 
         setKelasTujuan(kelasTujuanData.filter((item) => item.id !== kelasId));
       } catch (err) {
@@ -156,9 +185,38 @@ export default function DetailKelasScreen({
       },
     );
 
+    const unsubscribeJadwal = pantauJadwalKelas(
+      kelasId,
+      setJadwalList,
+      (err) => {
+        console.error("[ERROR JADWAL KELAS]", err);
+        setError("Gagal mengambil jadwal kelas.");
+      },
+    );
+
+    const unsubscribeSesi = listenCollection(
+      query(firestoreRefs.sesi(), where("kelasId", "==", kelasId)),
+      setSesiList,
+      (err) => {
+        console.error("[ERROR SESI KELAS]", err);
+        setError("Gagal mengambil sesi kelas.");
+      },
+    );
+
+    const unsubscribeLaboratorium = pantauLaboratorium(
+      setDaftarLaboratorium,
+      (err) => {
+        console.error("[ERROR LABORATORIUM]", err);
+        setError("Gagal mengambil data laboratorium.");
+      },
+    );
+
     return () => {
       masihAktif = false;
       unsubscribe();
+      unsubscribeJadwal();
+      unsubscribeSesi();
+      unsubscribeLaboratorium();
     };
   }, [kelasId, praktikumId]);
 
@@ -170,17 +228,39 @@ export default function DetailKelasScreen({
     return pesertaList.filter((peserta) => peserta.aktif);
   }, [pesertaList]);
 
+  const jumlahJadwalAktif = jadwalList.filter((jadwal) => jadwal.aktif).length;
+  const jumlahSesiAktif = sesiList.filter(
+    (sesi) => sesi.status === "dibuka",
+  ).length;
+  const namaLaboratorium =
+    daftarLaboratorium.find((laboratorium) => laboratorium.id === labId)
+      ?.nama ||
+    LABORATORIUM_TETAP.find((laboratorium) => laboratorium.id === labId)
+      ?.nama ||
+    "Lokasi laboratorium belum tersedia";
+
+  const nimPraktikanByUid = useMemo(
+    () =>
+      new Map(
+        daftarPraktikan.map(
+          (praktikan) => [praktikan.uid, praktikan.nim] as const,
+        ),
+      ),
+    [daftarPraktikan],
+  );
+
   const pesertaTersaring = useMemo(() => {
     return pesertaAktif.filter((peserta) => {
       const keyword = pencarian.toLowerCase();
+      const nim = peserta.nim || nimPraktikanByUid.get(peserta.uid) || "";
 
       return (
         peserta.nama.toLowerCase().includes(keyword) ||
         peserta.uid.toLowerCase().includes(keyword) ||
-        (peserta.nim || "").toLowerCase().includes(keyword)
+        nim.toLowerCase().includes(keyword)
       );
     });
-  }, [pesertaAktif, pencarian]);
+  }, [pesertaAktif, pencarian, nimPraktikanByUid]);
 
   const praktikanTersedia = useMemo(() => {
     const anggotaAktif = new Set(pesertaAktif.map((peserta) => peserta.uid));
@@ -200,12 +280,47 @@ export default function DetailKelasScreen({
     );
   }, [praktikanTersedia, pencarianPraktikan]);
 
+  const asprakTersaring = useMemo(() => {
+    const keyword = pencarianAsprak.trim().toLowerCase();
+    if (!keyword) return daftarAsprak;
+
+    return daftarAsprak.filter(
+      (asprak) =>
+        asprak.nama.toLowerCase().includes(keyword) ||
+        (asprak.nim || "").toLowerCase().includes(keyword) ||
+        (asprak.email || "").toLowerCase().includes(keyword),
+    );
+  }, [daftarAsprak, pencarianAsprak]);
+
+  const asistenTerpilihTersaring = useMemo(() => {
+    const keyword = pencarianAsprakTerpilih.trim().toLowerCase();
+
+    return daftarAsprak.filter(
+      (asprak) =>
+        asistenUids.includes(asprak.uid) &&
+        (!keyword ||
+          asprak.nama.toLowerCase().includes(keyword) ||
+          (asprak.nim || "").toLowerCase().includes(keyword) ||
+          (asprak.email || "").toLowerCase().includes(keyword)),
+    );
+  }, [daftarAsprak, asistenUids, pencarianAsprakTerpilih]);
+
   // =========================
   // PILIH PRAKTIKAN
   // =========================
 
   function togglePraktikan(uid: string) {
     setPraktikanTerpilih((sebelumnya) => {
+      if (sebelumnya.includes(uid)) {
+        return sebelumnya.filter((item) => item !== uid);
+      }
+
+      return [...sebelumnya, uid];
+    });
+  }
+
+  function toggleAsprakDraft(uid: string) {
+    setAsistenUidsDraft((sebelumnya) => {
       if (sebelumnya.includes(uid)) {
         return sebelumnya.filter((item) => item !== uid);
       }
@@ -366,14 +481,10 @@ export default function DetailKelasScreen({
   // PILIH ASPRAK
   // =========================
 
-  function toggleAsprak(uid: string) {
-    setAsistenUids((sebelumnya) => {
-      if (sebelumnya.includes(uid)) {
-        return sebelumnya.filter((item) => item !== uid);
-      }
-
-      return [...sebelumnya, uid];
-    });
+  function bukaModalTambahAsprak() {
+    setAsistenUidsDraft(asistenUids);
+    setPencarianAsprak("");
+    setModalTambahAsprak(true);
   }
 
   // =========================
@@ -384,9 +495,11 @@ export default function DetailKelasScreen({
     try {
       setMenyimpan(true);
 
-      await simpanAsprakKelas(kelasId, asistenUids);
+      await simpanAsprakKelas(kelasId, asistenUidsDraft);
 
-      Alert.alert("Berhasil", "Penugasan Asprak berhasil diperbarui.");
+      setAsistenUids(asistenUidsDraft);
+      setModalTambahAsprak(false);
+      Alert.alert("Berhasil", "Penugasan Asisten berhasil diperbarui.");
     } catch (err) {
       console.error("[ERROR SIMPAN ASPRAK]", err);
 
@@ -402,11 +515,6 @@ export default function DetailKelasScreen({
   }
 
   function kembaliKeDetailPraktikum() {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-
     router.replace({
       pathname: "/aslab/detail-praktikum",
       params: { praktikumId, praktikumNama },
@@ -419,7 +527,7 @@ export default function DetailKelasScreen({
 
   if (loadingData && loading) {
     return (
-      <View style={styles.container}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
         <HeaderPages
           title="Detail Kelas"
           onBackPress={kembaliKeDetailPraktikum}
@@ -428,12 +536,12 @@ export default function DetailKelasScreen({
           <ActivityIndicator size="large" color={WARNA.primary} />
           <Text style={styles.loadingText}>Memuat detail kelas...</Text>
         </View>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
       <HeaderPages
         title="Detail Kelas"
         onBackPress={kembaliKeDetailPraktikum}
@@ -445,25 +553,31 @@ export default function DetailKelasScreen({
       >
         {/* RINGKASAN */}
         <View style={styles.summaryCard}>
-          <Text style={styles.eyebrow}>INFORMASI KELAS</Text>
-
-          <Text style={styles.summaryTitle}>{kelasNama}</Text>
-
-          <Text style={styles.summaryDescription}>
-            Kelola anggota praktikum dan penugasan Asprak pada kelas ini.
+          <Text style={styles.summaryTitle}>
+            {praktikumNama} {kelasNama}
           </Text>
+          <Text style={styles.summaryDescription}>{namaLaboratorium}</Text>
 
           <View style={styles.summaryRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.summaryNumber}>{pesertaAktif.length}</Text>
-              <Text style={styles.summaryLabel}>Praktikan Aktif</Text>
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>PRAKTIKAN AKTIF</Text>
+              <Text style={styles.summaryValue}>{pesertaAktif.length}</Text>
             </View>
 
-            <View style={styles.statDivider} />
+            <View style={styles.summaryDivider} />
 
-            <View style={styles.statBox}>
-              <Text style={styles.summaryNumber}>{asistenUids.length}</Text>
-              <Text style={styles.summaryLabel}>Asprak</Text>
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>ASPRAK</Text>
+              <Text style={styles.summaryValue}>{asistenUids.length}</Text>
+            </View>
+
+            <View style={styles.summaryDivider} />
+
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>SESI AKTIF</Text>
+              <Text style={styles.summaryValue}>
+                {jumlahSesiAktif}/{jumlahJadwalAktif}
+              </Text>
             </View>
           </View>
         </View>
@@ -476,6 +590,8 @@ export default function DetailKelasScreen({
               params: {
                 kelasId,
                 kelasNama,
+                praktikumId,
+                praktikumNama,
               },
             })
           }
@@ -483,60 +599,20 @@ export default function DetailKelasScreen({
           <Text style={styles.jadwalButtonText}>Kelola Jadwal Kelas</Text>
         </Pressable>
 
-        {/* TAB */}
-        <View style={styles.tabContainer}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.tabButton,
-              tabAktif === "praktikan" && styles.tabActive,
-              pressed && globalStyles.buttonPressed,
-            ]}
-            onPress={() => setTabAktif("praktikan")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tabAktif === "praktikan" && styles.tabTextActive,
-              ]}
-            >
-              Praktikan
-            </Text>
-            <Text
-              style={[
-                styles.tabCount,
-                tabAktif === "praktikan" && styles.tabTextActive,
-              ]}
-            >
-              {pesertaAktif.length}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.tabButton,
-              tabAktif === "asprak" && styles.tabActive,
-              pressed && globalStyles.buttonPressed,
-            ]}
-            onPress={() => setTabAktif("asprak")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tabAktif === "asprak" && styles.tabTextActive,
-              ]}
-            >
-              Asprak
-            </Text>
-            <Text
-              style={[
-                styles.tabCount,
-                tabAktif === "asprak" && styles.tabTextActive,
-              ]}
-            >
-              {asistenUids.length}
-            </Text>
-          </Pressable>
-        </View>
+        {/* TAB FILTER */}
+        <FilterChips
+          options={
+            [
+              {
+                id: "praktikan",
+                label: `Praktikan`,
+              },
+              { id: "asprak", label: `Asprak` },
+            ] as const
+          }
+          selected={tabAktif}
+          onSelect={setTabAktif}
+        />
 
         {error ? (
           <View style={styles.errorCard}>
@@ -547,42 +623,19 @@ export default function DetailKelasScreen({
         {/* TAB PRAKTIKAN */}
         {tabAktif === "praktikan" && (
           <>
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && globalStyles.buttonPressed,
-              ]}
-              onPress={() => {
+            <HeaderDaftar
+              title="Daftar Praktikan"
+              resultCount={pesertaTersaring.length}
+              searchPlaceholder="Cari nama atau NIM praktikan..."
+              searchValue={pencarian}
+              onSearchChange={setPencarian}
+              onAddPress={() => {
                 setPraktikanTerpilih([]);
                 setPencarianPraktikan("");
                 setModalTambah(true);
               }}
-            >
-              <Text style={styles.primaryButtonText}>+ Tambah Praktikan</Text>
-            </Pressable>
-
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Cari nama atau NIM praktikan..."
-              placeholderTextColor={WARNA.textMuted}
-              value={pencarian}
-              onChangeText={setPencarian}
+              actionLabel="+ Tambah Praktikan"
             />
-
-            <View style={styles.sectionHeader}>
-              <View>
-                <Text style={styles.sectionTitle}>Daftar Praktikan</Text>
-                <Text style={styles.sectionSubtitle}>
-                  Anggota aktif kelas ini
-                </Text>
-              </View>
-
-              <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>
-                  {pesertaAktif.length} orang
-                </Text>
-              </View>
-            </View>
 
             {loading ? (
               <ActivityIndicator color={WARNA.primary} />
@@ -604,13 +657,10 @@ export default function DetailKelasScreen({
                     </Text>
 
                     <Text style={styles.memberSub}>
-                      {peserta.nim || peserta.uid}
+                      {peserta.nim ||
+                        nimPraktikanByUid.get(peserta.uid) ||
+                        peserta.uid}
                     </Text>
-
-                    <View style={styles.activeBadge}>
-                      <View style={styles.activeDot} />
-                      <Text style={styles.activeBadgeText}>Aktif</Text>
-                    </View>
                   </View>
 
                   <View style={styles.memberActions}>
@@ -643,91 +693,43 @@ export default function DetailKelasScreen({
         {/* TAB ASPRAK */}
         {tabAktif === "asprak" && (
           <>
-            <View style={styles.sectionHeader}>
-              <View>
-                <Text style={styles.sectionTitle}>Penugasan Asprak</Text>
-                <Text style={styles.sectionSubtitle}>
-                  Atur asisten yang bertugas di kelas ini
-                </Text>
-              </View>
+            <HeaderDaftar
+              title="Daftar Asisten"
+              resultCount={asistenTerpilihTersaring.length}
+              searchPlaceholder="Cari nama, NIM, atau email asisten..."
+              searchValue={pencarianAsprakTerpilih}
+              onSearchChange={setPencarianAsprakTerpilih}
+              onAddPress={bukaModalTambahAsprak}
+              actionLabel="+ Tambah Asisten"
+            />
 
-              <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>
-                  {asistenUids.length} dipilih
-                </Text>
-              </View>
-            </View>
-
-            <Text style={styles.helperText}>
-              Pilih satu atau beberapa Asprak yang bertugas pada kelas ini.
-              Tekan kembali untuk membatalkan pilihan.
-            </Text>
-
-            {daftarAsprak.length === 0 ? (
+            {loadingData ? (
+              <ActivityIndicator color={WARNA.primary} />
+            ) : asistenTerpilihTersaring.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>Belum ada Asprak</Text>
+                <Text style={styles.emptyTitle}>
+                  {asistenUids.length === 0
+                    ? "Belum ada asisten"
+                    : "Asisten tidak ditemukan"}
+                </Text>
                 <Text style={styles.emptyDescription}>
-                  Belum ada akun Asprak yang tersedia.
+                  {asistenUids.length === 0
+                    ? "Tambahkan asisten yang bertugas di kelas ini."
+                    : "Coba kata kunci pencarian yang berbeda."}
                 </Text>
               </View>
             ) : (
-              daftarAsprak.map((asprak) => {
-                const selected = asistenUids.includes(asprak.uid);
-
-                return (
-                  <Pressable
-                    key={asprak.uid}
-                    style={({ pressed }) => [
-                      styles.memberCard,
-                      selected && styles.memberCardSelected,
-                      pressed && globalStyles.buttonPressed,
-                    ]}
-                    onPress={() => toggleAsprak(asprak.uid)}
-                  >
-                    <View style={styles.memberInfo}>
-                      <Text style={styles.memberName}>{asprak.nama}</Text>
-
-                      <Text style={styles.memberSub}>
-                        {asprak.nim || asprak.email || asprak.uid}
-                      </Text>
-
-                      {selected && (
-                        <Text style={styles.selectedLabel}>
-                          Ditugaskan pada kelas ini
-                        </Text>
-                      )}
-                    </View>
-
-                    <View
-                      style={[
-                        styles.checkbox,
-                        selected && styles.checkboxSelected,
-                      ]}
-                    >
-                      {selected && <Text style={styles.checkboxCheck}>✓</Text>}
-                    </View>
-                  </Pressable>
-                );
-              })
+              asistenTerpilihTersaring.map((asprak) => (
+                <View key={asprak.uid} style={styles.memberCard}>
+                  <View style={styles.memberInfo}>
+                    <Text style={styles.memberName}>{asprak.nama}</Text>
+                    <Text style={styles.memberSub}>
+                      {asprak.nim || asprak.email || asprak.uid}
+                    </Text>
+                  </View>
+                </View>
+              ))
             )}
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryButton,
-                menyimpan && styles.disabledButton,
-                pressed && !menyimpan && globalStyles.buttonPressed,
-              ]}
-              onPress={handleSimpanAsprak}
-              disabled={menyimpan}
-            >
-              {menyimpan ? (
-                <ActivityIndicator color={WARNA.surface} />
-              ) : (
-                <Text style={styles.primaryButtonText}>
-                  Simpan Penugasan Asprak
-                </Text>
-              )}
-            </Pressable>
           </>
         )}
       </ScrollView>
@@ -856,6 +858,131 @@ export default function DetailKelasScreen({
         </View>
       </Modal>
 
+      {/* MODAL TAMBAH ASISTEN */}
+      <Modal
+        visible={modalTambahAsprak}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!menyimpan) setModalTambahAsprak(false);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHandle} />
+
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.eyebrow}>KELOLA ANGGOTA</Text>
+                <Text style={styles.modalTitle}>Tambah Asisten</Text>
+              </View>
+
+              <Pressable
+                onPress={() => setModalTambahAsprak(false)}
+                disabled={menyimpan}
+                style={styles.closeButton}
+              >
+                <Text style={styles.closeText}>✕</Text>
+              </Pressable>
+            </View>
+
+            <Text style={styles.helperText}>
+              Pilih asisten yang ditugaskan pada kelas ini.
+            </Text>
+
+            <View style={styles.selectedCountContainer}>
+              <Text style={styles.selectedCount}>
+                {asistenUidsDraft.length} asisten dipilih
+              </Text>
+            </View>
+
+            <TextInput
+              style={[styles.searchInput, { marginBottom: 10 }]}
+              placeholder="Cari nama, NIM, atau email asisten..."
+              placeholderTextColor={WARNA.textMuted}
+              value={pencarianAsprak}
+              onChangeText={setPencarianAsprak}
+            />
+
+            <ScrollView
+              style={styles.modalList}
+              keyboardShouldPersistTaps="handled"
+            >
+              {asprakTersaring.length === 0 ? (
+                <Text style={styles.emptyDescription}>
+                  {daftarAsprak.length === 0
+                    ? "Belum ada akun asisten yang ditemukan."
+                    : "Tidak ada asisten yang sesuai pencarian."}
+                </Text>
+              ) : (
+                asprakTersaring.map((asprak) => {
+                  const selected = asistenUidsDraft.includes(asprak.uid);
+
+                  return (
+                    <Pressable
+                      key={asprak.uid}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={({ pressed }) => [
+                        styles.memberCard,
+                        selected && styles.memberCardSelected,
+                        pressed && globalStyles.buttonPressed,
+                      ]}
+                      onPress={() => toggleAsprakDraft(asprak.uid)}
+                    >
+                      <View style={styles.memberInfo}>
+                        <Text style={styles.memberName}>{asprak.nama}</Text>
+                        <Text style={styles.memberSub}>
+                          {asprak.nim || asprak.email || asprak.uid}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.checkbox,
+                          selected && styles.checkboxSelected,
+                        ]}
+                      >
+                        {selected && (
+                          <Text style={styles.checkboxCheck}>✓</Text>
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.primaryButton,
+                menyimpan && styles.disabledButton,
+                pressed && !menyimpan && globalStyles.buttonPressed,
+              ]}
+              onPress={handleSimpanAsprak}
+              disabled={menyimpan}
+            >
+              {menyimpan ? (
+                <ActivityIndicator color={WARNA.surface} />
+              ) : (
+                <Text style={styles.primaryButtonText}>Simpan Asisten</Text>
+              )}
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.cancelButton,
+                pressed && globalStyles.buttonPressed,
+              ]}
+              onPress={() => setModalTambahAsprak(false)}
+              disabled={menyimpan}
+            >
+              <Text style={styles.cancelButtonText}>Batal</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       {/* MODAL PINDAH KELAS */}
       <Modal
         visible={modalPindah}
@@ -944,7 +1071,7 @@ export default function DetailKelasScreen({
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -993,14 +1120,13 @@ const styles = StyleSheet.create({
     marginRight: 14,
   },
   jadwalButton: {
-    backgroundColor: "#6B3F35",
+    backgroundColor: WARNA.highlight,
     padding: 13,
     borderRadius: 10,
     alignItems: "center",
-    marginVertical: 12,
   },
   jadwalButtonText: {
-    color: "#FFFFFF",
+    color: WARNA.text,
     fontWeight: "700",
     fontSize: 14,
   },
@@ -1035,59 +1161,64 @@ const styles = StyleSheet.create({
   content: {
     padding: 24,
     paddingBottom: 45,
-    gap: 16,
+    gap: 12,
   },
 
   summaryCard: {
-    backgroundColor: WARNA.surface,
+    backgroundColor: WARNA.text,
     padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: WARNA.border,
+    borderRadius: 18,
   },
 
   summaryTitle: {
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: "800",
-    color: WARNA.text,
-    marginTop: 5,
+    color: WARNA.surface,
   },
 
   summaryDescription: {
     fontSize: 12,
-    lineHeight: 19,
-    color: WARNA.textMuted,
-    marginTop: 6,
+    color: WARNA.textLight,
+    marginTop: 4,
+    lineHeight: 18,
   },
 
   summaryRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 20,
-    gap: 22,
+    justifyContent: "space-around",
+    marginTop: 22,
+    paddingTop: 17,
+    borderTopWidth: 1,
+    borderTopColor: WARNA.bar,
   },
 
-  statBox: {
+  summaryItem: {
+    alignItems: "center",
     flex: 1,
+    minWidth: 0,
   },
 
-  statDivider: {
+  summaryDivider: {
     width: 1,
-    height: 42,
-    backgroundColor: WARNA.border,
-  },
-
-  summaryNumber: {
-    fontSize: 25,
-    fontWeight: "800",
-    color: WARNA.primary,
+    height: 34,
+    backgroundColor: WARNA.bar,
   },
 
   summaryLabel: {
-    fontSize: 11,
-    color: WARNA.textMuted,
+    fontSize: 9,
+    color: WARNA.textLight,
     marginTop: 4,
     fontWeight: "600",
+    textAlign: "center",
+  },
+
+  summaryValue: {
+    color: WARNA.surface,
+    fontSize: 15,
+    fontWeight: "800",
+    marginTop: 6,
+    marginBottom: 4,
   },
 
   tabContainer: {

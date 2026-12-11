@@ -14,16 +14,17 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { HeaderBeranda } from "@/components/beranda/HeaderBeranda";
+import FilterChips from "@/components/ui/FilterChips";
 import { colors } from "../../constants/theme";
 import { useAuth } from "../../hooks/useAuth";
-import { HeaderBeranda } from "@/components/beranda/HeaderBeranda";
-import FilterChips from '@/components/ui/FilterChips';
 import {
   firestoreRefs,
   listenCollection,
 } from "../../services/firebase/firestore";
 
 import {
+  EmptySesiCard,
   SesiCard,
   type DataSesi,
   type FilterSesi,
@@ -34,7 +35,6 @@ import {
   type JadwalSiap,
   type SesiAsisten,
 } from "./AsistenWorkflowStore";
-
 
 type Sesi = SesiAsisten;
 
@@ -75,14 +75,12 @@ const WARNA = {
 };
 
 const TEKS_KOSONG: Record<FilterSesi, string> = {
-  belum_dibuka:
-    "Belum ada jadwal sesi yang perlu dibuka.",
-  ditutup:
-    "Belum ada sesi yang ditutup.",
+  belum_dibuka: "Belum ada jadwal sesi yang perlu dibuka.",
+  ditutup: "Belum ada sesi yang ditutup.",
 };
 const OPSI_FILTER_SESI = [
-  { id: 'belum_dibuka', label: 'Belum dibuka' },
-  { id: 'ditutup', label: 'Ditutup' },
+  { id: "belum_dibuka", label: "Belum dibuka" },
+  { id: "ditutup", label: "Ditutup" },
 ] as const;
 
 // --------------------------------------------------
@@ -146,28 +144,17 @@ function Field({
 // COMPONENT: KARTU KEHADIRAN
 // --------------------------------------------------
 
-function Kehadiran({
-  hadir,
-  total,
-}: {
-  hadir: number;
-  total: number;
-}) {
-  const persentase =
-    total > 0 ? Math.round((hadir / total) * 100) : 0;
+function Kehadiran({ hadir, total }: { hadir: number; total: number }) {
+  const persentase = total > 0 ? Math.round((hadir / total) * 100) : 0;
 
   return (
     <View style={styles.attendanceSection}>
       <View style={styles.attendanceHeading}>
-        <Text style={styles.attendanceLabel}>
-          Kehadiran
-        </Text>
+        <Text style={styles.attendanceLabel}>Kehadiran</Text>
 
         <Text style={styles.attendanceCount}>
           {hadir}
-          <Text style={styles.attendanceTotal}>
-            {" "}/ {total} hadir
-          </Text>
+          <Text style={styles.attendanceTotal}> / {total} hadir</Text>
         </Text>
       </View>
 
@@ -198,13 +185,8 @@ function Kehadiran({
 // --------------------------------------------------
 
 export default function AsistenJadwalBerandaScreen() {
-  const {
-    sesi,
-    jadwalSiap,
-    bukaSesiDariJadwal,
-    loading,
-    error,
-  } = useAsistenWorkflowStore();
+  const { sesi, jadwalSiap, bukaSesiDariJadwal, loading, error } =
+    useAsistenWorkflowStore();
   const { profile } = useAuth();
   const [statusNotifikasi, setStatusNotifikasi] = useState({
     uid: "",
@@ -223,28 +205,26 @@ export default function AsistenJadwalBerandaScreen() {
       firestoreRefs.notifikasi(profile.uid),
       (notifikasi) => {
         setStatusNotifikasi({
-        uid: profile.uid,
-        jumlah: notifikasi.filter((item) => !item.dibaca).length,
-        galat: "",
+          uid: profile.uid,
+          jumlah: notifikasi.filter((item) => !item.dibaca).length,
+          galat: "",
         });
       },
       (listenerError) => {
         setStatusNotifikasi({
-        uid: profile.uid,
-        jumlah: 0,
-        galat: `Badge notifikasi gagal dimuat (${listenerError.message}).`,
+          uid: profile.uid,
+          jumlah: 0,
+          galat: `Badge notifikasi gagal dimuat (${listenerError.message}).`,
         });
       },
     );
   }, [profile?.uid]);
 
   // FILTER
-  const [filter, setFilter] =
-    useState<FilterSesi>("belum_dibuka");
+  const [filter, setFilter] = useState<FilterSesi>("belum_dibuka");
 
   // MODAL BUKA SESI
-  const [target, setTarget] =
-    useState<JadwalSiap | null>(null);
+  const [target, setTarget] = useState<JadwalSiap | null>(null);
 
   const [kode, setKode] = useState("");
   const [catatan, setCatatan] = useState("");
@@ -269,9 +249,7 @@ export default function AsistenJadwalBerandaScreen() {
     // Menghindari jadwal yang sudah memiliki sesi agar tidak
     // muncul dua kali pada daftar belum dibuka.
 
-    const idJadwalSiap = new Set(
-      jadwalSiap.map((item) => item.id),
-    );
+    const idJadwalSiap = new Set(jadwalSiap.map((item) => item.id));
 
     // Sesi lama yang tidak memiliki jadwal aktif tetap
     // ditampilkan sebagai sesi belum dibuka.
@@ -280,10 +258,7 @@ export default function AsistenJadwalBerandaScreen() {
       .filter(
         (item) =>
           item.status === "belum_dibuka" &&
-          !(
-            item.jadwalId &&
-            idJadwalSiap.has(item.jadwalId)
-          ),
+          !(item.jadwalId && idJadwalSiap.has(item.jadwalId)),
       )
       .sort(
         (a, b) =>
@@ -326,9 +301,7 @@ export default function AsistenJadwalBerandaScreen() {
         }),
       );
 
-    return filter === "belum_dibuka"
-      ? belumDibuka
-      : ditutup;
+    return filter === "belum_dibuka" ? belumDibuka : ditutup;
   }, [filter, jadwalSiap, sesi]);
 
   // --------------------------------------------------
@@ -351,9 +324,7 @@ export default function AsistenJadwalBerandaScreen() {
     if (!target || sibuk) return;
 
     if (!/^\d{4}$/.test(kode)) {
-      setGalatForm(
-        "Kode presensi harus tepat 4 digit.",
-      );
+      setGalatForm("Kode presensi harus tepat 4 digit.");
       return;
     }
 
@@ -361,11 +332,7 @@ export default function AsistenJadwalBerandaScreen() {
       setSibuk(true);
       setGalatForm("");
 
-      const hasil = await bukaSesiDariJadwal(
-        target.id,
-        kode,
-        catatan,
-      );
+      const hasil = await bukaSesiDariJadwal(target.id, kode, catatan);
 
       if (!hasil.success) {
         setGalatForm(hasil.message);
@@ -376,9 +343,7 @@ export default function AsistenJadwalBerandaScreen() {
       setPesan(hasil.message);
     } catch (reason) {
       setGalatForm(
-        reason instanceof Error
-          ? reason.message
-          : "Gagal membuka sesi.",
+        reason instanceof Error ? reason.message : "Gagal membuka sesi.",
       );
     } finally {
       setSibuk(false);
@@ -399,10 +364,7 @@ export default function AsistenJadwalBerandaScreen() {
         return (
           <SesiCard
             variant="asprak"
-            sesi={toDataSesi(
-              item.jadwal,
-              "belum_dibuka",
-            )}
+            sesi={toDataSesi(item.jadwal, "belum_dibuka")}
             namaPraktikum={item.jadwal.praktikum}
             footer={
               <Pressable
@@ -414,9 +376,7 @@ export default function AsistenJadwalBerandaScreen() {
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.openButtonText}>
-                  Buka sesi
-                </Text>
+                <Text style={styles.openButtonText}>Buka sesi</Text>
               </Pressable>
             }
           />
@@ -464,18 +424,11 @@ export default function AsistenJadwalBerandaScreen() {
             }
             footer={
               <>
-                <Kehadiran
-                  hadir={item.sesi.hadir}
-                  total={item.sesi.total}
-                />
+                <Kehadiran hadir={item.sesi.hadir} total={item.sesi.total} />
 
                 <View style={styles.cardFooter}>
-                  <Text style={styles.detailLink}>
-                    Lihat rekap sesi
-                  </Text>
-                  <Text style={styles.detailArrow}>
-                    ›
-                  </Text>
+                  <Text style={styles.detailLink}>Lihat rekap sesi</Text>
+                  <Text style={styles.detailArrow}>›</Text>
                 </View>
               </>
             }
@@ -491,7 +444,7 @@ export default function AsistenJadwalBerandaScreen() {
   const header = (
     <View>
       <HeaderBeranda
-        nama={profile?.nama ?? 'Asisten'}
+        nama={profile?.nama ?? "Asisten"}
         role="asprak"
         jumlahBelumDibaca={jumlahBelumDibaca}
         onPressNotifikasi={() => router.push("/asisten/notifikasi")}
@@ -506,15 +459,14 @@ export default function AsistenJadwalBerandaScreen() {
       ) : null}
 
       {pesan ? (
-        <Text
-          accessibilityRole="alert"
-          style={styles.notice}
-        >
+        <Text accessibilityRole="alert" style={styles.notice}>
           {pesan}
         </Text>
       ) : null}
 
       {/* SESI AKTIF */}
+
+      <Text style={styles.listTitle}>Sesi Aktif</Text>
 
       <View style={styles.activeSessions}>
         {sesiDibuka.map((item) => (
@@ -539,28 +491,12 @@ export default function AsistenJadwalBerandaScreen() {
       {/* KETIKA TIDAK ADA SESI AKTIF */}
 
       {!loading && !error && sesiDibuka.length === 0 ? (
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryEyebrow}>
-            SESI DIBUKA SAAT INI
-          </Text>
-
-          <Text style={styles.summaryEmpty}>
-            Belum ada sesi yang dibuka.
-          </Text>
-        </View>
+        <EmptySesiCard pesan="Belum ada sesi yang dibuka saat ini." />
       ) : null}
 
       {/* HEADING DAFTAR SESI */}
 
-      <View style={styles.listHeading}>
-        <Text style={styles.listTitle}>
-          Daftar sesi
-        </Text>
-
-        <Text style={styles.listSubtitle}>
-          Pilih sesi untuk melihat informasi lengkap.
-        </Text>
-      </View>
+      <Text style={styles.listTitle}>Daftar sesi</Text>
 
       {/* FILTER PM1 */}
 
@@ -579,10 +515,7 @@ export default function AsistenJadwalBerandaScreen() {
   // --------------------------------------------------
 
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={styles.safeArea}
-    >
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <FlatList
         data={loading || error ? [] : baris}
         keyExtractor={(item) => item.key}
@@ -592,34 +525,19 @@ export default function AsistenJadwalBerandaScreen() {
         ListEmptyComponent={
           loading ? (
             <View style={styles.emptyState}>
-              <ActivityIndicator
-                color={WARNA.primary}
-              />
+              <ActivityIndicator color={WARNA.primary} />
 
-              <Text style={styles.emptyDescription}>
-                Memuat jadwal sesi...
-              </Text>
+              <Text style={styles.emptyDescription}>Memuat jadwal sesi...</Text>
             </View>
           ) : error ? (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyTitle}>
-                Gagal memuat jadwal
-              </Text>
+              <Text style={styles.emptyTitle}>Gagal memuat jadwal</Text>
 
-              <Text style={styles.emptyDescription}>
-                {error}
-              </Text>
+              <Text style={styles.emptyDescription}>{error}</Text>
             </View>
           ) : (
-            <View
-              style={[
-                styles.emptyState,
-                styles.emptyStateCompact,
-              ]}
-            >
-              <Text style={styles.emptyDescription}>
-                {TEKS_KOSONG[filter]}
-              </Text>
+            <View style={[styles.emptyState, styles.emptyStateCompact]}>
+              <Text style={styles.emptyDescription}>{TEKS_KOSONG[filter]}</Text>
             </View>
           )
         }
@@ -640,9 +558,7 @@ export default function AsistenJadwalBerandaScreen() {
         }}
       >
         <KeyboardAvoidingView
-          behavior={
-            Platform.OS === "ios" ? "padding" : undefined
-          }
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.modalBackdrop}
         >
           <Pressable
@@ -656,9 +572,7 @@ export default function AsistenJadwalBerandaScreen() {
           <View style={styles.formCard}>
             <View style={styles.modalHeading}>
               <View style={styles.modalHeadingText}>
-                <Text style={styles.cardEyebrow}>
-                  BUKA SESI
-                </Text>
+                <Text style={styles.cardEyebrow}>BUKA SESI</Text>
 
                 <Text style={styles.modalTitle}>
                   {target
@@ -679,9 +593,7 @@ export default function AsistenJadwalBerandaScreen() {
                 disabled={sibuk}
                 onPress={() => setTarget(null)}
               >
-                <Text style={styles.modalClose}>
-                  ×
-                </Text>
+                <Text style={styles.modalClose}>×</Text>
               </Pressable>
             </View>
 
@@ -691,9 +603,7 @@ export default function AsistenJadwalBerandaScreen() {
               label="Kode presensi (4 digit)"
               value={kode}
               onChangeText={(value) => {
-                setKode(
-                  value.replace(/\D/g, "").slice(0, 4),
-                );
+                setKode(value.replace(/\D/g, "").slice(0, 4));
 
                 if (galatForm) setGalatForm("");
               }}
@@ -713,10 +623,7 @@ export default function AsistenJadwalBerandaScreen() {
             {/* ERROR */}
 
             {galatForm ? (
-              <Text
-                accessibilityRole="alert"
-                style={styles.formError}
-              >
+              <Text accessibilityRole="alert" style={styles.formError}>
                 {galatForm}
               </Text>
             ) : null}
@@ -734,9 +641,7 @@ export default function AsistenJadwalBerandaScreen() {
                   sibuk && styles.disabledButton,
                 ]}
               >
-                <Text style={styles.cancelText}>
-                  Batal
-                </Text>
+                <Text style={styles.cancelText}>Batal</Text>
               </Pressable>
 
               <Pressable
@@ -794,9 +699,9 @@ const styles = StyleSheet.create({
 
   cardEyebrow: {
     fontSize: 11,
-    fontWeight: '600',
-    color: '#888888',
-    textTransform: 'uppercase',
+    fontWeight: "600",
+    color: "#888888",
+    textTransform: "uppercase",
     marginBottom: 4,
   },
   // BRAND SIP!
@@ -881,35 +786,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  // EMPTY ACTIVE SESSION
-
-  summaryCard: {
-    padding: 17,
-    borderRadius: 20,
-    backgroundColor: WARNA.text,
-    marginBottom: 26,
-  },
-
-  summaryEyebrow: {
-    color: "rgba(254, 255, 224, 0.78)",
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1,
-    marginBottom: 12,
-  },
-
-  summaryEmpty: {
-    color: "rgba(254, 255, 224, 0.78)",
-    fontSize: 13,
-    lineHeight: 19,
-  },
-
   // LIST HEADING
-
-  listHeading: {
-    marginTop: 8,
-    marginBottom: 14,
-  },
 
   listTitle: {
     color: WARNA.text,
@@ -917,13 +794,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontWeight: "800",
     letterSpacing: -0.2,
-  },
-
-  listSubtitle: {
-    color: WARNA.textMuted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 3,
+    paddingVertical: 8,
   },
 
   filterContainer: {

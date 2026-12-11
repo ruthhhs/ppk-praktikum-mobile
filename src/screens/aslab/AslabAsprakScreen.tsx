@@ -19,7 +19,7 @@ import {
 } from '@/services/aslab/asprakService';
 import type { WithId } from '@/services/firebase/firestore';
 import { globalStyles, WARNA as BASE_WARNA } from '@/styles/global';
-import { palette } from '@/constants/theme';
+import { colors, palette } from '@/constants/theme';
 
 const WARNA = {
   ...BASE_WARNA,
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   asprakClass: {
     fontSize: 11,
     fontWeight: '600',
-    color: palette.green[70],
+    color: colors.primary,
   },
   arrow: {
     fontSize: 28,

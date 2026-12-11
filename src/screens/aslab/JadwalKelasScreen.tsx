@@ -1,4 +1,3 @@
-
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -14,27 +13,22 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
-  globalStyles,
-  WARNA as BASE_WARNA,
-} from "../../styles/global";
-import {
   JadwalDateTimeField,
   JadwalDateTimePicker,
   tanggalKerjaTerdekatJakarta,
 } from "../../components/jadwal/JadwalDateTimePicker";
+import HeaderPages from "../../components/ui/HeaderPages";
+import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 
 import type { JadwalDoc } from "../../data/firestoreType";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
-import {
-  firestoreRefs,
-  readDocument,
-} from "../../services/firebase/firestore";
+import { firestoreRefs, readDocument } from "../../services/firebase/firestore";
 
 import {
   generateJadwalOtomatis,
+  nonaktifkanJadwal,
   pantauJadwalKelas,
   ubahJadwal,
-  nonaktifkanJadwal,
 } from "../../services/aslab/jadwalService";
 
 // --------------------------------------------------
@@ -53,9 +47,11 @@ const WARNA = {
 type Props = {
   kelasId: string;
   kelasNama: string;
+  praktikumId: string;
+  praktikumNama: string;
 };
 
-type FilterStatus = "semua" | "aktif" | "nonaktif";
+type FilterStatus = "aktif" | "nonaktif";
 
 type JadwalData = JadwalDoc & {
   id: string;
@@ -81,7 +77,6 @@ type PendingAction = {
 };
 
 const FILTERS: { id: FilterStatus; label: string }[] = [
-  { id: "semua", label: "Semua" },
   { id: "aktif", label: "Aktif" },
   { id: "nonaktif", label: "Nonaktif" },
 ];
@@ -174,9 +169,7 @@ function Tombol({
         pressed && !disabled && globalStyles.buttonPressed,
       ]}
     >
-      <Text style={[globalStyles.buttonText, textStyle]}>
-        {label}
-      </Text>
+      <Text style={[globalStyles.buttonText, textStyle]}>{label}</Text>
     </Pressable>
   );
 }
@@ -214,9 +207,7 @@ function Field({
         style={styles.input}
       />
 
-      {helper ? (
-        <Text style={styles.helper}>{helper}</Text>
-      ) : null}
+      {helper ? <Text style={styles.helper}>{helper}</Text> : null}
     </View>
   );
 }
@@ -228,14 +219,19 @@ function Field({
 function FilterChips({
   selected,
   onSelect,
+  activeCount,
+  inactiveCount,
 }: {
   selected: FilterStatus;
   onSelect: (value: FilterStatus) => void;
+  activeCount: number;
+  inactiveCount: number;
 }) {
   return (
     <View style={styles.filterContainer}>
       {FILTERS.map((filter) => {
         const aktif = selected === filter.id;
+        const jumlah = filter.id === "aktif" ? activeCount : inactiveCount;
 
         return (
           <Pressable
@@ -249,13 +245,8 @@ function FilterChips({
               pressed && globalStyles.buttonPressed,
             ]}
           >
-            <Text
-              style={[
-                styles.filterText,
-                aktif && styles.filterTextActive,
-              ]}
-            >
-              {filter.label}
+            <Text style={[styles.filterText, aktif && styles.filterTextActive]}>
+              {filter.label} ({jumlah})
             </Text>
           </Pressable>
         );
@@ -268,17 +259,10 @@ function FilterChips({
 // COMPONENT: STATUS BADGE
 // --------------------------------------------------
 
-function StatusBadge({
-  aktif,
-}: {
-  aktif: boolean;
-}) {
+function StatusBadge({ aktif }: { aktif: boolean }) {
   return (
     <View
-      style={[
-        styles.badge,
-        aktif ? styles.badgeActive : styles.badgeInactive,
-      ]}
+      style={[styles.badge, aktif ? styles.badgeActive : styles.badgeInactive]}
     >
       <Text
         style={[
@@ -309,13 +293,9 @@ function JadwalCard({
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <View style={styles.cardCopy}>
-          <Text style={styles.cardTitle}>
-            Pertemuan {item.pertemuanKe}
-          </Text>
+          <Text style={styles.cardTitle}>Pertemuan {item.pertemuanKe}</Text>
 
-          <Text style={styles.cardDetail}>
-            {item.tanggal}
-          </Text>
+          <Text style={styles.cardDetail}>{item.tanggal}</Text>
         </View>
 
         <StatusBadge aktif={item.aktif} />
@@ -331,28 +311,18 @@ function JadwalCard({
 
         <View style={styles.infoItem}>
           <Text style={styles.infoLabel}>LOKASI</Text>
-          <Text style={styles.infoValue}>
-            {item.lokasi}
-          </Text>
+          <Text style={styles.infoValue}>{item.lokasi}</Text>
         </View>
       </View>
 
       {item.aktif ? (
         <View style={styles.cardActions}>
           <View style={styles.actionButton}>
-            <Tombol
-              label="Ubah"
-              variant="outline"
-              onPress={onEdit}
-            />
+            <Tombol label="Ubah" variant="outline" onPress={onEdit} />
           </View>
 
           <View style={styles.actionButton}>
-            <Tombol
-              label="Nonaktifkan"
-              variant="danger"
-              onPress={onToggle}
-            />
+            <Tombol label="Nonaktifkan" variant="danger" onPress={onToggle} />
           </View>
         </View>
       ) : null}
@@ -377,9 +347,7 @@ function EmptyState({
 
       <Text style={styles.emptyTitle}>{title}</Text>
 
-      <Text style={styles.emptyDescription}>
-        {description}
-      </Text>
+      <Text style={styles.emptyDescription}>{description}</Text>
     </View>
   );
 }
@@ -391,6 +359,8 @@ function EmptyState({
 export default function JadwalKelasScreen({
   kelasId,
   kelasNama,
+  praktikumId,
+  praktikumNama,
 }: Props) {
   // DATA
   const [jadwal, setJadwal] = useState<JadwalData[]>([]);
@@ -399,7 +369,7 @@ export default function JadwalKelasScreen({
   const [feedback, setFeedback] = useState("");
 
   // FILTER DAN SEARCH
-  const [filter, setFilter] = useState<FilterStatus>("semua");
+  const [filter, setFilter] = useState<FilterStatus>("aktif");
   const [search, setSearch] = useState("");
 
   // MODAL GENERATE
@@ -421,13 +391,13 @@ export default function JadwalKelasScreen({
   // MODAL EDIT
   const [editOpen, setEditOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] =
-    useState<EditDraft>(EMPTY_EDIT);
+  const [editDraft, setEditDraft] = useState<EditDraft>(EMPTY_EDIT);
   const [editError, setEditError] = useState("");
 
   // MODAL KONFIRMASI
-  const [pendingAction, setPendingAction] =
-    useState<PendingAction | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
+    null,
+  );
   const [confirmError, setConfirmError] = useState("");
 
   // STATUS OPERASI
@@ -487,7 +457,6 @@ export default function JadwalKelasScreen({
           .includes(keyword);
 
       const cocokFilter =
-        filter === "semua" ||
         (filter === "aktif" && item.aktif) ||
         (filter === "nonaktif" && !item.aktif);
 
@@ -496,22 +465,17 @@ export default function JadwalKelasScreen({
   }, [jadwal, search, filter]);
 
   const activeCount = jadwal.filter((item) => item.aktif).length;
+  const inactiveCount = jadwal.filter((item) => !item.aktif).length;
 
   // UPDATE DRAFT
-  function updateGenerateDraft(
-    field: keyof GenerateDraft,
-    value: string,
-  ) {
+  function updateGenerateDraft(field: keyof GenerateDraft, value: string) {
     setGenerateDraft((current) => ({
       ...current,
       [field]: value,
     }));
   }
 
-  function updateEditDraft(
-    field: keyof EditDraft,
-    value: string,
-  ) {
+  function updateEditDraft(field: keyof EditDraft, value: string) {
     setEditDraft((current) => ({
       ...current,
       [field]: value,
@@ -587,17 +551,13 @@ export default function JadwalKelasScreen({
       }
 
       if (jumlah > 250) {
-        throw new Error(
-          "Jumlah pertemuan maksimal 250.",
-        );
+        throw new Error("Jumlah pertemuan maksimal 250.");
       }
 
       let lokasiOtomatis = lokasiKelas.trim();
       if (!lokasiOtomatis) {
         const kelas = await readDocument(firestoreRefs.kelasDoc(kelasId));
-        const lab = LABORATORIUM_TETAP.find(
-          (item) => item.id === kelas?.labId,
-        );
+        const lab = LABORATORIUM_TETAP.find((item) => item.id === kelas?.labId);
         lokasiOtomatis = lab?.nama ?? "Laboratorium";
       }
 
@@ -712,40 +672,21 @@ export default function JadwalKelasScreen({
     }
   }
 
+  function kembaliKeDetailKelas() {
+    router.replace({
+      pathname: "/aslab/detail-kelas",
+      params: { kelasId, kelasNama, praktikumId, praktikumNama },
+    });
+  }
+
   // RENDER
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={styles.safeArea}
-    >
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.page}
         showsVerticalScrollIndicator={false}
       >
-        {/* HEADER */}
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && globalStyles.buttonPressed,
-          ]}
-        >
-          <Text style={styles.backArrow}>‹</Text>
-          <Text style={styles.backText}>Kembali</Text>
-        </Pressable>
-
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>AREA ASLAB</Text>
-
-          <Text style={styles.title}>Kelola Jadwal</Text>
-
-          <Text style={styles.subtitle}>
-            Atur jadwal pertemuan dan sesi praktikum untuk kelas{" "}
-            {kelasNama}.
-          </Text>
-        </View>
+        <HeaderPages title="Kelola Jadwal" onBackPress={kembaliKeDetailKelas} />
 
         {/* ERROR */}
 
@@ -763,50 +704,12 @@ export default function JadwalKelasScreen({
           </View>
         )}
 
-        {/* SUMMARY */}
-
-        <View style={styles.summaryContainer}>
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryCopy}>
-              <Text style={styles.summaryLabel}>
-                JADWAL AKTIF
-              </Text>
-
-              <Text style={styles.summaryDescription}>
-                Pertemuan yang masih berjalan
-              </Text>
-            </View>
-
-            <Text style={styles.summaryNumber}>
-              {activeCount}
-            </Text>
-          </View>
-
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryCopy}>
-              <Text style={styles.summaryLabel}>
-                TOTAL PERTEMUAN
-              </Text>
-
-              <Text style={styles.summaryDescription}>
-                Seluruh jadwal tersimpan
-              </Text>
-            </View>
-
-            <Text style={styles.summaryNumber}>
-              {jadwal.length}
-            </Text>
-          </View>
-        </View>
-
         {/* DAFTAR JADWAL */}
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>
-                Daftar Jadwal
-              </Text>
+              <Text style={styles.sectionTitle}>Daftar Jadwal</Text>
 
               <Text style={styles.helper}>
                 {filteredJadwal.length} data ditemukan
@@ -821,9 +724,7 @@ export default function JadwalKelasScreen({
                 pressed && globalStyles.buttonPressed,
               ]}
             >
-              <Text style={styles.addButtonText}>
-                + Generate
-              </Text>
+              <Text style={styles.addButtonText}>+ Generate</Text>
             </Pressable>
           </View>
 
@@ -843,6 +744,8 @@ export default function JadwalKelasScreen({
           <FilterChips
             selected={filter}
             onSelect={setFilter}
+            activeCount={activeCount}
+            inactiveCount={inactiveCount}
           />
 
           {/* DATA */}
@@ -851,9 +754,7 @@ export default function JadwalKelasScreen({
             <View style={styles.state}>
               <ActivityIndicator color={WARNA.primary} />
 
-              <Text style={styles.helper}>
-                Memuat jadwal kelas...
-              </Text>
+              <Text style={styles.helper}>Memuat jadwal kelas...</Text>
             </View>
           ) : filteredJadwal.length > 0 ? (
             filteredJadwal.map((item) => (
@@ -868,9 +769,11 @@ export default function JadwalKelasScreen({
             <EmptyState
               title="Belum ada jadwal"
               description={
-                search || filter !== "semua"
-                  ? "Tidak ada jadwal yang sesuai dengan pencarian atau filter."
-                  : "Jadwal yang dibuat akan muncul di sini."
+                search
+                  ? "Tidak ada jadwal yang sesuai dengan pencarian."
+                  : filter === "aktif"
+                    ? "Belum ada jadwal aktif."
+                    : "Belum ada jadwal nonaktif."
               }
             />
           )}
@@ -891,13 +794,11 @@ export default function JadwalKelasScreen({
           <View style={styles.modalCard}>
             <Text style={styles.eyebrow}>JADWAL BARU</Text>
 
-            <Text style={styles.modalTitle}>
-              Generate Jadwal Otomatis
-            </Text>
+            <Text style={styles.modalTitle}>Generate Jadwal Otomatis</Text>
 
             <Text style={styles.modalDescription}>
-              Jadwal akan dibuat berurutan pada hari Senin sampai
-              Jumat pukul 07:00–22:00. Sabtu dan Minggu akan dilewati.
+              Jadwal akan dibuat berurutan pada hari Senin sampai Jumat pukul
+              07:00–22:00. Sabtu dan Minggu akan dilewati.
             </Text>
 
             <ScrollView
@@ -963,9 +864,7 @@ export default function JadwalKelasScreen({
 
               {generateError ? (
                 <View accessibilityRole="alert" style={styles.errorBanner}>
-                  <Text style={styles.errorText}>
-                    {generateError}
-                  </Text>
+                  <Text style={styles.errorText}>{generateError}</Text>
                 </View>
               ) : null}
 
@@ -1006,9 +905,7 @@ export default function JadwalKelasScreen({
           <View style={styles.modalCard}>
             <Text style={styles.eyebrow}>UBAH DATA</Text>
 
-            <Text style={styles.modalTitle}>
-              Edit Jadwal
-            </Text>
+            <Text style={styles.modalTitle}>Edit Jadwal</Text>
 
             <ScrollView
               contentContainerStyle={styles.form}
@@ -1064,17 +961,13 @@ export default function JadwalKelasScreen({
               <Field
                 label="Lokasi"
                 value={editDraft.lokasi}
-                onChangeText={(value) =>
-                  updateEditDraft("lokasi", value)
-                }
+                onChangeText={(value) => updateEditDraft("lokasi", value)}
                 placeholder="Lab Komputer 1"
               />
 
               {editError ? (
                 <View accessibilityRole="alert" style={styles.errorBanner}>
-                  <Text style={styles.errorText}>
-                    {editError}
-                  </Text>
+                  <Text style={styles.errorText}>{editError}</Text>
                 </View>
               ) : null}
 
@@ -1117,21 +1010,16 @@ export default function JadwalKelasScreen({
           <View style={styles.confirmCard}>
             <Text style={styles.eyebrow}>KONFIRMASI</Text>
 
-            <Text style={styles.modalTitle}>
-              Nonaktifkan Jadwal?
-            </Text>
+            <Text style={styles.modalTitle}>Nonaktifkan Jadwal?</Text>
 
             <Text style={styles.confirmText}>
-              Pertemuan ke-{pendingAction?.pertemuanKe} akan
-              dinonaktifkan. Data jadwal dan riwayat sesi tetap
-              tersimpan.
+              Pertemuan ke-{pendingAction?.pertemuanKe} akan dinonaktifkan. Data
+              jadwal dan riwayat sesi tetap tersimpan.
             </Text>
 
             {confirmError ? (
               <View accessibilityRole="alert" style={styles.errorBanner}>
-                <Text style={styles.errorText}>
-                  {confirmError}
-                </Text>
+                <Text style={styles.errorText}>{confirmError}</Text>
               </View>
             ) : null}
 
@@ -1157,7 +1045,6 @@ export default function JadwalKelasScreen({
           </View>
         </View>
       </Modal>
-
     </SafeAreaView>
   );
 }
@@ -1176,27 +1063,6 @@ const styles = StyleSheet.create({
     padding: 24,
     paddingBottom: 40,
     gap: 18,
-  },
-
-  // HEADER
-
-  backButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-  },
-
-  backArrow: {
-    color: WARNA.primary,
-    fontSize: 28,
-    lineHeight: 30,
-  },
-
-  backText: {
-    color: WARNA.text,
-    fontSize: 13,
-    fontWeight: "700",
   },
 
   heading: {
@@ -1250,50 +1116,6 @@ const styles = StyleSheet.create({
     color: WARNA.textMuted,
     fontSize: 11,
     lineHeight: 17,
-  },
-
-  // SUMMARY
-
-  summaryContainer: {
-    flexDirection: "row",
-    gap: 10,
-  },
-
-  summaryCard: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 15,
-    borderRadius: 16,
-    backgroundColor: WARNA.surface,
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    gap: 5,
-  },
-
-  summaryCopy: {
-    flex: 1,
-    gap: 5,
-  },
-
-  summaryLabel: {
-    color: WARNA.textMuted,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-  },
-
-  summaryDescription: {
-    color: WARNA.textMuted,
-    fontSize: 10,
-    lineHeight: 15,
-  },
-
-  summaryNumber: {
-    color: WARNA.primary,
-    fontSize: 27,
-    fontWeight: "800",
   },
 
   // ADD BUTTON
@@ -1601,5 +1423,4 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 8,
   },
-
 });

@@ -1,53 +1,53 @@
-import {
-  addDoc,
-  arrayUnion,
-  collection,
-  collectionGroup,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from "@react-native-firebase/firestore";
 import type {
-  CollectionReference,
-  DocumentData,
-  DocumentReference,
-  FirestoreError,
-  Query,
-  Unsubscribe,
-  UpdateData,
-  WithFieldValue,
-} from "@react-native-firebase/firestore";
+    JadwalDoc,
+    KelasDoc,
+    KodePresensiDoc,
+    KunciSesiAsprakDoc,
+    KunciSesiLaboratoriumDoc,
+    PembayaranDoc,
+    PengajuanIzinDoc,
+    PesertaDoc,
+    PraktikumDoc,
+    PresensiDoc,
+    SesiDoc,
+    TagihanDoc,
+} from "@/data/firestoreType";
 import type { LaboratoriumDoc } from "@/data/lokasi";
+import { LABORATORIUM_TETAP } from "@/data/lokasi";
 import type {
-  NotifikasiDoc,
-  PerangkatDoc,
-  PlatformPerangkat,
+    NotifikasiDoc,
+    PerangkatDoc,
+    PlatformPerangkat,
 } from "@/data/notifikasi";
-import type {
-  JadwalDoc,
-  KelasDoc,
-  KodePresensiDoc,
-  PembayaranDoc,
-  PengajuanIzinDoc,
-  PesertaDoc,
-  PraktikumDoc,
-  PresensiDoc,
-  SesiDoc,
-  TagihanDoc,
-  KunciSesiAsprakDoc,
-  KunciSesiLaboratoriumDoc,
-} from '@/data/firestoreType';
 import type { UserProfile } from "@/data/types";
+import type {
+    CollectionReference,
+    DocumentData,
+    DocumentReference,
+    FirestoreError,
+    Query,
+    Unsubscribe,
+    UpdateData,
+    WithFieldValue,
+} from "@react-native-firebase/firestore";
+import {
+    addDoc,
+    arrayUnion,
+    collection,
+    collectionGroup,
+    deleteDoc,
+    doc,
+    getDoc,
+    getDocs,
+    onSnapshot,
+    query,
+    serverTimestamp,
+    setDoc,
+    updateDoc,
+    where,
+    writeBatch,
+} from "@react-native-firebase/firestore";
 import { rnDb } from "./index";
-import { LABORATORIUM_TETAP } from '@/data/lokasi';
 
 export { serverTimestamp } from "@react-native-firebase/firestore";
 
@@ -86,8 +86,7 @@ export const firestoreRefs = {
     documentReference<PraktikumDoc>("praktikum", praktikumId),
 
   kelas: () => collectionReference<KelasDoc>("kelas"),
-  kelasDoc: (kelasId: string) =>
-    documentReference<KelasDoc>("kelas", kelasId),
+  kelasDoc: (kelasId: string) => documentReference<KelasDoc>("kelas", kelasId),
 
   peserta: (kelasId: string) =>
     collectionReference<PesertaDoc>("kelas", kelasId, "peserta"),
@@ -99,17 +98,13 @@ export const firestoreRefs = {
     documentReference<JadwalDoc>("jadwal", jadwalId),
 
   sesi: () => collectionReference<SesiDoc>("sesi"),
-  sesiDoc: (sesiId: string) =>
-    documentReference<SesiDoc>("sesi", sesiId),
+  sesiDoc: (sesiId: string) => documentReference<SesiDoc>("sesi", sesiId),
 
   kodePresensi: (sesiId: string) =>
     documentReference<KodePresensiDoc>("kodePresensi", sesiId),
 
   kunciSesiAsprak: (asprakUid: string) =>
-    documentReference<KunciSesiAsprakDoc>(
-      "kunciSesiAsprak",
-      asprakUid,
-    ),
+    documentReference<KunciSesiAsprakDoc>("kunciSesiAsprak", asprakUid),
 
   kunciSesiLaboratorium: (laboratoriumId: string) =>
     documentReference<KunciSesiLaboratoriumDoc>(
@@ -125,12 +120,7 @@ export const firestoreRefs = {
   pengajuanIzin: (sesiId: string) =>
     collectionReference<PengajuanIzinDoc>("sesi", sesiId, "pengajuanIzin"),
   pengajuanIzinDoc: (sesiId: string, uid: string) =>
-    documentReference<PengajuanIzinDoc>(
-      "sesi",
-      sesiId,
-      "pengajuanIzin",
-      uid,
-    ),
+    documentReference<PengajuanIzinDoc>("sesi", sesiId, "pengajuanIzin", uid),
 
   laboratorium: () => collectionReference<LaboratoriumDoc>("laboratorium"),
   laboratoriumDoc: (laboratoriumId: string) =>
@@ -139,31 +129,20 @@ export const firestoreRefs = {
   perangkat: (uid: string) =>
     collectionReference<PerangkatDoc>("users", uid, "perangkat"),
   perangkatDoc: (uid: string, tokenFcm: string) =>
-    documentReference<PerangkatDoc>(
-      "users",
-      uid,
-      "perangkat",
-      tokenFcm,
-    ),
+    documentReference<PerangkatDoc>("users", uid, "perangkat", tokenFcm),
 
   notifikasi: (uid: string) =>
     collectionReference<NotifikasiDoc>("users", uid, "notifikasi"),
   notifikasiDoc: (uid: string, notifikasiId: string) =>
-    documentReference<NotifikasiDoc>(
-      "users",
-      uid,
-      "notifikasi",
-      notifikasiId,
-    ),
+    documentReference<NotifikasiDoc>("users", uid, "notifikasi", notifikasiId),
 
-  tagihan: () => collectionReference<TagihanDoc>('tagihan'),
+  tagihan: () => collectionReference<TagihanDoc>("tagihan"),
   tagihanDoc: (tagihanId: string) =>
-    documentReference<TagihanDoc>('tagihan', tagihanId),
+    documentReference<TagihanDoc>("tagihan", tagihanId),
 
-  pembayaran: () => collectionReference<PembayaranDoc>('pembayaran'),
+  pembayaran: () => collectionReference<PembayaranDoc>("pembayaran"),
   pembayaranDoc: (orderId: string) =>
-    documentReference<PembayaranDoc>('pembayaran', orderId),
-
+    documentReference<PembayaranDoc>("pembayaran", orderId),
 };
 
 export function listenDocument<T extends DocumentData>(
@@ -294,7 +273,11 @@ export async function tambahPeserta(
   const batch = writeBatch(rnDb);
 
   if (pesertaSaatIni.exists()) {
-    batch.update(pesertaRef, { aktif: true });
+    batch.update(pesertaRef, {
+      aktif: true,
+      ...(nama ? { nama } : {}),
+      ...(nim ? { nim } : {}),
+    });
   } else {
     batch.set(pesertaRef, {
       uid,
@@ -328,7 +311,11 @@ export async function pindahkanPeserta(
     aktif: false,
   });
   if (pesertaTujuan.exists()) {
-    batch.update(pesertaTujuanRef, { aktif: true });
+    batch.update(pesertaTujuanRef, {
+      aktif: true,
+      ...(nama ? { nama } : {}),
+      ...(nim ? { nim } : {}),
+    });
   } else {
     batch.set(pesertaTujuanRef, {
       uid,
@@ -447,10 +434,7 @@ export async function simpanPerangkat(
   await setDocument(firestoreRefs.perangkatDoc(uid, tokenFcm), perangkat);
 }
 
-export function hapusPerangkat(
-  uid: string,
-  tokenFcm: string,
-): Promise<void> {
+export function hapusPerangkat(uid: string, tokenFcm: string): Promise<void> {
   return removeDocument(firestoreRefs.perangkatDoc(uid, tokenFcm));
 }
 
@@ -466,10 +450,9 @@ export function tandaiNotifikasiDibaca(
   uid: string,
   notifikasiId: string,
 ): Promise<void> {
-  return updateDocument(
-    firestoreRefs.notifikasiDoc(uid, notifikasiId),
-    { dibaca: true },
-  );
+  return updateDocument(firestoreRefs.notifikasiDoc(uid, notifikasiId), {
+    dibaca: true,
+  });
 }
 
 /**

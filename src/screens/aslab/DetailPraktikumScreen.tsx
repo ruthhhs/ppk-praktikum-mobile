@@ -12,6 +12,9 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import FilterChips from "../../components/ui/FilterChips";
+import HeaderDaftar from "../../components/ui/HeaderDaftar";
 import HeaderPages from "../../components/ui/HeaderPages";
 
 import type { KelasDoc, WithId } from "../../data/firestoreType";
@@ -27,13 +30,22 @@ import {
   ubahKelas,
   ubahStatusKelas,
 } from "../../services/aslab/kelasService";
-import { pantauLaboratorium } from "../../services/firebase/firestore";
+import {
+  firestoreRefs,
+  pantauLaboratorium,
+  serverTimestamp,
+  updateDocument,
+} from "../../services/firebase/firestore";
 
 import { WARNA as BASE_WARNA, globalStyles } from "../../styles/global";
 
 type Props = {
   praktikumId: string;
   praktikumNama: string;
+  praktikumDeskripsi?: string;
+  praktikumAktif?: boolean;
+  graceMenit?: number;
+  dendaNominal?: number;
 };
 
 type FilterStatus = "semua" | "aktif" | "nonaktif";
@@ -51,7 +63,35 @@ const WARNA = {
 export default function DetailPraktikumScreen({
   praktikumId,
   praktikumNama,
+  praktikumDeskripsi,
+  praktikumAktif: praktikumAktifAwal = true,
+  graceMenit = 0,
+  dendaNominal = 0,
 }: Props) {
+  const [namaPraktikum, setNamaPraktikum] = useState(praktikumNama);
+  const [deskripsiPraktikum, setDeskripsiPraktikum] = useState(
+    praktikumDeskripsi || "",
+  );
+  const [praktikumAktif, setPraktikumAktif] = useState(praktikumAktifAwal);
+  const [graceMenitPraktikum, setGraceMenitPraktikum] = useState(graceMenit);
+  const [dendaPraktikum, setDendaPraktikum] = useState(dendaNominal);
+  const [modalUbahPraktikumVisible, setModalUbahPraktikumVisible] =
+    useState(false);
+  const [sedangMenyimpanPraktikum, setSedangMenyimpanPraktikum] =
+    useState(false);
+  const [errorUbahPraktikum, setErrorUbahPraktikum] = useState("");
+  const [namaPraktikumDraft, setNamaPraktikumDraft] = useState(praktikumNama);
+  const [deskripsiPraktikumDraft, setDeskripsiPraktikumDraft] = useState(
+    praktikumDeskripsi || "",
+  );
+  const [graceMenitDraft, setGraceMenitDraft] = useState(String(graceMenit));
+  const [dendaDraft, setDendaDraft] = useState(String(dendaNominal));
+  const [statusMenunggu, setStatusMenunggu] = useState<
+    "aktifkan" | "nonaktifkan" | null
+  >(null);
+  const [sedangMemprosesStatus, setSedangMemprosesStatus] = useState(false);
+  const [errorStatusPraktikum, setErrorStatusPraktikum] = useState("");
+
   // =========================
   // STATE DATA
   // =========================
@@ -356,12 +396,116 @@ export default function DetailPraktikumScreen({
     return asprak?.nama || "Asprak tidak ditemukan";
   }
 
-  function kembaliKePraktikum() {
-    if (router.canGoBack()) {
-      router.back();
+  function bukaModalUbahPraktikum() {
+    setNamaPraktikumDraft(namaPraktikum);
+    setDeskripsiPraktikumDraft(deskripsiPraktikum);
+    setGraceMenitDraft(String(graceMenitPraktikum));
+    setDendaDraft(String(dendaPraktikum));
+    setErrorUbahPraktikum("");
+    setModalUbahPraktikumVisible(true);
+  }
+
+  function tutupModalUbahPraktikum() {
+    if (sedangMenyimpanPraktikum) return;
+
+    setModalUbahPraktikumVisible(false);
+  }
+
+  async function simpanUbahPraktikum() {
+    const nama = namaPraktikumDraft.trim();
+    const graceMenitBaru = Number(graceMenitDraft);
+    const dendaBaru = Number(dendaDraft);
+
+    if (!nama) {
+      setErrorUbahPraktikum("Nama praktikum wajib diisi.");
       return;
     }
 
+    if (
+      !graceMenitDraft.trim() ||
+      !Number.isInteger(graceMenitBaru) ||
+      graceMenitBaru < 0
+    ) {
+      setErrorUbahPraktikum(
+        "Grace period harus berupa bilangan bulat minimal 0.",
+      );
+      return;
+    }
+
+    if (!dendaDraft.trim() || !Number.isInteger(dendaBaru) || dendaBaru < 0) {
+      setErrorUbahPraktikum(
+        "Nominal denda harus berupa bilangan bulat minimal 0.",
+      );
+      return;
+    }
+
+    setSedangMenyimpanPraktikum(true);
+    setErrorUbahPraktikum("");
+
+    try {
+      const deskripsi = deskripsiPraktikumDraft.trim();
+
+      await updateDocument(firestoreRefs.praktikumDoc(praktikumId), {
+        nama,
+        deskripsi,
+        graceMenit: graceMenitBaru,
+        dendaNominal: dendaBaru,
+        updatedAt: serverTimestamp(),
+      });
+
+      setNamaPraktikum(nama);
+      setDeskripsiPraktikum(deskripsi);
+      setGraceMenitPraktikum(graceMenitBaru);
+      setDendaPraktikum(dendaBaru);
+      setModalUbahPraktikumVisible(false);
+      Alert.alert("Berhasil", "Data praktikum berhasil diperbarui.");
+    } catch (reason) {
+      setErrorUbahPraktikum(
+        reason instanceof Error
+          ? reason.message
+          : "Terjadi kesalahan saat menyimpan data praktikum.",
+      );
+    } finally {
+      setSedangMenyimpanPraktikum(false);
+    }
+  }
+
+  function bukaKonfirmasiStatusPraktikum() {
+    setErrorStatusPraktikum("");
+    setStatusMenunggu(praktikumAktif ? "nonaktifkan" : "aktifkan");
+  }
+
+  async function simpanStatusPraktikum() {
+    if (!statusMenunggu) return;
+
+    const aktif = statusMenunggu === "aktifkan";
+    setSedangMemprosesStatus(true);
+    setErrorStatusPraktikum("");
+
+    try {
+      await updateDocument(firestoreRefs.praktikumDoc(praktikumId), {
+        aktif,
+        updatedAt: serverTimestamp(),
+      });
+
+      setPraktikumAktif(aktif);
+      setStatusMenunggu(null);
+      Alert.alert(
+        "Berhasil",
+        `Praktikum berhasil ${aktif ? "diaktifkan" : "dinonaktifkan"}.`,
+      );
+    } catch (reason) {
+      setErrorStatusPraktikum(
+        reason instanceof Error
+          ? reason.message
+          : "Terjadi kesalahan saat mengubah status praktikum.",
+      );
+    } finally {
+      setSedangMemprosesStatus(false);
+    }
+  }
+
+  function kembaliKePraktikum() {
     router.replace("/aslab/praktikum");
   }
 
@@ -370,127 +514,87 @@ export default function DetailPraktikumScreen({
   // =========================
 
   return (
-    <View style={styles.container}>
-      <HeaderPages title="Detail Praktikum" onBackPress={kembaliKePraktikum} />
-
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.headerSubtitle}>{praktikumNama}</Text>
+        <HeaderPages
+          title="Detail Praktikum"
+          onBackPress={kembaliKePraktikum}
+        />
         {/* RINGKASAN */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryHeading}>
-            <View style={styles.summaryIcon}>
-              <Text style={styles.summaryIconText}>K</Text>
-            </View>
-
             <View style={styles.summaryHeadingText}>
-              <Text style={styles.summaryTitle}>Daftar Kelas</Text>
+              <Text style={styles.summaryTitle}>{namaPraktikum}</Text>
               <Text style={styles.summaryDescription}>
-                Kelola kelas, laboratorium, dan Asprak untuk praktikum ini.
+                {deskripsiPraktikum || "Tanpa deskripsi"}
               </Text>
             </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ubah praktikum"
+              hitSlop={8}
+              onPress={bukaModalUbahPraktikum}
+              style={({ pressed }) => [
+                styles.summaryEditButton,
+                pressed && globalStyles.buttonPressed,
+              ]}
+            >
+              <Text style={styles.summaryEditButtonText}>Ubah</Text>
+            </Pressable>
           </View>
 
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
-              <Text style={styles.summaryNumber}>{kelasList.length}</Text>
-              <Text style={styles.summaryLabel}>Total Kelas</Text>
+              <Text style={styles.summaryLabel}>KELAS AKTIF</Text>
+              <Text style={styles.summaryValue}>{jumlahAktif}</Text>
             </View>
 
             <View style={styles.summaryDivider} />
 
             <View style={styles.summaryItem}>
-              <Text style={[styles.summaryNumber, { color: WARNA.success }]}>
-                {jumlahAktif}
+              <Text style={styles.summaryLabel}>GRACE PERIOD</Text>
+              <Text style={styles.summaryValue}>
+                {graceMenitPraktikum} menit
               </Text>
-              <Text style={styles.summaryLabel}>Aktif</Text>
             </View>
 
             <View style={styles.summaryDivider} />
 
             <View style={styles.summaryItem}>
-              <Text style={[styles.summaryNumber, { color: WARNA.danger }]}>
-                {jumlahNonaktif}
+              <Text style={styles.summaryLabel}>DENDA</Text>
+              <Text style={styles.summaryValue}>
+                Rp {dendaPraktikum.toLocaleString("id-ID")}
               </Text>
-              <Text style={styles.summaryLabel}>Nonaktif</Text>
             </View>
           </View>
         </View>
 
-        {/* TOMBOL TAMBAH */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.addButton,
-            pressed && globalStyles.buttonPressed,
-          ]}
-          onPress={bukaFormTambah}
-        >
-          <Text style={styles.addButtonText}>+ Tambah Kelas</Text>
-        </Pressable>
-
-        {/* PENCARIAN */}
-        <View style={styles.searchContainer}>
-          <Text style={styles.searchIcon}>⌕</Text>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Cari nama kelas..."
-            placeholderTextColor={WARNA.textMuted}
-            value={kataKunci}
-            onChangeText={setKataKunci}
-          />
-        </View>
+        <HeaderDaftar
+          title="Daftar Kelas"
+          resultCount={kelasTersaring.length}
+          searchPlaceholder="Cari nama kelas..."
+          searchValue={kataKunci}
+          onSearchChange={setKataKunci}
+          onAddPress={bukaFormTambah}
+          actionLabel="+ Tambah Kelas"
+        />
 
         {/* FILTER */}
-        <View style={styles.filterContainer}>
-          {(
+        <FilterChips
+          options={
             [
-              ["semua", "Semua"],
-              ["aktif", "Aktif"],
-              ["nonaktif", "Nonaktif"],
+              { id: "semua", label: `Semua` },
+              { id: "aktif", label: `Aktif` },
+              { id: "nonaktif", label: `Nonaktif` },
             ] as const
-          ).map(([value, label]) => {
-            const selected = filterStatus === value;
-
-            return (
-              <Pressable
-                key={value}
-                style={({ pressed }) => [
-                  styles.filterChip,
-                  selected && styles.filterChipActive,
-                  pressed && globalStyles.buttonPressed,
-                ]}
-                onPress={() => setFilterStatus(value)}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    selected && styles.filterTextActive,
-                  ]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* DAFTAR KELAS */}
-        <View style={styles.sectionHeader}>
-          <View>
-            <Text style={styles.sectionTitle}>Kelas Praktikum</Text>
-            <Text style={styles.sectionSubtitle}>
-              Daftar kelas pada praktikum ini
-            </Text>
-          </View>
-
-          <View style={styles.sectionCountBadge}>
-            <Text style={styles.sectionCount}>
-              {kelasTersaring.length} kelas
-            </Text>
-          </View>
-        </View>
+          }
+          selected={filterStatus}
+          onSelect={setFilterStatus}
+        />
 
         {loading ? (
           <View style={styles.centerContent}>
@@ -628,7 +732,7 @@ export default function DetailPraktikumScreen({
                     params: {
                       kelasId: kelas.id,
                       praktikumId,
-                      praktikumNama,
+                      praktikumNama: namaPraktikum,
                       kelasNama: kelas.nama,
                     },
                   })
@@ -643,7 +747,7 @@ export default function DetailPraktikumScreen({
         )}
       </ScrollView>
 
-      {/* MODAL FORM KELAS */}
+      {/* MODAL FORM TAMBAH KELAS */}
       <Modal
         visible={modalVisible}
         transparent
@@ -843,7 +947,228 @@ export default function DetailPraktikumScreen({
           </View>
         </View>
       </Modal>
-    </View>
+
+      {/* MODAL UBAH PRAKTIKUMA */}
+      <Modal
+        visible={modalUbahPraktikumVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={tutupModalUbahPraktikum}
+      >
+        <View style={styles.editPraktikumOverlay}>
+          <View style={styles.editPraktikumModalContent}>
+            <View style={styles.modalHandle} />
+
+            <View style={styles.modalHeader}>
+              <View style={styles.modalHeadingText}>
+                <Text style={styles.modalEyebrow}>DATA PRAKTIKUM</Text>
+                <Text style={styles.modalTitle}>Ubah Praktikum</Text>
+                <Text style={styles.modalSubtitle}>
+                  Perbarui informasi praktikum di bawah ini.
+                </Text>
+              </View>
+
+              <Pressable
+                style={styles.closeButtonContainer}
+                onPress={tutupModalUbahPraktikum}
+                disabled={sedangMenyimpanPraktikum}
+              >
+                <Text style={styles.closeButton}>✕</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView
+              style={styles.editPraktikumFormScroll}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text style={styles.fieldLabel}>Nama praktikum</Text>
+              <TextInput
+                style={styles.input}
+                value={namaPraktikumDraft}
+                onChangeText={setNamaPraktikumDraft}
+                placeholder="Nama praktikum"
+                placeholderTextColor={WARNA.textMuted}
+                editable={!sedangMenyimpanPraktikum}
+              />
+
+              <Text style={styles.fieldLabel}>Deskripsi</Text>
+              <TextInput
+                style={[styles.input, styles.inputMultiline]}
+                value={deskripsiPraktikumDraft}
+                onChangeText={setDeskripsiPraktikumDraft}
+                placeholder="Deskripsi praktikum"
+                placeholderTextColor={WARNA.textMuted}
+                multiline
+                editable={!sedangMenyimpanPraktikum}
+              />
+
+              <Text style={styles.fieldLabel}>Grace period (menit)</Text>
+              <TextInput
+                style={styles.input}
+                value={graceMenitDraft}
+                onChangeText={setGraceMenitDraft}
+                placeholder="0"
+                placeholderTextColor={WARNA.textMuted}
+                keyboardType="numeric"
+                editable={!sedangMenyimpanPraktikum}
+              />
+
+              <Text style={styles.fieldLabel}>Nominal denda (Rp)</Text>
+              <TextInput
+                style={styles.input}
+                value={dendaDraft}
+                onChangeText={setDendaDraft}
+                placeholder="0"
+                placeholderTextColor={WARNA.textMuted}
+                keyboardType="numeric"
+                editable={!sedangMenyimpanPraktikum}
+              />
+            </ScrollView>
+
+            {errorUbahPraktikum ? (
+              <Text style={styles.editError}>{errorUbahPraktikum}</Text>
+            ) : null}
+
+            <View style={styles.modalStatusAction}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.praktikumStatusButton,
+                  praktikumAktif
+                    ? styles.deactivateButton
+                    : styles.activateButton,
+                  pressed &&
+                    !sedangMemprosesStatus &&
+                    globalStyles.buttonPressed,
+                  (sedangMenyimpanPraktikum || sedangMemprosesStatus) &&
+                    styles.buttonDisabled,
+                ]}
+                onPress={bukaKonfirmasiStatusPraktikum}
+                disabled={sedangMenyimpanPraktikum || sedangMemprosesStatus}
+              >
+                <Text
+                  style={[
+                    styles.statusButtonText,
+                    {
+                      color: praktikumAktif ? WARNA.danger : WARNA.success,
+                    },
+                  ]}
+                >
+                  {praktikumAktif
+                    ? "Nonaktifkan Praktikum"
+                    : "Aktifkan Praktikum"}
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.editPraktikumActions}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  styles.editPraktikumActionButton,
+                  pressed && globalStyles.buttonPressed,
+                ]}
+                onPress={tutupModalUbahPraktikum}
+                disabled={sedangMenyimpanPraktikum}
+              >
+                <Text style={styles.cancelButtonText}>Batal</Text>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.saveButton,
+                  styles.editPraktikumActionButton,
+                  sedangMenyimpanPraktikum && styles.buttonDisabled,
+                  pressed &&
+                    !sedangMenyimpanPraktikum &&
+                    globalStyles.buttonPressed,
+                ]}
+                onPress={simpanUbahPraktikum}
+                disabled={sedangMenyimpanPraktikum}
+              >
+                {sedangMenyimpanPraktikum ? (
+                  <ActivityIndicator color={WARNA.surface} />
+                ) : (
+                  <Text style={styles.saveButtonText}>Simpan</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={statusMenunggu !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!sedangMemprosesStatus) setStatusMenunggu(null);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.confirmCard}>
+            <Text style={styles.modalEyebrow}>KONFIRMASI</Text>
+            <Text style={styles.modalTitle}>
+              {statusMenunggu === "aktifkan"
+                ? "Aktifkan Praktikum?"
+                : "Nonaktifkan Praktikum?"}
+            </Text>
+            <Text style={styles.confirmText}>
+              {statusMenunggu === "aktifkan"
+                ? `Praktikum "${namaPraktikum}" akan diaktifkan kembali.`
+                : `Praktikum "${namaPraktikum}" akan dinonaktifkan. Data dan riwayat tetap tersimpan.`}
+            </Text>
+
+            {errorStatusPraktikum ? (
+              <Text style={styles.editError}>{errorStatusPraktikum}</Text>
+            ) : null}
+
+            <View style={styles.confirmationActions}>
+              <View style={styles.confirmationAction}>
+                <Pressable
+                  style={styles.cancelButton}
+                  onPress={() => setStatusMenunggu(null)}
+                  disabled={sedangMemprosesStatus}
+                >
+                  <Text style={styles.cancelButtonText}>Batal</Text>
+                </Pressable>
+              </View>
+              <View style={styles.confirmationAction}>
+                <Pressable
+                  style={[
+                    styles.praktikumStatusButton,
+                    statusMenunggu === "aktifkan"
+                      ? styles.activateButton
+                      : styles.deactivateButton,
+                    sedangMemprosesStatus && styles.buttonDisabled,
+                  ]}
+                  onPress={simpanStatusPraktikum}
+                  disabled={sedangMemprosesStatus}
+                >
+                  <Text
+                    style={[
+                      styles.statusButtonText,
+                      {
+                        color:
+                          statusMenunggu === "aktifkan"
+                            ? WARNA.success
+                            : WARNA.danger,
+                      },
+                    ]}
+                  >
+                    {sedangMemprosesStatus
+                      ? "Memproses..."
+                      : statusMenunggu === "aktifkan"
+                        ? "Aktifkan"
+                        : "Nonaktifkan"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
   );
 }
 
@@ -864,54 +1189,58 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     paddingBottom: 40,
-    gap: 16,
+    gap: 18,
   },
 
   // RINGKASAN
   summaryCard: {
-    backgroundColor: WARNA.surface,
+    backgroundColor: WARNA.text,
     borderRadius: 18,
     padding: 20,
-    borderWidth: 1,
-    borderColor: WARNA.border,
   },
 
   summaryHeading: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 13,
-  },
-
-  summaryIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: WARNA.highlight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  summaryIconText: {
-    fontSize: 19,
-    fontWeight: "900",
-    color: WARNA.text,
+    gap: 12,
   },
 
   summaryHeadingText: {
     flex: 1,
+    minWidth: 0,
+  },
+
+  summaryEditButton: {
+    width: 64,
+    minHeight: 36,
+    flexShrink: 0,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    borderRadius: 50,
+    backgroundColor: WARNA.highlight,
+    zIndex: 1,
+    elevation: 2,
+  },
+
+  summaryEditButtonText: {
+    color: WARNA.text,
+    fontSize: 12,
+    fontWeight: "800",
   },
 
   summaryTitle: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: "800",
-    color: WARNA.text,
+    color: WARNA.surface,
   },
 
   summaryDescription: {
     fontSize: 12,
-    color: WARNA.textMuted,
+    color: WARNA.textLight,
     marginTop: 4,
     lineHeight: 18,
   },
@@ -923,7 +1252,7 @@ const styles = StyleSheet.create({
     marginTop: 22,
     paddingTop: 17,
     borderTopWidth: 1,
-    borderTopColor: WARNA.border,
+    borderTopColor: WARNA.bar,
   },
 
   summaryItem: {
@@ -931,23 +1260,25 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  summaryNumber: {
-    fontSize: 24,
-    fontWeight: "900",
-    color: WARNA.primary,
-  },
-
   summaryLabel: {
-    fontSize: 11,
-    color: WARNA.textMuted,
+    fontSize: 10,
+    color: WARNA.textLight,
     marginTop: 4,
     fontWeight: "600",
+  },
+
+  summaryValue: {
+    color: WARNA.surface,
+    fontSize: 16,
+    fontWeight: "800",
+    marginTop: 6,
+    marginBottom: 4,
   },
 
   summaryDivider: {
     width: 1,
     height: 34,
-    backgroundColor: WARNA.border,
+    backgroundColor: WARNA.bar,
   },
 
   // TOMBOL TAMBAH
@@ -967,56 +1298,21 @@ const styles = StyleSheet.create({
   },
   // SEARCH
   searchContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: WARNA.bg,
+    minHeight: 46,
     borderWidth: 1,
     borderColor: WARNA.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-  },
-
-  searchIcon: {
-    fontSize: 24,
-    color: WARNA.textMuted,
-    marginRight: 8,
+    borderRadius: 11,
+    paddingHorizontal: 13,
+    color: WARNA.text,
+    fontSize: 13,
+    backgroundColor: WARNA.bg,
   },
 
   searchInput: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     fontSize: 13,
     color: WARNA.text,
-  },
-
-  // FILTER
-  filterContainer: {
-    flexDirection: "row",
-    gap: 9,
-  },
-
-  filterChip: {
-    borderWidth: 1,
-    borderColor: WARNA.border,
-    backgroundColor: WARNA.bg,
-    paddingHorizontal: 17,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-
-  filterChipActive: {
-    backgroundColor: WARNA.text,
-    borderColor: WARNA.text,
-  },
-
-  filterText: {
-    color: WARNA.textMuted,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-
-  filterTextActive: {
-    color: WARNA.surface,
   },
 
   // SECTION
@@ -1269,6 +1565,27 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
 
+  editPraktikumOverlay: {
+    flex: 1,
+    backgroundColor: WARNA.scrim,
+    justifyContent: "flex-end",
+    paddingBottom: 100,
+  },
+
+  editPraktikumModalContent: {
+    backgroundColor: WARNA.bg,
+    borderRadius: 24,
+    marginHorizontal: 10,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 28,
+    maxHeight: "92%",
+  },
+
+  editPraktikumFormScroll: {
+    flexShrink: 1,
+  },
+
   modalContent: {
     backgroundColor: WARNA.bg,
     borderTopLeftRadius: 24,
@@ -1362,6 +1679,66 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: WARNA.text,
     backgroundColor: WARNA.bg,
+  },
+
+  inputMultiline: {
+    minHeight: 80,
+    textAlignVertical: "top",
+  },
+
+  editError: {
+    color: WARNA.danger,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 10,
+  },
+
+  modalStatusAction: {
+    marginTop: 18,
+  },
+
+  editPraktikumActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 9,
+  },
+
+  editPraktikumActionButton: {
+    flex: 1,
+    marginTop: 0,
+  },
+
+  praktikumStatusButton: {
+    minHeight: 46,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+
+  confirmCard: {
+    backgroundColor: WARNA.bg,
+    borderRadius: 18,
+    padding: 20,
+    gap: 10,
+  },
+
+  confirmText: {
+    color: WARNA.textMuted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginBottom: 8,
+  },
+
+  confirmationActions: {
+    flexDirection: "row",
+    gap: 9,
+    marginTop: 8,
+  },
+
+  confirmationAction: {
+    flex: 1,
   },
 
   optionCard: {

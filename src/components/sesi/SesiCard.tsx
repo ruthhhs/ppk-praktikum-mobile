@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/constants/theme';
+import { colors, palette } from '@/constants/theme';
 import { formatRentang, formatTanggalSingkat } from './format';
 import StatusBadgeSesi, { LABEL_STATUS_SESI } from './StatusBadgeSesi';
 import type { DataSesi } from './types';
@@ -124,7 +124,7 @@ function BarisInfo({ label, nilai }: { label: string; nilai: string }) {
 
 const styles = StyleSheet.create({
   kartu: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
@@ -138,8 +138,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   judulBlok: { flex: 1 },
-  nama: { fontSize: 17, fontWeight: '700', color: colors.text },
-  meta: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  nama: { fontSize: 16, fontWeight: '700', color: colors.text },
+  meta: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   garis: {
     height: 1,
     backgroundColor: colors.border,
@@ -148,10 +148,10 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', gap: 16 },
   detailAslab: { gap: 10 },
   barisInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  nilaiInfo: { flex: 1, textAlign: 'right', fontSize: 13, fontWeight: '600', color: colors.text },
+  nilaiInfo: { flex: 1, textAlign: 'right', fontSize: 12, fontWeight: '600', color: colors.text },
   blok: { flex: 1 },
   label: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '700',
     letterSpacing: 0.6,
     color: colors.textMuted,

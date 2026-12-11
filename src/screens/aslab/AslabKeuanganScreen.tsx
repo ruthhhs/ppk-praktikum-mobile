@@ -2,14 +2,13 @@ import FilterChips, {
   type FilterChipOption,
 } from "@/components/ui/FilterChips";
 import HeaderPages from "@/components/ui/HeaderPages";
-import { palette } from "@/constants/theme";
+import { colors } from "@/constants/theme";
 import { AuthContext } from "@/context/Auth.Context";
 import {
   ambilDataKeuanganAslab,
   type DataKeuanganAslab,
   type TagihanKeuanganAslab,
 } from "@/services/aslab/keuanganService";
-import { WARNA as BASE_WARNA } from "@/styles/global";
 import { router } from "expo-router";
 import { useCallback, useContext, useEffect, useState } from "react";
 import {
@@ -22,10 +21,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const WARNA = {
-  ...BASE_WARNA,
-  soft: "#F5F8F6",
-};
+const WARNA = colors;
 
 const DATA_AWAL: DataKeuanganAslab = {
   ringkasan: {
@@ -308,7 +304,6 @@ export default function AslabKeuanganScreen() {
             ))
           )}
         </View>
-
       </ScrollView>
     </SafeAreaView>
   );
@@ -350,10 +345,10 @@ const styles = StyleSheet.create({
   summaryCard: {
     width: "47%",
     flexGrow: 1,
-    backgroundColor: palette.teal[40],
-    borderRadius: 16,
-    padding: 16,
-    gap: 6,
+    justifyContent: "space-between",
+    backgroundColor: WARNA.text,
+    borderRadius: 20,
+    padding: 18,
   },
   summaryHeadingRow: {
     flexDirection: "row",
@@ -363,20 +358,23 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: "700",
-    color: palette.teal[90],
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 0.9,
+    fontWeight: "800",
+    color: WARNA.textLight,
   },
   summaryNumber: {
     fontSize: 16,
     fontWeight: "800",
-    color: palette.pink[90],
+    color: WARNA.highlight,
   },
   summaryDescription: {
-    fontSize: 19,
-    lineHeight: 24,
+    fontSize: 20,
+    lineHeight: 21,
     fontWeight: "800",
-    color: WARNA.bg,
+    color: WARNA.surface,
+    marginTop: 12,
   },
   filterContainer: {
     flexDirection: "row",

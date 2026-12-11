@@ -17,7 +17,9 @@ const baseColors = {
   accent: "#35C1C2",
   border: "rgba(23, 69, 74, 0.15)",
   scrim: "rgba(23, 69, 74, 0.5)",
-  soft: "#F5F8F6"
+  soft: "#F5F8F6",
+  textLight: "rgba(254, 255, 224, 0.75)",
+  bar: "rgba(254, 255, 224, 0.2)",
 } as const;
 
 export const colors = {
