@@ -1,4 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import BannerIzinNotifikasi from "@/components/notifikasi/BannerIzinNotifikasi";
+import KartuNotifikasi from "@/components/notifikasi/KartuNotifikasi";
+import HeaderPages from "@/components/ui/HeaderPages";
+import { colors } from "@/constants/theme";
+import type { NotifikasiDenganId } from "@/data/notifikasi";
+import type { Role } from "@/data/types";
+import { useAuth } from "@/hooks/useAuth";
+import { usePush } from "@/hooks/usePush";
+import {
+  pantauNotifikasi,
+  tandaiNotifikasiDibaca,
+} from "@/services/firebase/firestore";
+import { router, type Href } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -7,40 +20,28 @@ import {
   StyleSheet,
   Text,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, type Href } from 'expo-router';
-import { colors } from '@/constants/theme';
-import type { NotifikasiDenganId } from '@/data/notifikasi';
-import type { Role } from '@/data/types';
-import { useAuth } from '@/hooks/useAuth';
-import { usePush } from '@/hooks/usePush';
-import {
-  pantauNotifikasi,
-  tandaiNotifikasiDibaca,
-} from '@/services/firebase/firestore';
-import BannerIzinNotifikasi from '@/components/notifikasi/BannerIzinNotifikasi';
-import KartuNotifikasi from '@/components/notifikasi/KartuNotifikasi';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 function ambilEpochMillis(createdAt: unknown): number {
   if (!createdAt) return 0;
   if (
-    typeof createdAt === 'object' &&
+    typeof createdAt === "object" &&
     createdAt !== null &&
-    'toMillis' in createdAt &&
-    typeof (createdAt as { toMillis?: () => number }).toMillis === 'function'
+    "toMillis" in createdAt &&
+    typeof (createdAt as { toMillis?: () => number }).toMillis === "function"
   ) {
     return (createdAt as { toMillis: () => number }).toMillis();
   }
   if (
-    typeof createdAt === 'object' &&
+    typeof createdAt === "object" &&
     createdAt !== null &&
-    'seconds' in createdAt &&
-    typeof (createdAt as { seconds?: number }).seconds === 'number'
+    "seconds" in createdAt &&
+    typeof (createdAt as { seconds?: number }).seconds === "number"
   ) {
     return (createdAt as { seconds: number }).seconds * 1000;
   }
-  if (typeof createdAt === 'string' || typeof createdAt === 'number') {
+  if (typeof createdAt === "string" || typeof createdAt === "number") {
     const parsed = Date.parse(String(createdAt));
     return Number.isNaN(parsed) ? 0 : parsed;
   }
@@ -51,50 +52,52 @@ function tentukanTujuanNotifikasi(
   item: NotifikasiDenganId,
   role: Role | null,
 ): Href {
-  const sesiId = item.sesiId?.trim() ?? '';
+  const sesiId = item.sesiId?.trim() ?? "";
 
   if (
-    item.tipe === 'tagihan_baru' ||
-    item.tipe === 'pembayaran_berhasil' ||
-    item.tipe === 'pembayaran_gagal'
+    item.tipe === "tagihan_baru" ||
+    item.tipe === "pembayaran_berhasil" ||
+    item.tipe === "pembayaran_gagal"
   ) {
-    if (role === 'aslab') return '/aslab/keuangan' as Href;
-    if (role === 'praktikan') return '/praktikan/riwayat' as Href;
-    return '/asisten/beranda' as Href;
+    if (role === "aslab") return "/aslab/keuangan" as Href;
+    if (role === "praktikan") return "/praktikan/riwayat" as Href;
+    return "/asisten/beranda" as Href;
   }
 
-  if (role === 'aslab') {
-    if (item.tipe === 'jadwal_berubah') {
-      return '/aslab/praktikum' as Href;
+  if (role === "aslab") {
+    if (item.tipe === "jadwal_berubah") {
+      return "/aslab/praktikum" as Href;
     }
-    return '/aslab/beranda' as Href;
+    return "/aslab/beranda" as Href;
   }
 
-  const peran = role === 'praktikan' ? 'praktikan' : 'asisten';
+  const peran = role === "praktikan" ? "praktikan" : "asisten";
 
-  if (item.tipe === 'sesi_dibuka' && sesiId) {
-    if (peran === 'praktikan') {
+  if (item.tipe === "sesi_dibuka" && sesiId) {
+    if (peran === "praktikan") {
       return `/praktikan/presensi/${encodeURIComponent(sesiId)}` as Href;
     }
     return `/asisten/detail-sesi?sesiId=${encodeURIComponent(sesiId)}` as Href;
   }
 
-  if (item.tipe === 'sesi_ditutup' && sesiId) {
+  if (item.tipe === "sesi_ditutup" && sesiId) {
     return `/${peran}/detail-sesi?sesiId=${encodeURIComponent(sesiId)}` as Href;
   }
 
-  if (item.tipe === 'izin_diterima' || item.tipe === 'izin_ditolak') {
-    if (peran === 'praktikan') {
+  if (item.tipe === "izin_diterima" || item.tipe === "izin_ditolak") {
+    if (peran === "praktikan") {
       if (sesiId) {
         return `/praktikan/detail-sesi?sesiId=${encodeURIComponent(sesiId)}` as Href;
       }
-      return '/praktikan/izin' as Href;
+      return "/praktikan/izin" as Href;
     }
-    return '/asisten/izin' as Href;
+    return "/asisten/izin" as Href;
   }
 
-  if (item.tipe === 'jadwal_berubah') {
-    return (peran === 'asisten' ? '/asisten/jadwal' : '/praktikan/jadwal') as Href;
+  if (item.tipe === "jadwal_berubah") {
+    return (
+      peran === "asisten" ? "/asisten/jadwal" : "/praktikan/jadwal"
+    ) as Href;
   }
 
   if (sesiId) {
@@ -122,17 +125,17 @@ export default function NotifikasiInboxScreen() {
 
   // Periksa ulang izin & pendaftaran push saat pengguna kembali dari Pengaturan perangkat
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextState) => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
       const sebelumnyaTidakAktif =
-        appStateRef.current === 'background' ||
-        appStateRef.current === 'inactive';
+        appStateRef.current === "background" ||
+        appStateRef.current === "inactive";
       appStateRef.current = nextState;
 
       if (
         sebelumnyaTidakAktif &&
-        nextState === 'active' &&
+        nextState === "active" &&
         !perangkatTerdaftar &&
-        statusIzin !== 'tidak_tersedia'
+        statusIzin !== "tidak_tersedia"
       ) {
         void mintaIzin();
       }
@@ -162,7 +165,7 @@ export default function NotifikasiInboxScreen() {
           retryKey,
           items: [],
           error:
-            'Gagal memuat riwayat notifikasi. Periksa koneksi internet lalu coba lagi.',
+            "Gagal memuat riwayat notifikasi. Periksa koneksi internet lalu coba lagi.",
         });
       },
     );
@@ -245,15 +248,27 @@ export default function NotifikasiInboxScreen() {
     );
   }, [daftarNotifikasi, uid]);
 
+  function kembali() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    const routeRole =
+      role === "asprak" || role === "asisten" ? "asisten" : (role ?? "asisten");
+    router.replace(`/${routeRole}/beranda` as Href);
+  }
+
   const renderHeader = () => (
     <View style={styles.listHeader}>
+      <HeaderPages title="Notifikasi" onBackPress={kembali} />
+
       <View style={styles.titleRow}>
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>Notifikasi</Text>
           <Text style={styles.subtitle}>
             {jumlahBelumDibaca > 0
               ? `${jumlahBelumDibaca} notifikasi belum dibaca`
-              : 'Semua notifikasi sudah dibaca'}
+              : "Semua notifikasi sudah dibaca"}
           </Text>
         </View>
 
@@ -326,7 +341,7 @@ export default function NotifikasiInboxScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <FlatList
         data={daftarNotifikasi}
         keyExtractor={(item) => item.id}
@@ -361,37 +376,30 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
   },
   titleBlock: {
     flex: 1,
     gap: 2,
   },
-  title: {
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: '800',
-  },
   subtitle: {
     color: colors.textMuted,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   markAllButton: {
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.primary,
   },
   markAllText: {
-    color: colors.primary,
+    color: colors.surface,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   separator: {
     height: 10,
@@ -407,7 +415,7 @@ const styles = StyleSheet.create({
   errorTitle: {
     color: colors.primary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   errorBody: {
     color: colors.textMuted,
@@ -415,7 +423,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   retryButton: {
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 10,
@@ -424,7 +432,7 @@ const styles = StyleSheet.create({
   retryButtonText: {
     color: colors.bg,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   stateCard: {
     backgroundColor: colors.surface,
@@ -432,21 +440,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 18,
     padding: 20,
-    alignItems: 'center',
+    alignItems: "center",
     gap: 8,
     marginTop: 8,
   },
   stateTitle: {
     color: colors.text,
     fontSize: 16,
-    fontWeight: '800',
-    textAlign: 'center',
+    fontWeight: "800",
+    textAlign: "center",
   },
   stateBody: {
     color: colors.textMuted,
     fontSize: 13,
     lineHeight: 19,
-    textAlign: 'center',
+    textAlign: "center",
   },
   pressed: {
     opacity: 0.85,
