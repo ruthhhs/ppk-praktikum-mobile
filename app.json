@@ -13,8 +13,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/APP-LOGO.png"
+        "backgroundColor": "#17454A",
+        "foregroundImage": "./assets/LOGO-SIP.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ppk6d1.sip",
@@ -22,11 +22,17 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/APP-LOGO.png"
+      "favicon": "./assets/LOGO-SIP.png"
     },
     "plugins": [
       "expo-router",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/LOGO-SIP.png",
+          "color": "#17454A"
+        }
+      ],
       [
         "expo-camera",
         {
@@ -38,8 +44,8 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/APP-LOGO.png",
+          "backgroundColor": "#17454A",
+          "image": "./assets/LOGO-SIP.png",
           "imageWidth": 76
         }
       ],
