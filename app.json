@@ -14,7 +14,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#17454A",
-        "foregroundImage": "./assets/LOGO-SIP.png"
+        "foregroundImage": "./assets/APP-LOGO.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ppk6d1.sip",
