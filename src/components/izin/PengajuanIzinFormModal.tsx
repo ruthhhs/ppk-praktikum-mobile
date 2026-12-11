@@ -111,20 +111,20 @@ export default function PengajuanIzinFormModal({
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.headerBlock}>
+              <Text style={styles.eyebrow}>Form Pengajuan Izin</Text>
               <Text style={styles.title}>Ajukan Izin Ketidakhadiran</Text>
-              <Text style={styles.subtitle}>
-                Tuliskan alasan berhalangan hadir dengan jelas. Pengajuan akan
-                diklasifikasikan oleh AI sebagai informasi pendukung untuk
-                asisten.
-              </Text>
             </View>
 
             <View style={styles.sessionSummaryBox}>
-              <Text style={styles.sessionSummaryCourse}>{namaPraktikum}</Text>
-              <Text style={styles.sessionSummaryMeta}>
-                Pertemuan {pertemuanKe} · Kelas {kelas} · {lab}
+              <Text style={styles.sessionSummaryCourse}>
+                {namaPraktikum} · Kelas {kelas}
               </Text>
-              <Text style={styles.sessionSummaryDate}>{tanggalFormatted}</Text>
+              <Text style={styles.sessionSummaryMeta}>
+                Pertemuan {pertemuanKe}
+              </Text>
+              <Text style={styles.sessionSummaryDate}>
+                {tanggalFormatted}
+              </Text>
             </View>
 
             <View style={styles.inputSection}>
@@ -150,7 +150,7 @@ export default function PengajuanIzinFormModal({
                 numberOfLines={4}
                 textAlignVertical="top"
                 editable={!isSubmitting}
-                placeholder="Contoh: Saya tidak dapat mengikuti praktikum karena sedang demam tinggi dan harus beristirahat sesuai anjuran dokter."
+                placeholder="Tuliskan alasan ketidakhadiran Anda di sini..."
                 placeholderTextColor={WARNA.textMuted}
                 accessibilityLabel="Input alasan izin ketidakhadiran"
                 style={[styles.textArea, pesanError ? styles.inputError : null]}
@@ -162,20 +162,19 @@ export default function PengajuanIzinFormModal({
                 </View>
               ) : (
                 <Text style={styles.helperText}>
-                  Minimal 10 karakter, maksimal 500 karakter. Alasan yang sudah
-                  dikirim tidak dapat diubah kembali.
+                  Minimal 10 karakter, maksimal 500 karakter.
                 </Text>
               )}
             </View>
 
-            <View style={styles.aiNoticeBox}>
+            {/* <View style={styles.aiNoticeBox}>
               <Text style={styles.aiNoticeTitle}>Informasi Pemeriksaan AI</Text>
               <Text style={styles.aiNoticeBody}>
                 Sistem memprediksi kategori alasan melalui API AI untuk membantu
                 asisten meninjau pengajuan. Keputusan diterima atau ditolak
                 sepenuhnya ditentukan oleh asisten.
               </Text>
-            </View>
+            </View> */}
 
             <View style={styles.actionRow}>
               <Pressable
@@ -247,6 +246,11 @@ const styles = StyleSheet.create({
   headerBlock: {
     gap: 6,
   },
+  eyebrow: {
+    color: WARNA.primary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
   title: {
     color: WARNA.text,
     fontSize: 20,
@@ -258,29 +262,29 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   sessionSummaryBox: {
-    backgroundColor: WARNA.bg,
+    backgroundColor: WARNA.soft,
     borderColor: WARNA.border,
     borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    gap: 2,
+    gap: 4,
   },
   sessionSummaryCourse: {
-    color: WARNA.text,
-    fontSize: 15,
+    color: WARNA.primary,
+    fontSize: 14,
     fontWeight: '800',
   },
   sessionSummaryMeta: {
-    color: WARNA.textMuted,
-    fontSize: 13,
+    color: WARNA.text,
+    fontSize: 12,
     fontWeight: '600',
   },
   sessionSummaryDate: {
-    color: WARNA.text,
+    color: WARNA.textMuted,
     fontSize: 12,
-    fontWeight: '700',
-    marginTop: 2,
+    fontWeight: '600',
+    // marginTop: 2,
   },
   inputSection: {
     gap: 8,
