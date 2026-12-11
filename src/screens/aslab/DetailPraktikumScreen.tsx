@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FilterChips from "../../components/ui/FilterChips";
+import HeaderDaftar from "../../components/ui/HeaderDaftar";
 import HeaderPages from "../../components/ui/HeaderPages";
 
 import type { KelasDoc, WithId } from "../../data/firestoreType";
@@ -525,12 +526,6 @@ export default function DetailPraktikumScreen({
         {/* RINGKASAN */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryHeading}>
-            {/* <View style={styles.summaryIcon}>
-              <Text style={styles.summaryIconText}>
-                {(namaPraktikum || "P").charAt(0).toUpperCase()}
-              </Text>
-            </View> */}
-
             <View style={styles.summaryHeadingText}>
               <Text style={styles.summaryTitle}>{namaPraktikum}</Text>
               <Text style={styles.summaryDescription}>
@@ -578,35 +573,23 @@ export default function DetailPraktikumScreen({
           </View>
         </View>
 
-        {/* TOMBOL TAMBAH */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.addButton,
-            pressed && globalStyles.buttonPressed,
-          ]}
-          onPress={bukaFormTambah}
-        >
-          <Text style={styles.addButtonText}>+ Tambah Kelas</Text>
-        </Pressable>
-
-        {/* PENCARIAN */}
-        <View style={styles.searchContainer}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Cari nama kelas..."
-            placeholderTextColor={WARNA.textMuted}
-            value={kataKunci}
-            onChangeText={setKataKunci}
-          />
-        </View>
+        <HeaderDaftar
+          title="Daftar Kelas"
+          resultCount={kelasTersaring.length}
+          searchPlaceholder="Cari nama kelas..."
+          searchValue={kataKunci}
+          onSearchChange={setKataKunci}
+          onAddPress={bukaFormTambah}
+          actionLabel="+ Tambah Kelas"
+        />
 
         {/* FILTER */}
         <FilterChips
           options={
             [
-              { id: "semua", label: `Semua (${kelasList.length})` },
-              { id: "aktif", label: `Aktif (${jumlahAktif})` },
-              { id: "nonaktif", label: `Nonaktif (${jumlahNonaktif})` },
+              { id: "semua", label: `Semua` },
+              { id: "aktif", label: `Aktif` },
+              { id: "nonaktif", label: `Nonaktif` },
             ] as const
           }
           selected={filterStatus}
@@ -1214,33 +1197,15 @@ const styles = StyleSheet.create({
 
   // RINGKASAN
   summaryCard: {
-    backgroundColor: WARNA.bg,
+    backgroundColor: WARNA.text,
     borderRadius: 18,
     padding: 20,
-    borderWidth: 1,
-    borderColor: WARNA.border,
   },
 
   summaryHeading: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-  },
-
-  summaryIcon: {
-    width: 44,
-    height: 44,
-    flexShrink: 0,
-    borderRadius: 50,
-    backgroundColor: WARNA.highlight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  summaryIconText: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: WARNA.text,
   },
 
   summaryHeadingText: {
@@ -1255,29 +1220,27 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: WARNA.primary,
-    borderRadius: 10,
-    backgroundColor: WARNA.bg,
+    borderRadius: 50,
+    backgroundColor: WARNA.highlight,
     zIndex: 1,
     elevation: 2,
   },
 
   summaryEditButtonText: {
-    color: WARNA.primary,
+    color: WARNA.text,
     fontSize: 12,
     fontWeight: "800",
   },
 
   summaryTitle: {
-    fontSize: 16,
+    fontSize: 20,
     fontWeight: "800",
-    color: WARNA.text,
+    color: WARNA.surface,
   },
 
   summaryDescription: {
     fontSize: 12,
-    color: WARNA.textMuted,
+    color: WARNA.textLight,
     marginTop: 4,
     lineHeight: 18,
   },
@@ -1289,7 +1252,7 @@ const styles = StyleSheet.create({
     marginTop: 22,
     paddingTop: 17,
     borderTopWidth: 1,
-    borderTopColor: WARNA.border,
+    borderTopColor: WARNA.bar,
   },
 
   summaryItem: {
@@ -1298,23 +1261,24 @@ const styles = StyleSheet.create({
   },
 
   summaryLabel: {
-    fontSize: 11,
-    color: WARNA.textMuted,
+    fontSize: 10,
+    color: WARNA.textLight,
     marginTop: 4,
     fontWeight: "600",
   },
 
   summaryValue: {
-    color: WARNA.text,
-    fontSize: 14,
+    color: WARNA.surface,
+    fontSize: 16,
     fontWeight: "800",
-    marginTop: 5,
+    marginTop: 6,
+    marginBottom: 4,
   },
 
   summaryDivider: {
     width: 1,
     height: 34,
-    backgroundColor: WARNA.border,
+    backgroundColor: WARNA.bar,
   },
 
   // TOMBOL TAMBAH

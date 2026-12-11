@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import JadwalKelasScreen from "../../screens/aslab/JadwalKelasScreen";
 
@@ -7,6 +7,8 @@ export default function JadwalKelasRoute() {
   const params = useLocalSearchParams<{
     kelasId: string;
     kelasNama: string;
+    praktikumId?: string;
+    praktikumNama?: string;
   }>();
 
   if (!params.kelasId) {
@@ -21,6 +23,8 @@ export default function JadwalKelasRoute() {
     <JadwalKelasScreen
       kelasId={params.kelasId}
       kelasNama={params.kelasNama ?? "Detail Kelas"}
+      praktikumId={params.praktikumId ?? ""}
+      praktikumNama={params.praktikumNama ?? ""}
     />
   );
 }

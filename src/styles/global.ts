@@ -10,6 +10,8 @@ export const WARNA = {
   accent: '#35C1C2',
   border: 'rgba(23, 69, 74, 0.15)',
   scrim: 'rgba(23, 69, 74, 0.5)',
+  textLight: "rgba(254, 255, 224, 0.75)",
+  bar: "rgba(254, 255, 224, 0.2)",
 };
 
 export const globalStyles = StyleSheet.create({

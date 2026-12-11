@@ -18,6 +18,7 @@ export default function AslabDetailPraktikumRoute() {
 
   return (
     <DetailPraktikumScreen
+      key={praktikumId}
       praktikumId={praktikumId}
       praktikumNama={praktikumNama ?? ""}
       praktikumDeskripsi={praktikumDeskripsi}

@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FilterChips from "../../components/ui/FilterChips";
+import HeaderDaftar from "../../components/ui/HeaderDaftar";
 import HeaderPages from "../../components/ui/HeaderPages";
 
 import { palette } from "../../constants/theme";
@@ -517,35 +518,13 @@ export default function PraktikumScreen() {
 
         {/* DAFTAR PRAKTIKUM */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>Daftar Praktikum</Text>
-
-              <Text style={styles.helper}>
-                {filteredPraktikum.length} data ditemukan
-              </Text>
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => openForm()}
-              style={({ pressed }) => [
-                styles.addButton,
-                pressed && globalStyles.buttonPressed,
-              ]}
-            >
-              <Text style={styles.addButtonText}>+ Tambah</Text>
-            </Pressable>
-          </View>
-
-          {/* SEARCH */}
-          <TextInput
-            accessibilityLabel="Cari praktikum"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Cari nama praktikum..."
-            placeholderTextColor={WARNA.textMuted}
-            style={styles.input}
+          <HeaderDaftar
+            title="Daftar Praktikum"
+            resultCount={filteredPraktikum.length}
+            searchPlaceholder="Cari nama praktikum..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            onAddPress={openForm}
           />
 
           {/* FILTER */}
@@ -692,25 +671,6 @@ const styles = StyleSheet.create({
     gap: 14,
   },
 
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    paddingHorizontal: 4,
-  },
-
-  sectionHeading: {
-    flex: 1,
-    gap: 4,
-  },
-
-  sectionTitle: {
-    color: WARNA.text,
-    fontSize: 17,
-    fontWeight: "800",
-  },
-
   helper: {
     color: WARNA.textMuted,
     fontSize: 11,
@@ -752,20 +712,6 @@ const styles = StyleSheet.create({
     color: WARNA.bg,
     fontSize: 28,
     fontWeight: "600",
-  },
-
-  // ADD BUTTON
-  addButton: {
-    backgroundColor: WARNA.primary,
-    borderRadius: 11,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-  },
-
-  addButtonText: {
-    color: WARNA.surface,
-    fontSize: 12,
-    fontWeight: "800",
   },
 
   // INPUT
