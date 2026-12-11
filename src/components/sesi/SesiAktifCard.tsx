@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/constants/theme';
-import { formatRentang } from './format';
-import StatusBadgeSesi from './StatusBadgeSesi';
-import type { DataSesi } from './types';
+import { colors } from "@/constants/theme";
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { formatRentang } from "./format";
+import StatusBadgeSesi from "./StatusBadgeSesi";
+import type { DataSesi } from "./types";
 
 // Kartu sesi yang sedang dibuka. Tampil menonjol di bagian atas Beranda (PRD bagian 4).
 // Aksi tiap peran masuk lewat `aksi`: Asprak (Tutup sesi / Lihat detail),
@@ -15,19 +15,9 @@ export interface SesiAktifCardProps {
   onPress?: () => void;
   /** Statistik tambahan di baris ringkasan, misalnya { label: 'Hadir', nilai: '12/30' }. */
   statTambahan?: { label: string; nilai: string };
+  namaAsisten?: string[];
   /** Slot aksi di bawah kartu (tombol). */
   aksi?: ReactNode;
-}
-
-function Stat({ label, nilai }: { label: string; nilai: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statNilai} numberOfLines={1}>
-        {nilai}
-      </Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
 }
 
 export default function SesiAktifCard({
@@ -35,31 +25,44 @@ export default function SesiAktifCard({
   namaPraktikum,
   onPress,
   statTambahan,
+  namaAsisten,
   aksi,
 }: SesiAktifCardProps) {
   const isi = (
     <>
       <View style={styles.atas}>
-        <Text style={styles.eyebrow}>SESI DIBUKA SAAT INI</Text>
+        <View style={styles.judulBlok}>
+          <Text style={styles.judul}>{namaPraktikum}</Text>
+          <Text style={styles.meta}>
+            Pertemuan {sesi.pertemuanKe} · Kelas {sesi.kelas}
+          </Text>
+        </View>
         <StatusBadgeSesi status="dibuka" />
       </View>
 
-      <Text style={styles.judul}>{namaPraktikum}</Text>
-      <Text style={styles.meta}>
-        Pertemuan {sesi.pertemuanKe} · Kelas {sesi.kelas}
-      </Text>
+      <View style={styles.garis} />
 
-      <View style={styles.statBaris}>
-        <Stat label="Waktu" nilai={formatRentang(sesi.jamMulai, sesi.jamSelesai)} />
-        <View style={styles.pemisah} />
-        <Stat label="Lokasi" nilai={sesi.lab} />
-        {statTambahan ? (
-          <>
-            <View style={styles.pemisah} />
-            <Stat label={statTambahan.label} nilai={statTambahan.nilai} />
-          </>
+      <View style={styles.detail}>
+        <BarisInfo label="TANGGAL" nilai={formatTanggalPanjang(sesi.tanggal)} />
+        <BarisInfo
+          label="WAKTU"
+          nilai={formatRentang(sesi.jamMulai, sesi.jamSelesai)}
+        />
+        <BarisInfo label="LOKASI" nilai={sesi.lab} />
+        {namaAsisten ? (
+          <BarisInfo
+            label="ASISTEN"
+            nilai={namaAsisten.length ? namaAsisten.join(" & ") : "-"}
+          />
         ) : null}
       </View>
+
+      {statTambahan ? (
+        <View style={styles.statTambahan}>
+          <Text style={styles.statLabel}>{statTambahan.label}</Text>
+          <Text style={styles.statNilai}>{statTambahan.nilai}</Text>
+        </View>
+      ) : null}
 
       {aksi ? <View style={styles.aksi}>{aksi}</View> : null}
     </>
@@ -70,12 +73,32 @@ export default function SesiAktifCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Buka sesi yang sedang dibuka: ${namaPraktikum}, pertemuan ${sesi.pertemuanKe}`}
+      accessibilityLabel={`Buka sesi ${namaPraktikum}, pertemuan ${sesi.pertemuanKe}, dibuka`}
       onPress={onPress}
       style={({ pressed }) => [styles.kartu, pressed && styles.ditekan]}
     >
       {isi}
     </Pressable>
+  );
+}
+
+function formatTanggalPanjang(tanggal: string) {
+  if (!tanggal || !tanggal.includes("-")) return tanggal || "-";
+  const [tahun, bulan, hari] = tanggal.split("-").map(Number);
+  return new Date(tahun, bulan - 1, hari).toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function BarisInfo({ label, nilai }: { label: string; nilai: string }) {
+  return (
+    <View style={styles.barisInfo}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.nilaiInfo}>{nilai}</Text>
+    </View>
   );
 }
 
@@ -87,48 +110,60 @@ const styles = StyleSheet.create({
   },
   ditekan: { opacity: 0.9 },
   atas: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
   },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    color: 'rgba(255, 255, 255, 0.75)',
-  },
+  judulBlok: { flex: 1 },
   judul: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginTop: 12,
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#FFFFFF",
   },
   meta: {
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.8)',
-    marginTop: 2,
+    fontSize: 12,
+    color: "rgba(255, 255, 255, 0.8)",
+    marginTop: 3,
   },
-  statBaris: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 16,
-    paddingVertical: 12,
+  garis: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.2)',
+    borderTopColor: "rgba(255, 255, 255, 0.2)",
+    marginVertical: 12,
   },
-  stat: { flex: 1 },
-  statNilai: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  detail: { gap: 10 },
+  barisInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  label: {
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: "rgba(255, 255, 255, 0.7)",
+  },
+  nilaiInfo: {
+    flex: 1,
+    textAlign: "right",
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  statTambahan: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255, 255, 255, 0.2)",
+  },
+  statNilai: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
   statLabel: {
     fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.7)',
-    marginTop: 2,
-  },
-  pemisah: {
-    width: 1,
-    alignSelf: 'stretch',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    marginHorizontal: 12,
+    color: "rgba(255, 255, 255, 0.7)",
   },
   aksi: { marginTop: 6 },
 });

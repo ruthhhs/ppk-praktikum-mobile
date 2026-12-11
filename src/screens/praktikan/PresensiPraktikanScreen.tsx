@@ -29,14 +29,12 @@ import {
 import {
   ambilNamaPraktikum,
   formatJamPresensi,
-  formatRentangJam,
-  formatTanggalIndonesia,
   simpanPresensiLokalTercatat,
   usePraktikanStore,
 } from '@/components/praktikan/praktikanStore';
 import { QrPresensiScannerModal } from '@/components/qr';
-import { StatusBadgeSesi } from '@/components/sesi';
-import { colors } from '@/constants/theme';
+import SesiCard from '@/components/sesi/SesiCard';
+import { colors, palette } from '@/constants/theme';
 import {
   LABORATORIUM_TETAP,
   type LaboratoriumDenganId,
@@ -96,15 +94,6 @@ function bersihkanPesanJaringan(pesan: string | null): string | null {
     return 'Perangkat sedang offline atau jaringan tidak stabil. Nyalakan internet lalu tekan Coba Lagi.';
   }
   return pesan.replace(/\s*\([^)]*\)\.?$/, '.');
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
-  );
 }
 
 export default function PresensiPraktikanScreen() {
@@ -790,50 +779,30 @@ export default function PresensiPraktikanScreen() {
             />
           ) : null}
 
-          <View style={styles.card}>
-            <View style={styles.cardTopRow}>
-              <View style={styles.titleColumn}>
-                <Text style={styles.courseTitle}>{namaPraktikum}</Text>
-                <Text style={styles.courseSubTitle}>
-                  Pertemuan {sesiAktif.pertemuanKe} · Kelas {sesiAktif.kelas}
-                </Text>
-              </View>
-              <StatusBadgeSesi status={sesiAktif.status} />
-            </View>
+          <SesiCard
+            variant="asprak"
+            sesi={{ ...sesiAktif, lab: labData?.nama ?? sesiAktif.lab }}
+            namaPraktikum={namaPraktikum}
+            footer={
+              sudahPresensi ? (
+                <View style={styles.attendedBox}>
+                  <Text style={styles.attendedTitle}>Sudah Presensi</Text>
+                  <Text style={styles.attendedSub}>
+                    Kehadiranmu telah tercatat pukul {jamHadir} WIB.
+                  </Text>
+                </View>
+              ) : izinDiterima ? (
+                <View style={styles.attendedBox}>
+                  <Text style={styles.attendedTitle}>Izin Disetujui</Text>
+                  <Text style={styles.attendedSub}>
+                    Pengajuan izin pada sesi ini telah disetujui asprak.
+                  </Text>
+                </View>
+              ) : undefined
+            }
+          />
 
-            <View style={styles.divider} />
-
-            <View style={styles.infoList}>
-              <InfoRow
-                label="Laboratorium"
-                value={labData?.nama ?? sesiAktif.lab}
-              />
-              <InfoRow
-                label="Jadwal"
-                value={`${formatTanggalIndonesia(sesiAktif.tanggal)} · ${formatRentangJam(sesiAktif.jamMulai, sesiAktif.jamSelesai)}`}
-              />
-            </View>
-
-            {sudahPresensi ? (
-              <View style={styles.attendedBox}>
-                <Text style={styles.attendedTitle}>Sudah Presensi</Text>
-                <Text style={styles.attendedSub}>
-                  Kehadiranmu telah tercatat pukul {jamHadir} WIB.
-                </Text>
-              </View>
-            ) : null}
-
-            {izinDiterima && !sudahPresensi ? (
-              <View style={styles.attendedBox}>
-                <Text style={styles.attendedTitle}>Izin Disetujui</Text>
-                <Text style={styles.attendedSub}>
-                  Pengajuan izin pada sesi ini telah disetujui asprak.
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          <View style={styles.card}>
+          <View style={styles.cardGrey}>
             <View style={styles.locationHeaderRow}>
               <Text style={styles.sectionTitle}>Pemeriksaan Lokasi</Text>
               <View
@@ -905,7 +874,6 @@ export default function PresensiPraktikanScreen() {
               </View>
             </View>
 
-            <Text style={styles.sectionSub}>Pratinjau posisi perangkat</Text>
             <PetaPratinjauPresensi koordinat={koordinat} />
 
             <BannerKondisiPresensi
@@ -931,10 +899,6 @@ export default function PresensiPraktikanScreen() {
 
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Kode Presensi 4 Digit</Text>
-            <Text style={styles.sectionSub}>
-              Masukkan 4 digit kode dari asprak atau pindai QR sesi di ruang
-              laboratorium.
-            </Text>
 
             <TextInput
               value={kode}
@@ -1114,57 +1078,20 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 20,
     padding: 16,
     gap: 12,
   },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+  cardGrey: {
+    backgroundColor: colors.soft,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 16,
     gap: 12,
-  },
-  titleColumn: {
-    flex: 1,
-    gap: 4,
-  },
-  courseTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  courseSubTitle: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  infoList: {
-    gap: 8,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  infoLabel: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  infoValue: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'right',
   },
   attendedBox: {
     backgroundColor: colors.highlight,
@@ -1357,7 +1284,7 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   emptyCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.soft,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 20,

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/constants/theme';
+import { colors, palette } from '@/constants/theme';
 import { generateQrMatrix } from './qrEncoder';
 import { buatPayloadQrPresensi } from './qrPayload';
 
@@ -110,7 +110,7 @@ export default function QrSesiCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.soft,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 20,
@@ -120,13 +120,14 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.text,
-    fontSize: 16,
+    fontSize: 20,
     fontWeight: '800',
     textAlign: 'center',
+    marginBottom: -4,
   },
   subtitle: {
     color: colors.textMuted,
-    fontSize: 13,
+    fontSize: 12,
     lineHeight: 19,
     textAlign: 'center',
   },
@@ -154,12 +155,12 @@ const styles = StyleSheet.create({
   },
   codeLabel: {
     color: colors.textMuted,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
   },
   codeValue: {
     color: colors.primary,
-    fontSize: 22,
+    fontSize: 32,
     fontWeight: '800',
     letterSpacing: 6,
   },

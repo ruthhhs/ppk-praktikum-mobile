@@ -1,24 +1,24 @@
 import {
-  collection,
-  query,
-  where,
-  type CollectionReference,
+    collection,
+    query,
+    where,
+    type CollectionReference,
 } from "@react-native-firebase/firestore";
 
 import type {
-  JadwalDoc,
-  KelasDoc,
-  PraktikumDoc,
-  SesiDoc,
-  TagihanDoc,
-  WithId,
+    JadwalDoc,
+    KelasDoc,
+    PraktikumDoc,
+    SesiDoc,
+    TagihanDoc,
+    WithId,
 } from "@/data/firestoreType";
 
 import type { SesiStatus, UserProfile } from "@/data/types";
 
 import {
-  listenCollection,
-  type FirestoreListenerError,
+    listenCollection,
+    type FirestoreListenerError,
 } from "@/services/firebase/firestore";
 
 import { rnAuth, rnDb } from "@/services/firebase";
@@ -44,7 +44,12 @@ export interface SesiDashboard {
   jadwalId: string;
   kelasId: string;
   kelasNama: string;
+  praktikumNama: string;
   lokasi: string;
+  tanggal: string;
+  jamMulai: string;
+  jamSelesai: string;
+  asistenNama: string[];
   status: SesiStatus;
   pertemuanKe: number;
 }
@@ -176,13 +181,23 @@ function buatDashboard(
     .map((item) => {
       const jadwalData = jadwalMap.get(item.jadwalId);
       const kelasData = kelasMap.get(item.kelasId);
+      const praktikumData = kelasData
+        ? praktikumMap.get(kelasData.praktikumId)
+        : undefined;
 
       return {
         id: item.id,
         jadwalId: item.jadwalId,
         kelasId: item.kelasId,
         kelasNama: kelasData?.nama ?? "Kelas tidak ditemukan",
+        praktikumNama: praktikumData?.nama ?? "Praktikum tidak ditemukan",
         lokasi: jadwalData?.lokasi ?? "Lokasi tidak tersedia",
+        tanggal: jadwalData?.tanggal ?? "",
+        jamMulai: jadwalData?.jamMulai ?? "",
+        jamSelesai: jadwalData?.jamSelesai ?? "",
+        asistenNama: (kelasData?.asistenUids ?? [])
+          .map((uid) => asprakMap.get(uid))
+          .filter((nama): nama is string => Boolean(nama?.trim())),
         status: item.status,
         pertemuanKe: jadwalData?.pertemuanKe ?? 0,
       };

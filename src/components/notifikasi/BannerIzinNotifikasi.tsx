@@ -40,10 +40,10 @@ export default function BannerIzinNotifikasi({
           />
           <Text style={styles.title}>Notifikasi Push Aktif</Text>
         </View>
-        <Text style={styles.body}>
+        {/* <Text style={styles.body}>
           Perangkat ini sudah terdaftar untuk menerima pemberitahuan praktikum
           secara otomatis.
-        </Text>
+        </Text> */}
       </View>
     );
   }

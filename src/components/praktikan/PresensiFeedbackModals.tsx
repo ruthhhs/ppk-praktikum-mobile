@@ -1,6 +1,6 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { colors, palette } from '@/constants/theme';
 
 export type AlasanPenolakanPresensi =
   | 'sudah_presensi'
@@ -82,10 +82,10 @@ export function PresensiSuccessModal({
 
           <View style={styles.headerBlock}>
             <Text style={styles.modalTitle}>Presensi Berhasil</Text>
-            <Text style={styles.modalSubtitle}>
+            {/* <Text style={styles.modalSubtitle}>
               Kehadiran kamu pada sesi praktikum ini telah berhasil tercatat di
               sistem.
-            </Text>
+            </Text> */}
           </View>
 
           <View style={styles.summaryBox}>
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.scrim,
   },
   modalCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 22,
@@ -323,8 +323,8 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     backgroundColor: colors.highlight,
-    borderColor: colors.text,
-    borderWidth: 1.5,
+    // borderColor: colors.text,
+    // borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -348,16 +348,18 @@ const styles = StyleSheet.create({
   headerBlock: {
     gap: 6,
     alignItems: 'center',
+    maxWidth: 250,
   },
   modalTitle: {
-    color: colors.text,
-    fontSize: 20,
+    color: colors.primary,
+    fontSize: 22,
     fontWeight: '800',
     textAlign: 'center',
+    // marginTop: 8,
   },
   modalSubtitle: {
     color: colors.textMuted,
-    fontSize: 14,
+    fontSize: 12,
     lineHeight: 20,
     fontWeight: '500',
     textAlign: 'center',
@@ -379,7 +381,7 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     color: colors.textMuted,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
   },
   summaryValue: {
@@ -390,7 +392,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   summaryValueHighlight: {
-    color: colors.primary,
+    color: palette.green[70],
     fontSize: 13,
     fontWeight: '800',
     flex: 1,

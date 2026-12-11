@@ -1,40 +1,45 @@
 import { HeaderBeranda } from "@/components/beranda/HeaderBeranda";
 import PengajuanIzinFormModal, {
-  type HasilSubmitIzinModal,
+    type HasilSubmitIzinModal,
 } from "@/components/izin/PengajuanIzinFormModal";
 import {
-  ambilNamaPraktikum,
-  formatRentangJam,
-  formatTanggalIndonesia,
-  LABEL_STATUS_IZIN,
-  usePraktikanStore,
-  type Praktikum,
-  type Presensi,
-  type Role,
-  type Sesi,
-  type SesiStatus,
-  type User,
+    ambilNamaPraktikum,
+    formatRentangJam,
+    formatTanggalIndonesia,
+    LABEL_STATUS_IZIN,
+    usePraktikanStore,
+    type Praktikum,
+    type Presensi,
+    type Role,
+    type Sesi,
+    type SesiStatus,
+    type User,
 } from "@/components/praktikan/praktikanStore";
-import { EmptySesiCard, SesiCard, type FilterSesi } from "@/components/sesi";
+import {
+    EmptySesiCard,
+    SesiAktifCard,
+    SesiCard,
+    type FilterSesi,
+} from "@/components/sesi";
 import FilterChips from "@/components/ui/FilterChips";
 import InfoModal from "@/components/ui/InfoModal";
 import { colors } from "@/constants/theme";
 import { useTagihan } from "@/hooks/useTagihan";
 import {
-  isFirebaseConfigured,
-  isNativeFirebaseConfigured,
+    isFirebaseConfigured,
+    isNativeFirebaseConfigured,
 } from "@/services/firebase";
 import { pantauNotifikasi } from "@/services/firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
+    ActivityIndicator,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -407,15 +412,16 @@ export default function PraktikanJadwalScreen() {
                       : { label: "Dibuka", tone: "sukses" as const };
 
               return (
-                <SesiCard
-                  variant="praktikan"
+                <SesiAktifCard
                   key={sesiAktif.id}
                   sesi={sesiAktif}
                   namaPraktikum={namaPraktikum}
                   onPress={() => bukaDetailSesi(sesiAktif.id)}
-                  badge={badgeSesiAktif}
-                  keterangan={nilaiStatStatus}
-                  footer={
+                  statTambahan={{
+                    label: badgeSesiAktif.label,
+                    nilai: nilaiStatStatus,
+                  }}
+                  aksi={
                     <View style={styles.activeActionRow}>
                       <Pressable
                         accessibilityRole="button"

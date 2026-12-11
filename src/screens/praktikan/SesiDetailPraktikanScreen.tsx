@@ -535,8 +535,8 @@ const styles = StyleSheet.create({
   },
   statusBody: {
     color: colors.textMuted,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 12,
+    lineHeight: 16,
   },
   izinDetailBox: {
     backgroundColor: colors.bg,
@@ -566,10 +566,10 @@ const styles = StyleSheet.create({
   },
   secondaryOutlineBtn: {
     alignSelf: 'flex-start',
-    minHeight: 44,
+    minHeight: 40,
     borderRadius: 12,
     backgroundColor: colors.bg,
-    borderColor: colors.text,
+    borderColor: colors.primary,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -578,8 +578,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   secondaryOutlineBtnText: {
-    color: colors.text,
-    fontSize: 13,
+    color: colors.primary,
+    fontSize: 12,
     fontWeight: '700',
   },
   bottomActionBar: {
@@ -617,7 +617,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.soft,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 20,

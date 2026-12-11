@@ -1,15 +1,15 @@
-import { query, where } from '@react-native-firebase/firestore';
-import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { AuthContext } from '../../context/Auth.Context';
-import type { KategoriFinalIzin } from '../../data/firestoreType';
-import type { Praktikum, Role, SesiStatus, User } from '../../data/types';
-import { klasifikasikanAlasanIzin } from '../../services/ai';
+import { query, where } from "@react-native-firebase/firestore";
+import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { AuthContext } from "../../context/Auth.Context";
+import type { KategoriFinalIzin } from "../../data/firestoreType";
+import type { Praktikum, Role, SesiStatus, User } from "../../data/types";
+import { klasifikasikanAlasanIzin } from "../../services/ai";
 import {
   auth,
   isFirebaseConfigured,
   isNativeFirebaseConfigured,
   rnAuth,
-} from '../../services/firebase';
+} from "../../services/firebase";
 import {
   firestoreRefs,
   listenCollection,
@@ -18,23 +18,23 @@ import {
   readDocument,
   serverTimestamp,
   setDocument,
-} from '../../services/firebase/firestore';
+} from "../../services/firebase/firestore";
 
 export type { Praktikum, Role, SesiStatus, User };
 
 /** @deprecated Sementara untuk kompatibilitas file izin PM1/PM2; gunakan colors dari @/constants/theme */
-export { colors as WARNA } from '@/constants/theme';
+  export { colors as WARNA } from "@/constants/theme";
 
 const isFirestoreConfigured =
   isFirebaseConfigured || isNativeFirebaseConfigured;
 
 const PENGGUNA_KOSONG: User = {
-  id: '',
-  nama: '',
-  role: 'praktikan',
+  id: "",
+  nama: "",
+  role: "praktikan",
 };
 
-export type StatusIzinPraktikan = 'menunggu' | 'diterima' | 'ditolak';
+export type StatusIzinPraktikan = "menunggu" | "diterima" | "ditolak";
 
 export type PengajuanIzinRingkas = {
   id: string;
@@ -43,7 +43,7 @@ export type PengajuanIzinRingkas = {
   alasan: string;
   kategoriAI?: string;
   kategoriFinal?: KategoriFinalIzin;
-  statusKlasifikasi: 'berhasil' | 'gagal';
+  statusKlasifikasi: "berhasil" | "gagal";
   status: StatusIzinPraktikan;
   createdAt: string;
   reviewedBy?: string;
@@ -51,14 +51,14 @@ export type PengajuanIzinRingkas = {
 };
 
 export type AlasanGagalIzin =
-  | 'belum_login'
-  | 'sesi_tidak_ditemukan'
-  | 'sesi_ditutup'
-  | 'sudah_presensi'
-  | 'sudah_mengajukan'
-  | 'alasan_kosong'
-  | 'alasan_panjang'
-  | 'gagal_jaringan';
+  | "belum_login"
+  | "sesi_tidak_ditemukan"
+  | "sesi_ditutup"
+  | "sudah_presensi"
+  | "sudah_mengajukan"
+  | "alasan_kosong"
+  | "alasan_panjang"
+  | "gagal_jaringan";
 
 export type HasilPengajuanIzin =
   | {
@@ -101,24 +101,24 @@ export type Presensi = {
 };
 
 export const LABEL_STATUS: Record<SesiStatus, string> = {
-  belum_dibuka: 'Belum dibuka',
-  dibuka: 'Dibuka',
-  ditutup: 'Ditutup',
+  belum_dibuka: "Belum dibuka",
+  dibuka: "Dibuka",
+  ditutup: "Ditutup",
 };
 
 export const LABEL_STATUS_IZIN: Record<StatusIzinPraktikan, string> = {
-  menunggu: 'Menunggu',
-  diterima: 'Diterima',
-  ditolak: 'Ditolak',
+  menunggu: "Menunggu",
+  diterima: "Diterima",
+  ditolak: "Ditolak",
 };
 
 export function ambilTanggalHariIniJakarta(): string {
   try {
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
     });
     const hasil = formatter.format(new Date());
     if (/^\d{4}-\d{2}-\d{2}$/.test(hasil)) {
@@ -134,22 +134,22 @@ function konversiTimestampKeIso(nilai: unknown): string {
   if (!nilai) {
     return new Date().toISOString();
   }
-  if (typeof nilai === 'string') {
+  if (typeof nilai === "string") {
     return nilai;
   }
   if (
-    typeof nilai === 'object' &&
+    typeof nilai === "object" &&
     nilai !== null &&
-    'toDate' in nilai &&
-    typeof (nilai as { toDate?: () => Date }).toDate === 'function'
+    "toDate" in nilai &&
+    typeof (nilai as { toDate?: () => Date }).toDate === "function"
   ) {
     return (nilai as { toDate: () => Date }).toDate().toISOString();
   }
   if (
-    typeof nilai === 'object' &&
+    typeof nilai === "object" &&
     nilai !== null &&
-    'seconds' in nilai &&
-    typeof (nilai as { seconds: number }).seconds === 'number'
+    "seconds" in nilai &&
+    typeof (nilai as { seconds: number }).seconds === "number"
   ) {
     return new Date(
       (nilai as { seconds: number }).seconds * 1000,
@@ -296,7 +296,7 @@ function apakahSesiMilikKelasPraktikan(
   const jadwalDoc = rawSesi.jadwalId
     ? jadwalFirestore.find((j) => j.id === rawSesi.jadwalId)
     : undefined;
-  const resolvedKelasId = rawSesi.kelasId || jadwalDoc?.kelasId || '';
+  const resolvedKelasId = rawSesi.kelasId || jadwalDoc?.kelasId || "";
 
   if (resolvedKelasId && kelasDiikutiIds.includes(resolvedKelasId)) {
     return true;
@@ -306,7 +306,7 @@ function apakahSesiMilikKelasPraktikan(
     const namaSesiBersih = rawSesi.kelas
       .trim()
       .toLowerCase()
-      .replace(/^kelas\s+/i, '');
+      .replace(/^kelas\s+/i, "");
     return kelasFirestore.some((k) => {
       if (!kelasDiikutiIds.includes(k.id)) {
         return false;
@@ -314,7 +314,7 @@ function apakahSesiMilikKelasPraktikan(
       const namaKelasBersih = k.nama
         .trim()
         .toLowerCase()
-        .replace(/^kelas\s+/i, '');
+        .replace(/^kelas\s+/i, "");
       return (
         namaKelasBersih === namaSesiBersih ||
         k.id.toLowerCase() === rawSesi.kelas?.trim().toLowerCase()
@@ -454,16 +454,16 @@ function ensureFirestoreListeners(
                 id: activeUserId,
                 sesiId,
                 userId:
-                  typeof raw.userId === 'string' ? raw.userId : activeUserId,
+                  typeof raw.userId === "string" ? raw.userId : activeUserId,
                 waktu: konversiTimestampKeIso(
                   raw.recordedAt ?? raw.waktuHadir ?? raw.waktu,
                 ),
                 terlambat:
-                  typeof raw.terlambat === 'boolean'
+                  typeof raw.terlambat === "boolean"
                     ? raw.terlambat
                     : undefined,
                 menitTerlambat:
-                  typeof raw.menitTerlambat === 'number'
+                  typeof raw.menitTerlambat === "number"
                     ? raw.menitTerlambat
                     : undefined,
               };
@@ -499,18 +499,18 @@ function ensureFirestoreListeners(
               const raw = iData as unknown as Record<string, unknown>;
               const rawStatus = raw.status;
               const statusIzin: StatusIzinPraktikan =
-                rawStatus === 'diterima' ||
-                rawStatus === 'ditolak' ||
-                rawStatus === 'menunggu'
+                rawStatus === "diterima" ||
+                rawStatus === "ditolak" ||
+                rawStatus === "menunggu"
                   ? rawStatus
-                  : 'menunggu';
+                  : "menunggu";
               const statusKlasifikasi =
-                raw.statusKlasifikasi === 'berhasil' ? 'berhasil' : 'gagal';
+                raw.statusKlasifikasi === "berhasil" ? "berhasil" : "gagal";
               const rawKategoriFinal = raw.kategoriFinal;
               const kategoriFinal: KategoriFinalIzin | undefined =
-                rawKategoriFinal === 'absen' ||
-                rawKategoriFinal === 'izin' ||
-                rawKategoriFinal === 'sakit'
+                rawKategoriFinal === "absen" ||
+                rawKategoriFinal === "izin" ||
+                rawKategoriFinal === "sakit"
                   ? rawKategoriFinal
                   : undefined;
 
@@ -518,10 +518,10 @@ function ensureFirestoreListeners(
                 id: activeUserId,
                 sesiId,
                 userId:
-                  typeof raw.userId === 'string' ? raw.userId : activeUserId,
-                alasan: typeof raw.alasan === 'string' ? raw.alasan : '',
+                  typeof raw.userId === "string" ? raw.userId : activeUserId,
+                alasan: typeof raw.alasan === "string" ? raw.alasan : "",
                 kategoriAI:
-                  typeof raw.kategoriAI === 'string'
+                  typeof raw.kategoriAI === "string"
                     ? raw.kategoriAI
                     : undefined,
                 kategoriFinal,
@@ -529,7 +529,7 @@ function ensureFirestoreListeners(
                 status: statusIzin,
                 createdAt: konversiTimestampKeIso(raw.createdAt),
                 reviewedBy:
-                  typeof raw.reviewedBy === 'string'
+                  typeof raw.reviewedBy === "string"
                     ? raw.reviewedBy
                     : undefined,
                 reviewedAt: raw.reviewedAt
@@ -592,7 +592,7 @@ function ensureFirestoreListeners(
     for (const kelasId of targetKelasIds) {
       if (!jadwalKelasUnsubs.has(kelasId)) {
         const unsubJadwalKelas = listenCollection(
-          query(firestoreRefs.jadwal(), where('kelasId', '==', kelasId)),
+          query(firestoreRefs.jadwal(), where("kelasId", "==", kelasId)),
           (docs) => {
             const items: JadwalFirestoreDoc[] = [];
             for (const docSnap of docs) {
@@ -600,23 +600,23 @@ function ensureFirestoreListeners(
               items.push({
                 id: docSnap.id,
                 kelasId:
-                  typeof data.kelasId === 'string' ? data.kelasId : kelasId,
+                  typeof data.kelasId === "string" ? data.kelasId : kelasId,
                 pertemuanKe:
-                  typeof data.pertemuanKe === 'number' ? data.pertemuanKe : 1,
+                  typeof data.pertemuanKe === "number" ? data.pertemuanKe : 1,
                 tanggal:
-                  typeof data.tanggal === 'string'
+                  typeof data.tanggal === "string"
                     ? data.tanggal
                     : ambilTanggalHariIniJakarta(),
                 jamMulai:
-                  typeof data.jamMulai === 'string' ? data.jamMulai : '08:00',
+                  typeof data.jamMulai === "string" ? data.jamMulai : "08:00",
                 jamSelesai:
-                  typeof data.jamSelesai === 'string'
+                  typeof data.jamSelesai === "string"
                     ? data.jamSelesai
-                    : '10:00',
+                    : "10:00",
                 lokasi:
-                  typeof data.lokasi === 'string'
+                  typeof data.lokasi === "string"
                     ? data.lokasi
-                    : 'Laboratorium',
+                    : "Laboratorium",
                 aktif: data.aktif !== false,
               });
             }
@@ -635,7 +635,7 @@ function ensureFirestoreListeners(
       if (!sesiKelasUnsubs.has(kelasId)) {
         pendingSesiKelasIds.add(kelasId);
         const unsubSesiKelas = listenCollection(
-          query(firestoreRefs.sesi(), where('kelasId', '==', kelasId)),
+          query(firestoreRefs.sesi(), where("kelasId", "==", kelasId)),
           (docs) => {
             const items: SesiFirestoreRaw[] = [];
             for (const docSnap of docs) {
@@ -645,56 +645,56 @@ function ensureFirestoreListeners(
               }
               const rawStatus = data.status;
               const status: SesiStatus =
-                rawStatus === 'dibuka' ||
-                rawStatus === 'ditutup' ||
-                rawStatus === 'belum_dibuka'
+                rawStatus === "dibuka" ||
+                rawStatus === "ditutup" ||
+                rawStatus === "belum_dibuka"
                   ? rawStatus
-                  : 'belum_dibuka';
+                  : "belum_dibuka";
 
               items.push({
                 id: docSnap.id,
                 jadwalId:
-                  typeof data.jadwalId === 'string' && data.jadwalId
+                  typeof data.jadwalId === "string" && data.jadwalId
                     ? data.jadwalId
                     : undefined,
                 kelasId:
-                  typeof data.kelasId === 'string' && data.kelasId
+                  typeof data.kelasId === "string" && data.kelasId
                     ? data.kelasId
                     : kelasId,
                 praktikumId:
-                  typeof data.praktikumId === 'string' && data.praktikumId
+                  typeof data.praktikumId === "string" && data.praktikumId
                     ? data.praktikumId
                     : undefined,
                 namaPraktikum:
-                  typeof data.praktikum === 'string'
+                  typeof data.praktikum === "string"
                     ? data.praktikum
-                    : typeof data.namaPraktikum === 'string'
+                    : typeof data.namaPraktikum === "string"
                       ? data.namaPraktikum
                       : undefined,
                 pertemuanKe:
-                  typeof data.pertemuanKe === 'number'
+                  typeof data.pertemuanKe === "number"
                     ? data.pertemuanKe
                     : undefined,
-                kelas: typeof data.kelas === 'string' ? data.kelas : undefined,
+                kelas: typeof data.kelas === "string" ? data.kelas : undefined,
                 lab:
-                  typeof data.lab === 'string'
+                  typeof data.lab === "string"
                     ? data.lab
-                    : typeof data.lokasi === 'string'
+                    : typeof data.lokasi === "string"
                       ? data.lokasi
                       : undefined,
                 tanggal:
-                  typeof data.tanggal === 'string' ? data.tanggal : undefined,
+                  typeof data.tanggal === "string" ? data.tanggal : undefined,
                 jamMulai:
-                  typeof data.jamMulai === 'string' ? data.jamMulai : undefined,
+                  typeof data.jamMulai === "string" ? data.jamMulai : undefined,
                 jamSelesai:
-                  typeof data.jamSelesai === 'string'
+                  typeof data.jamSelesai === "string"
                     ? data.jamSelesai
                     : undefined,
                 status,
                 catatan:
-                  typeof data.catatan === 'string' ? data.catatan : undefined,
-                hadir: typeof data.hadir === 'number' ? data.hadir : undefined,
-                total: typeof data.total === 'number' ? data.total : undefined,
+                  typeof data.catatan === "string" ? data.catatan : undefined,
+                hadir: typeof data.hadir === "number" ? data.hadir : undefined,
+                total: typeof data.total === "number" ? data.total : undefined,
               });
             }
 
@@ -708,14 +708,14 @@ function ensureFirestoreListeners(
             perbaruiStatusLoading();
           },
           (err) => {
-            const code = ((err as { code?: string })?.code ?? '').toLowerCase();
+            const code = ((err as { code?: string })?.code ?? "").toLowerCase();
             sesiPerKelasMap.set(kelasId, []);
             pendingSesiKelasIds.delete(kelasId);
             if (pendingSesiKelasIds.size === 0) {
               sesiLoaded = true;
             }
             if (
-              code.includes('permission-denied') &&
+              code.includes("permission-denied") &&
               !rnAuth.currentUser &&
               !auth?.currentUser
             ) {
@@ -724,14 +724,14 @@ function ensureFirestoreListeners(
             }
             gabungkanSesiKelas();
             if (
-              (code.includes('unavailable') ||
-                code.includes('network') ||
-                code.includes('deadline-exceeded')) &&
+              (code.includes("unavailable") ||
+                code.includes("network") ||
+                code.includes("deadline-exceeded")) &&
               localState.sesiFirestore.length === 0
             ) {
               updateState({
                 errorFirestore:
-                  'Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang.',
+                  "Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang.",
               });
             }
             perbaruiStatusLoading();
@@ -756,18 +756,19 @@ function ensureFirestoreListeners(
         return;
       }
 
-      const role: Role = userProfile.role ?? 'praktikan';
+      const role: Role = userProfile.role ?? "praktikan";
       updateState({
         firebaseUser: {
           id: activeUserId,
           nama:
-            typeof userProfile.nama === 'string' && userProfile.nama.trim()
+            typeof userProfile.nama === "string" && userProfile.nama.trim()
               ? userProfile.nama.trim()
-              : 'Praktikan',
+              : "Praktikan",
           role,
-          nim: typeof userProfile.nim === 'string' ? userProfile.nim : undefined,
+          nim:
+            typeof userProfile.nim === "string" ? userProfile.nim : undefined,
           email:
-            typeof userProfile.email === 'string'
+            typeof userProfile.email === "string"
               ? userProfile.email
               : undefined,
         },
@@ -784,7 +785,7 @@ function ensureFirestoreListeners(
   const praktikumUnsub = listenCollection(
     query(
       firestoreRefs.praktikum(),
-      where('praktikanUids', 'array-contains', activeUserId),
+      where("praktikanUids", "array-contains", activeUserId),
     ),
     (docs) => {
       const items: Praktikum[] = [];
@@ -795,13 +796,13 @@ function ensureFirestoreListeners(
         }
         items.push({
           id: docSnap.id,
-          nama: typeof data.nama === 'string' ? data.nama : 'Praktikum',
+          nama: typeof data.nama === "string" ? data.nama : "Praktikum",
           lab:
-            typeof data.lab === 'string'
+            typeof data.lab === "string"
               ? data.lab
-              : typeof data.deskripsi === 'string' && data.deskripsi
+              : typeof data.deskripsi === "string" && data.deskripsi
                 ? data.deskripsi
-                : 'Laboratorium',
+                : "Laboratorium",
         });
       }
       updateState({ praktikumFirestore: items });
@@ -862,7 +863,7 @@ function ensureFirestoreListeners(
                   nama: kelasDoc.nama,
                   praktikumId: kelasDoc.praktikumId,
                   labId:
-                    typeof kelasDoc.labId === 'string' && kelasDoc.labId.trim()
+                    typeof kelasDoc.labId === "string" && kelasDoc.labId.trim()
                       ? kelasDoc.labId.trim()
                       : undefined,
                   aktif: true,
@@ -884,12 +885,12 @@ function ensureFirestoreListeners(
             },
             (err) => {
               const code = (
-                (err as { code?: string })?.code ?? ''
+                (err as { code?: string })?.code ?? ""
               ).toLowerCase();
               const isOffline =
-                code.includes('unavailable') ||
-                code.includes('network') ||
-                code.includes('deadline-exceeded');
+                code.includes("unavailable") ||
+                code.includes("network") ||
+                code.includes("deadline-exceeded");
               pendingKelasIds.delete(kelasId);
               if (!activeMembershipKelasIds.has(kelasId)) return;
               anggotaSet.delete(kelasId);
@@ -898,8 +899,8 @@ function ensureFirestoreListeners(
                 kelasFirestore: Array.from(kelasById.values()),
                 kelasDiikutiIds: Array.from(anggotaSet),
                 errorFirestore: isOffline
-                  ? 'Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang.'
-                  : 'Gagal memuat data kelas praktikum. Silakan muat ulang beberapa saat lagi.',
+                  ? "Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang."
+                  : "Gagal memuat data kelas praktikum. Silakan muat ulang beberapa saat lagi.",
               });
               sinkronkanListenerJadwalDanSesiPerKelas(new Set(anggotaSet));
               if (pendingKelasIds.size === 0) kelasLoaded = true;
@@ -929,17 +930,17 @@ function ensureFirestoreListeners(
       }
     },
     (err) => {
-      const code = (err as { code?: string }).code ?? 'unknown';
+      const code = (err as { code?: string }).code ?? "unknown";
       kelasLoaded = true;
       sesiLoaded = true;
       updateState({
         isLoadingFirestore: false,
         errorFirestore:
-          code.toLowerCase().includes('unavailable') ||
-          code.toLowerCase().includes('network') ||
-          code.toLowerCase().includes('deadline-exceeded')
-            ? 'Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang.'
-            : 'Gagal memuat keanggotaan kelas praktikum. Silakan muat ulang beberapa saat lagi.',
+          code.toLowerCase().includes("unavailable") ||
+          code.toLowerCase().includes("network") ||
+          code.toLowerCase().includes("deadline-exceeded")
+            ? "Perangkat sedang offline atau koneksi tidak stabil. Periksa jaringan internet lalu muat ulang."
+            : "Gagal memuat keanggotaan kelas praktikum. Silakan muat ulang beberapa saat lagi.",
       });
     },
   );
@@ -978,7 +979,7 @@ export function usePraktikanStore() {
     if (authProfile) {
       return {
         id: authProfile.uid,
-        nama: authProfile.nama || 'Praktikan',
+        nama: authProfile.nama || "Praktikan",
         role: authProfile.role,
         nim: authProfile.nim,
         email: authProfile.email,
@@ -991,8 +992,8 @@ export function usePraktikanStore() {
           snapshot.firebaseUser?.nama ||
           authUser.displayName ||
           authUser.email ||
-          'Praktikan',
-        role: snapshot.firebaseUser?.role ?? 'praktikan',
+          "Praktikan",
+        role: snapshot.firebaseUser?.role ?? "praktikan",
         nim: snapshot.firebaseUser?.nim,
         email: authUser.email ?? undefined,
       };
@@ -1056,12 +1057,12 @@ export function usePraktikanStore() {
       const jadwalDoc = raw.jadwalId
         ? snapshot.jadwalFirestore.find((j) => j.id === raw.jadwalId)
         : undefined;
-      const resolvedKelasId = raw.kelasId ?? jadwalDoc?.kelasId ?? '';
+      const resolvedKelasId = raw.kelasId ?? jadwalDoc?.kelasId ?? "";
       const kelasDoc = resolvedKelasId
         ? snapshot.kelasFirestore.find((k) => k.id === resolvedKelasId)
         : undefined;
       const resolvedPraktikumId =
-        raw.praktikumId ?? kelasDoc?.praktikumId ?? '';
+        raw.praktikumId ?? kelasDoc?.praktikumId ?? "";
       const praktikumDoc = praktikum.find((p) => p.id === resolvedPraktikumId);
 
       return {
@@ -1070,20 +1071,15 @@ export function usePraktikanStore() {
         kelasId: resolvedKelasId || undefined,
         labId: kelasDoc?.labId,
         praktikumId: resolvedPraktikumId,
-        namaPraktikum: raw.namaPraktikum ?? praktikumDoc?.nama ?? 'Praktikum',
+        namaPraktikum: raw.namaPraktikum ?? praktikumDoc?.nama ?? "Praktikum",
         pertemuanKe: raw.pertemuanKe ?? jadwalDoc?.pertemuanKe ?? 1,
-        kelas: raw.kelas ?? kelasDoc?.nama ?? 'A',
+        kelas: raw.kelas ?? kelasDoc?.nama ?? "A",
         lab:
-          raw.lab ??
-          jadwalDoc?.lokasi ??
-          praktikumDoc?.lab ??
-          'Laboratorium',
+          raw.lab ?? jadwalDoc?.lokasi ?? praktikumDoc?.lab ?? "Laboratorium",
         tanggal:
-          raw.tanggal ??
-          jadwalDoc?.tanggal ??
-          ambilTanggalHariIniJakarta(),
-        jamMulai: raw.jamMulai ?? jadwalDoc?.jamMulai ?? '08:00',
-        jamSelesai: raw.jamSelesai ?? jadwalDoc?.jamSelesai ?? '10:00',
+          raw.tanggal ?? jadwalDoc?.tanggal ?? ambilTanggalHariIniJakarta(),
+        jamMulai: raw.jamMulai ?? jadwalDoc?.jamMulai ?? "08:00",
+        jamSelesai: raw.jamSelesai ?? jadwalDoc?.jamSelesai ?? "10:00",
         status: raw.status,
         catatan: raw.catatan,
         hadir: raw.hadir,
@@ -1131,12 +1127,12 @@ export function usePraktikanStore() {
     sesiIdInput: string,
     alasanInput: string,
   ): Promise<HasilPengajuanIzin> => {
-    const userId = currentUser?.id || '';
+    const userId = currentUser?.id || "";
     if (!userId || !isAuthenticated || !currentUser) {
       return {
         ok: false,
-        reason: 'belum_login',
-        pesan: 'Silakan masuk menggunakan akun Praktikan terlebih dahulu.',
+        reason: "belum_login",
+        pesan: "Silakan masuk menggunakan akun Praktikan terlebih dahulu.",
       };
     }
 
@@ -1146,17 +1142,17 @@ export function usePraktikanStore() {
     if (!targetSesi) {
       return {
         ok: false,
-        reason: 'sesi_tidak_ditemukan',
-        pesan: 'Sesi praktikum tidak ditemukan.',
+        reason: "sesi_tidak_ditemukan",
+        pesan: "Sesi praktikum tidak ditemukan.",
       };
     }
 
-    if (targetSesi.status === 'ditutup') {
+    if (targetSesi.status === "ditutup") {
       return {
         ok: false,
-        reason: 'sesi_ditutup',
+        reason: "sesi_ditutup",
         pesan:
-          'Sesi praktikum telah ditutup sehingga pengajuan izin tidak dapat dikirim.',
+          "Sesi praktikum telah ditutup sehingga pengajuan izin tidak dapat dikirim.",
       };
     }
 
@@ -1166,18 +1162,18 @@ export function usePraktikanStore() {
     if (sudahPresensi) {
       return {
         ok: false,
-        reason: 'sudah_presensi',
+        reason: "sudah_presensi",
         pesan:
-          'Kamu sudah tercatat hadir pada sesi ini sehingga tidak dapat mengajukan izin.',
+          "Kamu sudah tercatat hadir pada sesi ini sehingga tidak dapat mengajukan izin.",
       };
     }
 
     if (pengajuanIzinMap[targetSesi.id]) {
       return {
         ok: false,
-        reason: 'sudah_mengajukan',
+        reason: "sudah_mengajukan",
         pesan:
-          'Kamu sudah mengajukan izin pada sesi ini. Alasan izin yang sudah dikirim tidak dapat diubah.',
+          "Kamu sudah mengajukan izin pada sesi ini. Alasan izin yang sudah dikirim tidak dapat diubah.",
       };
     }
 
@@ -1185,14 +1181,14 @@ export function usePraktikanStore() {
     if (alasanBersih.length === 0) {
       return {
         ok: false,
-        reason: 'alasan_kosong',
-        pesan: 'Alasan ketidakhadiran wajib diisi.',
+        reason: "alasan_kosong",
+        pesan: "Alasan ketidakhadiran wajib diisi.",
       };
     }
     if (alasanBersih.length < 10 || alasanBersih.length > 500) {
       return {
         ok: false,
-        reason: 'alasan_panjang',
+        reason: "alasan_panjang",
         pesan: `Alasan izin wajib berisi 10 sampai 500 karakter (saat ini ${alasanBersih.length} karakter).`,
       };
     }
@@ -1203,8 +1199,8 @@ export function usePraktikanStore() {
     ) {
       return {
         ok: false,
-        reason: 'belum_login',
-        pesan: 'Sesi autentikasi Firebase tidak aktif. Silakan masuk kembali.',
+        reason: "belum_login",
+        pesan: "Sesi autentikasi Firebase tidak aktif. Silakan masuk kembali.",
       };
     }
 
@@ -1222,7 +1218,7 @@ export function usePraktikanStore() {
           alasan: alasanBersih,
           statusKlasifikasi: hasilAI.statusKlasifikasi,
           ...(hasilAI.kategoriAI ? { kategoriAI: hasilAI.kategoriAI } : {}),
-          status: 'menunggu',
+          status: "menunggu",
           createdAt: serverTimestamp(),
         },
       );
@@ -1235,7 +1231,7 @@ export function usePraktikanStore() {
         alasan: alasanBersih,
         kategoriAI: hasilAI.kategoriAI,
         statusKlasifikasi: hasilAI.statusKlasifikasi,
-        status: 'menunggu',
+        status: "menunggu",
         createdAt: waktuSekarang,
       };
 
@@ -1254,33 +1250,33 @@ export function usePraktikanStore() {
       };
     } catch (err) {
       updateState({ isSubmittingIzin: false });
-      const code = (err as { code?: string })?.code ?? '';
+      const code = (err as { code?: string })?.code ?? "";
 
-      if (code.includes('permission-denied')) {
+      if (code.includes("permission-denied")) {
         const latestSesiDoc = await readDocument(
           firestoreRefs.sesiDoc(targetFirestoreSesiId),
         ).catch(() => null);
-        if (latestSesiDoc?.status === 'ditutup') {
+        if (latestSesiDoc?.status === "ditutup") {
           return {
             ok: false,
-            reason: 'sesi_ditutup',
+            reason: "sesi_ditutup",
             pesan:
-              'Sesi praktikum telah ditutup sehingga pengajuan izin tidak dapat dikirim.',
+              "Sesi praktikum telah ditutup sehingga pengajuan izin tidak dapat dikirim.",
           };
         }
         return {
           ok: false,
-          reason: 'sesi_ditutup',
+          reason: "sesi_ditutup",
           pesan:
-            'Pengajuan izin ditolak oleh aturan keamanan server (sesi mungkin sudah ditutup atau kamu sudah memiliki pengajuan/presensi pada sesi ini).',
+            "Pengajuan izin ditolak oleh aturan keamanan server (sesi mungkin sudah ditutup atau kamu sudah memiliki pengajuan/presensi pada sesi ini).",
         };
       }
 
       return {
         ok: false,
-        reason: 'gagal_jaringan',
+        reason: "gagal_jaringan",
         pesan:
-          'Gagal menyimpan pengajuan izin ke Cloud Firestore. Periksa koneksi internet kamu dan coba lagi.',
+          "Gagal menyimpan pengajuan izin ke Cloud Firestore. Periksa koneksi internet kamu dan coba lagi.",
       };
     }
   };
@@ -1312,16 +1308,17 @@ export function ambilNamaPraktikum(
   praktikumId: string,
   namaLangsung?: string,
 ): string {
-  if (namaLangsung && namaLangsung.trim()) {
-    return namaLangsung.trim();
+  const namaBersih = namaLangsung?.trim();
+  if (namaBersih && namaBersih.toLocaleLowerCase("id-ID") !== "praktikum") {
+    return namaBersih;
   }
   return (
-    praktikumList.find((item) => item.id === praktikumId)?.nama ?? 'Praktikum'
+    praktikumList.find((item) => item.id === praktikumId)?.nama ?? "Praktikum"
   );
 }
 
 export function formatTanggalIndonesia(tanggal: string): string {
-  const bagian = tanggal.split('-').map(Number);
+  const bagian = tanggal.split("-").map(Number);
   if (bagian.length !== 3 || bagian.some((n) => Number.isNaN(n))) {
     return tanggal;
   }
@@ -1329,35 +1326,35 @@ export function formatTanggalIndonesia(tanggal: string): string {
   const date = new Date(Date.UTC(tahun, bulan - 1, hari, 5, 0, 0));
 
   return date
-    .toLocaleDateString('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
+    .toLocaleDateString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
     })
-    .replace('.', '');
+    .replace(".", "");
 }
 
 export function formatRentangJam(jamMulai: string, jamSelesai: string): string {
-  return `${jamMulai.replace(':', '.')} - ${jamSelesai.replace(':', '.')} WIB`;
+  return `${jamMulai.replace(":", ".")} - ${jamSelesai.replace(":", ".")} WIB`;
 }
 
 export function formatJamPresensi(waktuIso: string): string {
   const date = new Date(waktuIso);
   if (Number.isNaN(date.getTime())) {
-    return '-';
+    return "-";
   }
   try {
-    const formatter = new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      hour: '2-digit',
-      minute: '2-digit',
+    const formatter = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
       hour12: false,
     });
-    return formatter.format(date).replace(':', '.');
+    return formatter.format(date).replace(":", ".");
   } catch {
-    const jam = String(date.getHours()).padStart(2, '0');
-    const menit = String(date.getMinutes()).padStart(2, '0');
+    const jam = String(date.getHours()).padStart(2, "0");
+    const menit = String(date.getMinutes()).padStart(2, "0");
     return `${jam}.${menit}`;
   }
 }
@@ -1365,17 +1362,17 @@ export function formatJamPresensi(waktuIso: string): string {
 export function formatWaktuLengkapWib(waktuIso: string): string {
   const date = new Date(waktuIso);
   if (Number.isNaN(date.getTime())) {
-    return '-';
+    return "-";
   }
   try {
     const tanggal = date
-      .toLocaleDateString('id-ID', {
-        timeZone: 'Asia/Jakarta',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
+      .toLocaleDateString("id-ID", {
+        timeZone: "Asia/Jakarta",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
       })
-      .replace('.', '');
+      .replace(".", "");
     const jam = formatJamPresensi(waktuIso);
     return `${tanggal} · ${jam} WIB`;
   } catch {

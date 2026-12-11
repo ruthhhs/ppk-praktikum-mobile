@@ -1,5 +1,5 @@
 import { HeaderBeranda } from "@/components/beranda/HeaderBeranda";
-import { EmptySesiCard, SesiCard } from "@/components/sesi";
+import { EmptySesiCard, SesiAktifCard, SesiCard } from "@/components/sesi";
 import { firestoreRefs, listenCollection } from "@/services/firebase/firestore";
 import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
@@ -162,56 +162,6 @@ function KartuRingkasan({ judul, jumlah }: { judul: string; jumlah: number }) {
 // =====================================
 // COMPONENT JADWAL
 // =====================================
-
-// =====================================
-// COMPONENT SESI AKTIF
-// =====================================
-
-function KartuSesiAktif({
-  kelasNama,
-  lokasi,
-  pertemuanKe,
-}: {
-  kelasNama: string;
-  lokasi: string;
-  pertemuanKe: number;
-}) {
-  return (
-    <View style={styles.sessionCard}>
-      <View style={styles.sessionTop}>
-        <View style={styles.sessionIcon}>
-          <Text style={styles.sessionIconText}>●</Text>
-        </View>
-
-        <View style={styles.sessionInfo}>
-          <Text style={styles.sessionTitle}>{kelasNama}</Text>
-
-          <Text style={styles.sessionSubtitle}>
-            Pertemuan {pertemuanKe || "-"}
-          </Text>
-        </View>
-
-        <View style={styles.liveBadge}>
-          <View style={styles.badgeDot} />
-          <Text style={styles.liveBadgeText}>AKTIF</Text>
-        </View>
-      </View>
-
-      <View style={styles.divider} />
-
-      <InfoBaris label="LOKASI" nilai={lokasi || "-"} />
-    </View>
-  );
-}
-
-function InfoBaris({ label, nilai }: { label: string; nilai: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{nilai}</Text>
-    </View>
-  );
-}
 
 // =====================================
 // COMPONENT PEMBAYARAN
@@ -446,19 +396,25 @@ export default function BerandaAslabScreen() {
           ) : (
             <>
               {dashboard.sesiAktif.map((item) => (
-                <KartuSesiAktif
+                <SesiAktifCard
                   key={item.id}
-                  kelasNama={item.kelasNama}
-                  lokasi={item.lokasi}
-                  pertemuanKe={item.pertemuanKe}
+                  sesi={{
+                    id: item.id,
+                    pertemuanKe: item.pertemuanKe,
+                    kelas: item.kelasNama,
+                    lab: item.lokasi,
+                    tanggal: item.tanggal,
+                    jamMulai: item.jamMulai,
+                    jamSelesai: item.jamSelesai,
+                    status: item.status,
+                  }}
+                  namaPraktikum={`${item.praktikumNama} · ${item.kelasNama}`}
+                  namaAsisten={item.asistenNama}
                 />
               ))}
               {jadwalBerlangsungTambahan.map((item) => (
-                <SesiCard
+                <SesiAktifCard
                   key={item.id}
-                  variant="aslab"
-                  namaAsisten={item.asistenNama}
-                  namaPraktikum={`${item.praktikumNama} - ${item.kelasNama}`}
                   sesi={{
                     id: item.id,
                     pertemuanKe: item.pertemuanKe,
@@ -469,7 +425,8 @@ export default function BerandaAslabScreen() {
                     jamSelesai: item.jamSelesai,
                     status: "dibuka",
                   }}
-                  badge={{ label: "Berlangsung", tone: "sukses" }}
+                  namaPraktikum={`${item.praktikumNama} · ${item.kelasNama}`}
+                  namaAsisten={item.asistenNama}
                 />
               ))}
             </>

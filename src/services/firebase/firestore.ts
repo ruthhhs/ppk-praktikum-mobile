@@ -1,51 +1,51 @@
 import type {
-    JadwalDoc,
-    KelasDoc,
-    KodePresensiDoc,
-    KunciSesiAsprakDoc,
-    KunciSesiLaboratoriumDoc,
-    PembayaranDoc,
-    PengajuanIzinDoc,
-    PesertaDoc,
-    PraktikumDoc,
-    PresensiDoc,
-    SesiDoc,
-    TagihanDoc,
+  JadwalDoc,
+  KelasDoc,
+  KodePresensiDoc,
+  KunciSesiAsprakDoc,
+  KunciSesiLaboratoriumDoc,
+  PembayaranDoc,
+  PengajuanIzinDoc,
+  PesertaDoc,
+  PraktikumDoc,
+  PresensiDoc,
+  SesiDoc,
+  TagihanDoc,
 } from "@/data/firestoreType";
 import type { LaboratoriumDoc } from "@/data/lokasi";
 import { LABORATORIUM_TETAP } from "@/data/lokasi";
 import type {
-    NotifikasiDoc,
-    PerangkatDoc,
-    PlatformPerangkat,
+  NotifikasiDoc,
+  PerangkatDoc,
+  PlatformPerangkat,
 } from "@/data/notifikasi";
 import type { UserProfile } from "@/data/types";
 import type {
-    CollectionReference,
-    DocumentData,
-    DocumentReference,
-    FirestoreError,
-    Query,
-    Unsubscribe,
-    UpdateData,
-    WithFieldValue,
+  CollectionReference,
+  DocumentData,
+  DocumentReference,
+  FirestoreError,
+  Query,
+  Unsubscribe,
+  UpdateData,
+  WithFieldValue,
 } from "@react-native-firebase/firestore";
 import {
-    addDoc,
-    arrayUnion,
-    collection,
-    collectionGroup,
-    deleteDoc,
-    doc,
-    getDoc,
-    getDocs,
-    onSnapshot,
-    query,
-    serverTimestamp,
-    setDoc,
-    updateDoc,
-    where,
-    writeBatch,
+  addDoc,
+  arrayUnion,
+  collection,
+  collectionGroup,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
 } from "@react-native-firebase/firestore";
 import { rnDb } from "./index";
 
@@ -269,7 +269,15 @@ export async function tambahPeserta(
   nim?: string,
 ): Promise<void> {
   const pesertaRef = firestoreRefs.pesertaDoc(kelasId, uid);
-  const pesertaSaatIni = await getDoc(pesertaRef);
+  const [pesertaSaatIni, kelasSaatIni] = await Promise.all([
+    getDoc(pesertaRef),
+    getDoc(firestoreRefs.kelasDoc(kelasId)),
+  ]);
+  const praktikumId = kelasSaatIni.data()?.praktikumId;
+  if (!praktikumId) {
+    throw new Error("Praktikum kelas tidak ditemukan.");
+  }
+
   const batch = writeBatch(rnDb);
 
   if (pesertaSaatIni.exists()) {
@@ -289,6 +297,10 @@ export async function tambahPeserta(
   }
 
   batch.update(firestoreRefs.kelasDoc(kelasId), {
+    praktikanUids: arrayUnion(uid),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(firestoreRefs.praktikumDoc(praktikumId), {
     praktikanUids: arrayUnion(uid),
     updatedAt: serverTimestamp(),
   });
