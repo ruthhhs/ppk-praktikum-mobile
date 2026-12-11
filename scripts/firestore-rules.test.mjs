@@ -1,21 +1,21 @@
 import {
-  assertFails,
-  assertSucceeds,
-  initializeTestEnvironment,
+    assertFails,
+    assertSucceeds,
+    initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-  updateDoc,
-  where,
-  writeBatch,
+    collection,
+    deleteDoc,
+    doc,
+    getDoc,
+    getDocs,
+    query,
+    serverTimestamp,
+    setDoc,
+    Timestamp,
+    updateDoc,
+    where,
+    writeBatch,
 } from "firebase/firestore";
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
@@ -275,15 +275,12 @@ beforeEach(async () => {
     });
 
     for (const sesiId of [SESI_OPEN_ID, SESI_SECOND_ID]) {
-      await setDoc(
-        doc(db, "sesi", sesiId, "kodeLolos", PRAKTIKAN_UID),
-        {
-          sesiId,
-          uid: PRAKTIKAN_UID,
-          berlakuSampai: tiketSampai,
-          createdAt: now,
-        },
-      );
+      await setDoc(doc(db, "sesi", sesiId, "kodeLolos", PRAKTIKAN_UID), {
+        sesiId,
+        uid: PRAKTIKAN_UID,
+        berlakuSampai: tiketSampai,
+        createdAt: now,
+      });
     }
 
     await setDoc(doc(db, "tagihan", TAGIHAN_ID), {
@@ -525,6 +522,13 @@ test("Asprak hanya dapat membaca kelas yang ditugaskan", async () => {
   await assertFails(getDoc(doc(db, "kelas", KELAS_OTHER_ID)));
 });
 
+test("Asprak dapat membaca dokumen praktikum tanpa dapat melisting koleksi", async () => {
+  const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
+
+  await assertSucceeds(getDoc(doc(db, "praktikum", PRAKTIKUM_ID)));
+  await assertFails(getDocs(collection(db, "praktikum")));
+});
+
 test("Aslab dapat membuat query praktikum miliknya", async () => {
   const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
 
@@ -555,7 +559,9 @@ test("Aslab dapat membuat query kelas praktikum miliknya", async () => {
   const db = testEnv.authenticatedContext(ASLAB_UID).firestore();
 
   await assertSucceeds(
-    getDocs(query(collection(db, "kelas"), where("praktikumId", "==", PRAKTIKUM_ID))),
+    getDocs(
+      query(collection(db, "kelas"), where("praktikumId", "==", PRAKTIKUM_ID)),
+    ),
   );
 });
 
@@ -584,7 +590,9 @@ test("Aslab dapat membuat query tagihan dan pembayaran praktikum miliknya", asyn
   );
 
   await assertSucceeds(
-    getDocs(query(collection(db, "pembayaran"), where("tagihanId", "==", TAGIHAN_ID))),
+    getDocs(
+      query(collection(db, "pembayaran"), where("tagihanId", "==", TAGIHAN_ID)),
+    ),
   );
 });
 
@@ -678,9 +686,7 @@ test("Aslab pemilik kelas dapat membuat jadwal", async () => {
 test("Asprak dapat membuka sesi kelasnya", async () => {
   const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
 
-  await assertSucceeds(
-    bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID),
-  );
+  await assertSucceeds(bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID));
 });
 
 test("Asprak dapat membuka sesi setelah mulai memakai waktu jadwal, bukan timestamp sesi lama", async () => {
@@ -700,21 +706,15 @@ test("Asprak dapat membuka sesi setelah mulai memakai waktu jadwal, bukan timest
 
   const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
 
-  await assertSucceeds(
-    bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID),
-  );
+  await assertSucceeds(bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID));
 });
 
 test("Asprak dapat menutup sesi dan tidak dapat membukanya kembali", async () => {
   const db = testEnv.authenticatedContext(ASPRAK_UID).firestore();
 
-  await assertSucceeds(
-    bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID),
-  );
+  await assertSucceeds(bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_UID));
 
-  await assertSucceeds(
-    tutupSesiUji(db, SESI_PENDING_ID, ASPRAK_UID),
-  );
+  await assertSucceeds(tutupSesiUji(db, SESI_PENDING_ID, ASPRAK_UID));
 
   await assertFails(
     updateDoc(doc(db, "sesi", SESI_PENDING_ID), {
@@ -944,9 +944,7 @@ test("role asisten lama tetap dapat mengakses kelas sebagai Asprak", async () =>
 
   await assertSucceeds(getDoc(doc(db, "kelas", KELAS_ID)));
 
-  await assertSucceeds(
-    bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_LEGACY_UID),
-  );
+  await assertSucceeds(bukaSesiUji(db, SESI_PENDING_ID, ASPRAK_LEGACY_UID));
 });
 
 test("Asprak tidak dapat mengubah status aktif jadwal", async () => {
