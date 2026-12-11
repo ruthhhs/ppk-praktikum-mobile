@@ -1,3 +1,12 @@
+import Button from "@/components/ui/Button";
+import { colors } from "@/constants/theme";
+import type { SesiStatus } from "@/data/firestoreType";
+import type { LaboratoriumDenganId } from "@/data/lokasi";
+import {
+  waktuJakarta,
+  type AktivitasLab,
+  type AktivitasLabItem,
+} from "@/services/peta/aktivitasLab";
 import {
   ActivityIndicator,
   Pressable,
@@ -7,14 +16,6 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import Button from "@/components/ui/Button";
-import type { SesiStatus } from "@/data/firestoreType";
-import type { LaboratoriumDenganId } from "@/data/lokasi";
-import {
-  waktuJakarta,
-  type AktivitasLab,
-  type AktivitasLabItem,
-} from "@/services/peta/aktivitasLab";
 
 // Panel info yang muncul saat marker lab diketuk (FR-5). Murni presentasional:
 // data aktivitas dihitung di luar (hitungAktivitasLab) dan masuk lewat props.
@@ -69,9 +70,13 @@ const STATUS_SESI: Record<
   SesiStatus,
   { label: string; latar: string; teks: string }
 > = {
-  belum_dibuka: { label: "Belum dibuka", latar: "#F3F4F6", teks: "#4B5563" },
-  dibuka: { label: "Dibuka", latar: "#DCFCE7", teks: "#166534" },
-  ditutup: { label: "Ditutup", latar: "#FEE2E2", teks: "#991B1B" },
+  belum_dibuka: {
+    label: "Belum dibuka",
+    latar: colors.soft,
+    teks: colors.textMuted,
+  },
+  dibuka: { label: "Dibuka", latar: colors.highlight, teks: colors.text },
+  ditutup: { label: "Ditutup", latar: colors.primary, teks: colors.bg },
 };
 
 function BarisAktivitas({
@@ -207,7 +212,7 @@ export default function PanelInfoLab({
 
 const styles = StyleSheet.create({
   panel: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.bg,
     borderRadius: 16,
     padding: 16,
   },
@@ -222,22 +227,22 @@ const styles = StyleSheet.create({
   judul: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#111827",
+    color: colors.text,
   },
   sub: {
     fontSize: 13,
-    color: "#4B5563",
+    color: colors.textMuted,
     marginTop: 2,
   },
   tutup: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#2563EB",
+    color: colors.primary,
   },
   catatanNonaktif: {
     fontSize: 13,
-    color: "#92400E",
-    backgroundColor: "#FFFBEB",
+    color: colors.text,
+    backgroundColor: colors.highlight,
     borderRadius: 8,
     padding: 8,
     marginTop: 10,
@@ -245,7 +250,7 @@ const styles = StyleSheet.create({
   bagian: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#6B7280",
+    color: colors.textMuted,
     textTransform: "uppercase",
     letterSpacing: 0.6,
     marginTop: 16,
@@ -257,7 +262,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#E5E7EB",
+    borderBottomColor: colors.border,
   },
   barisIsi: {
     flex: 1,
@@ -265,11 +270,11 @@ const styles = StyleSheet.create({
   praktikum: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#111827",
+    color: colors.text,
   },
   rincian: {
     fontSize: 13,
-    color: "#4B5563",
+    color: colors.textMuted,
     marginTop: 2,
   },
   lencana: {
@@ -283,7 +288,7 @@ const styles = StyleSheet.create({
   },
   kosong: {
     fontSize: 13,
-    color: "#6B7280",
+    color: colors.textMuted,
     paddingVertical: 4,
   },
   tengah: {
@@ -293,13 +298,13 @@ const styles = StyleSheet.create({
   },
   galat: {
     fontSize: 14,
-    color: "#991B1B",
+    color: colors.primary,
     textAlign: "center",
   },
   tombolCoba: {
     minWidth: 140,
   },
   tombolEdit: {
-  marginTop: 12,
-},
+    marginTop: 12,
+  },
 });

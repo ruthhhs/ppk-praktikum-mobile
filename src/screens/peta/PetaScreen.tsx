@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import EditLaboratoriumModal from "@/components/peta/EditLaboratoriumModal";
 import PanelInfoLab from "@/components/peta/PanelInfoLab";
 import PetaLab from "@/components/peta/PetaLab";
 import Button from "@/components/ui/Button";
+import HeaderPages from "@/components/ui/HeaderPages";
 import { colors } from "@/constants/theme";
 import type { LaboratoriumDoc, PerbaruiLaboratoriumInput } from "@/data/lokasi";
 import type { Role } from "@/data/types";
@@ -22,6 +20,9 @@ import {
   type DataAktivitas,
 } from "@/services/peta/aktivitasLab";
 import { listenDataAktivitas } from "@/services/peta/aktivitasLabService";
+import { useEffect, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type HasilLab = {
   kunci: number;
@@ -265,61 +266,67 @@ export default function PetaScreen({ peran }: { peran: Role }) {
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.layar}>
-      <PetaLab
-        style={styles.peta}
-        daftarLab={daftarLab}
-        labDalamCakupanIds={labDalamCakupanIds}
-        koordinatPengguna={koordinat}
-        statusLokasi={status}
-        onMintaIzin={mintaIzin}
-        onSegarkan={segarkan}
-        labTerpilihId={labTerpilihId}
-        onPilihLab={(id) => {
-          setPilihanLab(uid ? { uid, id } : null);
-        }}
-        memuat={memuatLab || memuatAktivitas}
-        pesanGalat={galatLab || galatAktivitas || undefined}
-      />
-
-      {galatLab || galatAktivitas ? (
-        <View style={styles.coba}>
-          <Button
-            title="Coba lagi"
-            variant="secondary"
-            onPress={() => setPercobaan((n) => n + 1)}
-          />
-        </View>
-      ) : null}
-
-      {labTerpilih ? (
-        <View style={styles.panelWadah}>
-          <PanelInfoLab
-            lab={labTerpilih}
-            aktivitas={aktivitas}
-            memuat={memuatAktivitas}
-            galat={galatAktivitas || null}
-            onTutup={() => {
-              setPilihanLab(null);
-              setEditLabTerbuka(false);
-            }}
-            onCobaLagi={() => setPercobaan((n) => n + 1)}
-            onEdit={isAslab ? () => setEditLabTerbuka(true) : undefined}
-          />
-        </View>
-      ) : null}
-
-      {isAslab && labTerpilih && editLabTerbuka ? (
-        <EditLaboratoriumModal
-          laboratorium={{
-            lat: labTerpilih.lat,
-            lng: labTerpilih.lng,
-            radiusMeter: labTerpilih.radiusMeter,
+      <View style={styles.konten}>
+        <View style={styles.headerSpace} />
+        <PetaLab
+          style={styles.peta}
+          daftarLab={daftarLab}
+          labDalamCakupanIds={labDalamCakupanIds}
+          koordinatPengguna={koordinat}
+          statusLokasi={status}
+          onMintaIzin={mintaIzin}
+          onSegarkan={segarkan}
+          labTerpilihId={labTerpilihId}
+          onPilihLab={(id) => {
+            setPilihanLab(uid ? { uid, id } : null);
           }}
-          sedangMenyimpan={sedangMenyimpanLab}
-          onTutup={() => setEditLabTerbuka(false)}
-          onSimpan={simpanPerubahanLab}
+          memuat={memuatLab || memuatAktivitas}
+          pesanGalat={galatLab || galatAktivitas || undefined}
         />
-      ) : null}
+        <View style={styles.header}>
+          <HeaderPages title="Peta Laboratorium" />
+        </View>
+
+        {galatLab || galatAktivitas ? (
+          <View style={styles.coba}>
+            <Button
+              title="Coba lagi"
+              variant="secondary"
+              onPress={() => setPercobaan((n) => n + 1)}
+            />
+          </View>
+        ) : null}
+
+        {labTerpilih ? (
+          <View style={styles.panelWadah}>
+            <PanelInfoLab
+              lab={labTerpilih}
+              aktivitas={aktivitas}
+              memuat={memuatAktivitas}
+              galat={galatAktivitas || null}
+              onTutup={() => {
+                setPilihanLab(null);
+                setEditLabTerbuka(false);
+              }}
+              onCobaLagi={() => setPercobaan((n) => n + 1)}
+              onEdit={isAslab ? () => setEditLabTerbuka(true) : undefined}
+            />
+          </View>
+        ) : null}
+
+        {isAslab && labTerpilih && editLabTerbuka ? (
+          <EditLaboratoriumModal
+            laboratorium={{
+              lat: labTerpilih.lat,
+              lng: labTerpilih.lng,
+              radiusMeter: labTerpilih.radiusMeter,
+            }}
+            sedangMenyimpan={sedangMenyimpanLab}
+            onTutup={() => setEditLabTerbuka(false)}
+            onSimpan={simpanPerubahanLab}
+          />
+        ) : null}
+      </View>
     </SafeAreaView>
   );
 }
@@ -328,6 +335,26 @@ const styles = StyleSheet.create({
   layar: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  konten: {
+    flex: 1,
+  },
+  headerSpace: {
+    height: 52,
+    backgroundColor: colors.bg,
+  },
+  header: {
+    backgroundColor: colors.bg,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    elevation: 10,
+    shadowColor: "transparent",
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 0 },
   },
   peta: {
     flex: 1,

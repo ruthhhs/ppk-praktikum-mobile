@@ -1,7 +1,7 @@
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import { colors } from '@/constants/theme';
-import type { TitikKoordinat } from '@/data/lokasi';
+import { colors } from "@/constants/theme";
+import type { TitikKoordinat } from "@/data/lokasi";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 
 type Props = {
   koordinat: TitikKoordinat | null;
@@ -23,7 +23,7 @@ export default function PetaPratinjauPresensi({ koordinat }: Props) {
       <MapView
         key={`${koordinat.lat},${koordinat.lng}`}
         style={StyleSheet.absoluteFill}
-        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+        provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
         initialRegion={{
           latitude: koordinat.lat,
           longitude: koordinat.lng,
@@ -54,24 +54,24 @@ export default function PetaPratinjauPresensi({ koordinat }: Props) {
 const styles = StyleSheet.create({
   wadah: {
     height: 180,
-    overflow: 'hidden',
+    overflow: "hidden",
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
   },
   placeholder: {
     height: 180,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
   },
   placeholderText: {
     color: colors.textMuted,
-    textAlign: 'center',
+    textAlign: "center",
   },
 });

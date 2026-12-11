@@ -1,15 +1,16 @@
+import { colors } from "@/constants/theme";
 import {
   ActivityIndicator,
   Pressable,
-  Text,
   StyleSheet,
+  Text,
   type ViewStyle,
-} from 'react-native';
+} from "react-native";
 
 type ButtonProps = {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: "primary" | "secondary" | "danger";
   disabled?: boolean;
   loading?: boolean;
   style?: ViewStyle;
@@ -18,7 +19,7 @@ type ButtonProps = {
 export default function Button({
   title,
   onPress,
-  variant = 'primary',
+  variant = "primary",
   disabled = false,
   loading = false,
   style,
@@ -39,13 +40,10 @@ export default function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color="#FFFFFF" />
+        <ActivityIndicator color={colors.bg} />
       ) : (
         <Text
-          style={[
-            styles.text,
-            variant === 'secondary' && styles.secondaryText,
-          ]}
+          style={[styles.text, variant === "secondary" && styles.secondaryText]}
         >
           {title}
         </Text>
@@ -59,27 +57,27 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 20,
     borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   primary: {
-    backgroundColor: '#2563EB',
+    backgroundColor: colors.primary,
   },
   secondary: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: '#2563EB',
+    borderColor: colors.primary,
   },
   danger: {
-    backgroundColor: '#DC2626',
+    backgroundColor: colors.primary,
   },
   text: {
-    color: '#FFFFFF',
+    color: colors.bg,
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   secondaryText: {
-    color: '#2563EB',
+    color: colors.primary,
   },
   disabled: {
     opacity: 0.45,
