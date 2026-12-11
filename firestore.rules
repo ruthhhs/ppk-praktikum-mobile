@@ -376,6 +376,7 @@ service cloud.firestore {
     match /praktikum/{praktikumId} {
       // get: gunakan fungsi aslabOwnsPraktikum (baca doc via get())
       allow get: if aslabOwnsPraktikum(praktikumId)
+        || isAsprak()
         || (
       isPraktikan()
         && resource.data.praktikanUids is list

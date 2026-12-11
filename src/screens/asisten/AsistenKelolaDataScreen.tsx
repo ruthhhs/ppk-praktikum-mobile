@@ -22,14 +22,10 @@ import {
   JadwalDateTimePicker,
 } from "../../components/jadwal/JadwalDateTimePicker";
 import SesiCard from "../../components/sesi/SesiCard";
-import FilterChips from "../../components/ui/FilterChips";
 import type { DataSesi, FilterSesi } from "../../components/sesi/types";
+import FilterChips from "../../components/ui/FilterChips";
 import { colors, palette } from "../../constants/theme";
-import type {
-  JadwalDoc,
-  KelasDoc,
-  PraktikumDoc,
-} from "../../data/firestoreType";
+import type { JadwalDoc, KelasDoc } from "../../data/firestoreType";
 import { LABORATORIUM_TETAP } from "../../data/lokasi";
 import { useAuth } from "../../hooks/useAuth";
 import { kirimNotifikasi } from "../../services/backend";
@@ -48,10 +44,6 @@ type KelasData = Pick<
   KelasDoc,
   "nama" | "praktikumId" | "labId" | "asistenUids" | "aktif"
 > & { id: string };
-
-type PraktikumData = Pick<PraktikumDoc, "nama" | "deskripsi" | "aktif"> & {
-  id: string;
-};
 
 type JadwalData = Omit<JadwalDoc, "aktif"> & {
   id: string;
@@ -127,7 +119,11 @@ export default function AsistenKelolaDataScreen() {
   const requestedJadwalKelasId = Array.isArray(jadwalKelasIdParam)
     ? jadwalKelasIdParam[0]
     : jadwalKelasIdParam;
-  const { sesi: sesiAsisten, jadwalSiap } = useAsistenWorkflowStore();
+  const {
+    sesi: sesiAsisten,
+    jadwalSiap,
+    namaPraktikumById,
+  } = useAsistenWorkflowStore();
   const uid = user?.uid;
 
   // Asprak tidak memiliki izin list /users; data peserta kelas sudah menyimpan nama & nim.
@@ -137,7 +133,6 @@ export default function AsistenKelolaDataScreen() {
     error: errorPraktikan,
   } = useDaftarPraktikan(false);
 
-  const praktikum: PraktikumData[] = [];
   const [kelas, setKelas] = useState<KelasData[]>([]);
   const [jadwal, setJadwal] = useState<JadwalData[]>([]);
   const [pesertaByKelas, setPesertaByKelas] = useState<
@@ -318,9 +313,7 @@ export default function AsistenKelolaDataScreen() {
   const query = search.trim().toLocaleLowerCase("id-ID");
 
   function namaPraktikum(praktikumId: string) {
-    return (
-      praktikum.find((item) => item.id === praktikumId)?.nama ?? "Praktikum"
-    );
+    return namaPraktikumById[praktikumId] ?? "Praktikum";
   }
 
   function jumlahPeserta(kelasId: string) {
@@ -632,7 +625,9 @@ export default function AsistenKelolaDataScreen() {
                         onPress={() => bukaRekapSesi(item.id)}
                         style={styles.secondaryButton}
                       >
-                        <Text style={styles.secondaryButtonText}>Rekap Sesi</Text>
+                        <Text style={styles.secondaryButtonText}>
+                          Rekap Sesi
+                        </Text>
                       </Pressable>
                     }
                   />
@@ -679,7 +674,9 @@ export default function AsistenKelolaDataScreen() {
                   onPress={() => bukaPeserta(item.id)}
                   style={[styles.secondaryButton, styles.actionButton]}
                 >
-                  <Text style={styles.secondaryButtonText}>Lihat Praktikan</Text>
+                  <Text style={styles.secondaryButtonText}>
+                    Lihat Praktikan
+                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"

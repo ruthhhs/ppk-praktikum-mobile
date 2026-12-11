@@ -185,8 +185,14 @@ function Kehadiran({ hadir, total }: { hadir: number; total: number }) {
 // --------------------------------------------------
 
 export default function AsistenJadwalBerandaScreen() {
-  const { sesi, jadwalSiap, bukaSesiDariJadwal, loading, error } =
-    useAsistenWorkflowStore();
+  const {
+    sesi,
+    jadwalSiap,
+    namaPraktikumById,
+    bukaSesiDariJadwal,
+    loading,
+    error,
+  } = useAsistenWorkflowStore();
   const { profile } = useAuth();
   const [statusNotifikasi, setStatusNotifikasi] = useState({
     uid: "",
@@ -231,6 +237,20 @@ export default function AsistenJadwalBerandaScreen() {
   const [galatForm, setGalatForm] = useState("");
   const [pesan, setPesan] = useState("");
   const [sibuk, setSibuk] = useState(false);
+
+  function namaPraktikumSesi(item: Pick<Sesi, "praktikum" | "praktikumId">) {
+    const namaDariData = item.praktikumId
+      ? namaPraktikumById[item.praktikumId]
+      : undefined;
+    if (namaDariData?.trim()) return namaDariData;
+    if (
+      item.praktikum &&
+      item.praktikum.toLocaleLowerCase("id-ID") !== "praktikum"
+    ) {
+      return item.praktikum;
+    }
+    return "Praktikum";
+  }
 
   // --------------------------------------------------
   // SESI AKTIF
@@ -391,7 +411,7 @@ export default function AsistenJadwalBerandaScreen() {
           <SesiCard
             variant="asprak"
             sesi={item.sesi}
-            namaPraktikum={item.sesi.praktikum}
+            namaPraktikum={namaPraktikumSesi(item.sesi)}
             onPress={() =>
               router.push({
                 pathname: "/asisten/detail-sesi",
@@ -412,7 +432,7 @@ export default function AsistenJadwalBerandaScreen() {
           <SesiCard
             variant="asprak"
             sesi={item.sesi}
-            namaPraktikum={item.sesi.praktikum}
+            namaPraktikum={namaPraktikumSesi(item.sesi)}
             onPress={() =>
               router.push({
                 pathname: RUTE_REKAP,
@@ -474,7 +494,7 @@ export default function AsistenJadwalBerandaScreen() {
             variant="asprak"
             key={item.id}
             sesi={item}
-            namaPraktikum={item.praktikum}
+            namaPraktikum={namaPraktikumSesi(item)}
             footer={<Kehadiran hadir={item.hadir} total={item.total} />}
             onPress={() =>
               router.push({

@@ -149,6 +149,7 @@ type AsistenWorkflowStoreValue = {
     keputusan: "diterima" | "ditolak",
   ) => Promise<Result>;
   jadwalSiap: JadwalSiap[];
+  namaPraktikumById: Record<string, string>;
   bukaSesiDariJadwal: (
     jadwalId: string,
     kode: string,
@@ -157,9 +158,6 @@ type AsistenWorkflowStoreValue = {
 };
 
 const StoreContext = createContext<AsistenWorkflowStoreValue | null>(null);
-
-// Cache user profile for fast lookup in pengajuan
-const userCache = new Map<string, { nama: string; nim: string }>();
 
 export function AsistenWorkflowStoreProvider({
   children,
@@ -174,10 +172,9 @@ export function AsistenWorkflowStoreProvider({
     [],
   );
   const [kelasList, setKelasList] = useState<(KelasDoc & { id: string })[]>([]);
-  const praktikumList = useMemo<(PraktikumDoc & { id: string })[]>(
-    () => [],
-    [],
-  );
+  const [praktikumList, setPraktikumList] = useState<
+    (PraktikumDoc & { id: string })[]
+  >([]);
 
   const [presensiUidMap, setPresensiUidMap] = useState<
     Record<string, string[]>
@@ -193,6 +190,9 @@ export function AsistenWorkflowStoreProvider({
   >({});
   const [pesertaCountMap, setPesertaCountMap] = useState<
     Record<string, number>
+  >({});
+  const [pesertaByKelasMap, setPesertaByKelasMap] = useState<
+    Record<string, { id: string; uid: string; nama: string; nim?: string }[]>
   >({});
 
   const [loading, setLoading] = useState(true);
@@ -224,6 +224,14 @@ export function AsistenWorkflowStoreProvider({
     () =>
       kelasSaya
         .map((k) => k.id)
+        .sort()
+        .join(","),
+    [kelasSaya],
+  );
+
+  const praktikumIdKey = useMemo(
+    () =>
+      [...new Set(kelasSaya.map((kelas) => kelas.praktikumId))]
         .sort()
         .join(","),
     [kelasSaya],
@@ -292,6 +300,34 @@ export function AsistenWorkflowStoreProvider({
     };
   }, [role, user, uid]);
 
+  useEffect(() => {
+    if (!praktikumIdKey) {
+      return undefined;
+    }
+
+    const praktikumIds = praktikumIdKey.split(",");
+    const unsubscribers = praktikumIds.map((praktikumId) =>
+      listenDocument(
+        firestoreRefs.praktikumDoc(praktikumId),
+        (item) => {
+          setPraktikumList((current) => [
+            ...current.filter((praktikum) => praktikum.id !== praktikumId),
+            ...(item ? [{ ...item, id: praktikumId }] : []),
+          ]);
+        },
+        (reason) => {
+          console.warn(
+            "Gagal memuat nama praktikum",
+            praktikumId,
+            getFirestoreErrorCode(reason),
+          );
+        },
+      ),
+    );
+
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [praktikumIdKey]);
+
   // Jadwal dan sesi juga dibatasi per kelas yang ditugaskan kepada Asprak.
   useEffect(() => {
     if (!kelasSayaIdKey) {
@@ -344,6 +380,15 @@ export function AsistenWorkflowStoreProvider({
           const activeCount = participants.filter(
             (p) => p.aktif !== false,
           ).length;
+          setPesertaByKelasMap((prev) => ({
+            ...prev,
+            [kelasId]: participants.map(({ id, uid, nama, nim }) => ({
+              id,
+              uid,
+              nama,
+              nim,
+            })),
+          }));
           setPesertaCountMap((prev) => ({
             ...prev,
             [kelasId]: activeCount,
@@ -390,7 +435,7 @@ export function AsistenWorkflowStoreProvider({
       unsubs.push(
         listenCollection(
           firestoreRefs.pengajuanIzin(sesiId),
-          async (reqs) => {
+          (reqs) => {
             setIzinDiterimaUidMap((previous) => ({
               ...previous,
               [sesiId]: reqs
@@ -398,7 +443,6 @@ export function AsistenWorkflowStoreProvider({
                 .map((request) => request.userId || request.id),
             }));
 
-            // Enrich with user profile if missing
             const enriched: PengajuanIzin[] = [];
             for (const doc of reqs) {
               const rawData = doc as unknown as PengajuanIzinDoc & {
@@ -408,32 +452,6 @@ export function AsistenWorkflowStoreProvider({
               };
               const praktikanId =
                 rawData.userId || rawData.praktikanId || doc.id;
-              let nama = rawData.nama;
-              let nim = rawData.nim;
-
-              if (!nama || !nim) {
-                const cached = userCache.get(praktikanId);
-                if (cached) {
-                  nama = nama || cached.nama;
-                  nim = nim || cached.nim;
-                } else {
-                  try {
-                    const uDoc = await readDocument(
-                      firestoreRefs.user(praktikanId),
-                    );
-                    if (uDoc) {
-                      userCache.set(praktikanId, {
-                        nama: uDoc.nama,
-                        nim: uDoc.nim ?? "",
-                      });
-                      nama = nama || uDoc.nama;
-                      nim = nim || uDoc.nim;
-                    }
-                  } catch {
-                    // ignore
-                  }
-                }
-              }
 
               let createdAtStr = new Date().toISOString();
               if (rawData.createdAt) {
@@ -465,8 +483,8 @@ export function AsistenWorkflowStoreProvider({
                 id: `${sesiId}_${praktikanId}`,
                 sesiId,
                 praktikanId,
-                nama: nama || "Praktikan",
-                nim: nim || "NIM tidak tersedia",
+                nama: rawData.nama || "",
+                nim: rawData.nim || "",
                 alasan: rawData.alasan || "",
                 kategoriAI: rawData.kategoriAI,
                 statusKlasifikasi: rawData.statusKlasifikasi || "gagal",
@@ -586,8 +604,7 @@ export function AsistenWorkflowStoreProvider({
       sesiSaya
         .filter(
           (s) =>
-            s.jadwalId &&
-            (s.status !== "belum_dibuka" || s.terlewat === true),
+            s.jadwalId && (s.status !== "belum_dibuka" || s.terlewat === true),
         )
         .map((s) => s.jadwalId),
     );
@@ -618,11 +635,40 @@ export function AsistenWorkflowStoreProvider({
       );
   }, [jadwalList, kelasSaya, praktikumList, sesiSaya]);
 
+  const namaPraktikumById = useMemo(() => {
+    const praktikumIds = new Set(
+      praktikumIdKey ? praktikumIdKey.split(",") : [],
+    );
+    return Object.fromEntries(
+      praktikumList
+        .filter((praktikum) => praktikumIds.has(praktikum.id))
+        .map((praktikum) => [praktikum.id, praktikum.nama]),
+    );
+  }, [praktikumIdKey, praktikumList]);
+
   // 5. Construct Pengajuan list across my sessions
   const pengajuan = useMemo<PengajuanIzin[]>(() => {
     const all = Object.values(pengajuanMap).flat();
-    return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [pengajuanMap]);
+    const kelasIdBySesiId = new Map(
+      sesi.map((item) => [item.id, item.kelasId]),
+    );
+    return all
+      .map((item) => {
+        const kelasId = kelasIdBySesiId.get(item.sesiId);
+        const peserta = kelasId
+          ? pesertaByKelasMap[kelasId]?.find(
+              (praktikan) =>
+                (praktikan.uid || praktikan.id) === item.praktikanId,
+            )
+          : undefined;
+        return {
+          ...item,
+          nama: item.nama || peserta?.nama || "Praktikan",
+          nim: item.nim || peserta?.nim || "NIM tidak tersedia",
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [pengajuanMap, pesertaByKelasMap, sesi]);
 
   function requireAsprak(): Result | null {
     return currentUser?.role === "asprak" || currentUser?.role === "asisten"
@@ -1057,6 +1103,7 @@ export function AsistenWorkflowStoreProvider({
         tutup,
         putuskanIzin,
         jadwalSiap,
+        namaPraktikumById,
         bukaSesiDariJadwal,
       }}
     >
